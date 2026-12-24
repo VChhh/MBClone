@@ -86,7 +86,7 @@ namespace Briarwatch
                 Root = Node(null, magic ? "Ember" : "Arrow", start),
                 Velocity = delta / flight + Vector3.up * (magic ? 0 : 4.9f * flight),
                 Magic = magic, Owner = owner, Art=art, Origin=start, Track=Marches.Track(owner.Gear.ranged),
-                Damage=Mathf.RoundToInt(Item.Scale(owner.Gear.rangedGrade)*(owner==battle.Player ? owner.Gear.ranged switch {Launcher.Crossbow=>70,Launcher.Javelin=>60,_=>48} :
+                Damage=Mathf.RoundToInt(Item.Scale(owner.Gear.rangedGrade)*(!magic && owner.Gear.Has(Perk.SteadyAim)?1.1f:1)*(owner==battle.Player ? owner.Gear.ranged switch {Launcher.Crossbow=>70,Launcher.Javelin=>60,_=>48} :
                     owner.Gear.ranged switch {Launcher.Crossbow=>19,Launcher.Javelin=>16,_=>12}))
             };
             // Wet bowstrings lose force. Crossbows and javelins do not mind.
@@ -118,6 +118,19 @@ namespace Briarwatch
                 Velocity = (target-from)/flight - Physics.gravity*(.5f*flight)
             };
             models.Part(shot.Root, "6C7470", Vector3.zero, Vector3.one*.7f, 'g');
+            active.Add(shot);
+        }
+
+        // A ballista bolt. It strikes one target hard and earns nobody any practice.
+        public void Bolt(Fighter owner, Vector3 from, Vector3 target)
+        {
+            float flight = Mathf.Max(.05f,(target-from).magnitude/46);
+            var shot = new Shot {
+                Root = Node(null, "Bolt", from), Owner = owner, Origin = from, Track = -1, Damage = 45,
+                Velocity = (target-from)/flight - Physics.gravity*(.5f*flight)
+            };
+            models.Part(shot.Root, Hide, Vector3.zero, new(.1f,.1f,1.5f));
+            models.Part(shot.Root, Steel, new(0,0,.8f), new(.16f,.16f,.3f));
             active.Add(shot);
         }
 
@@ -179,7 +192,7 @@ namespace Briarwatch
                     battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,Wound.Pierce,zone,
                         track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225);
                 }
-                else if (shot.Owner==battle.Player && collided) battle.Spent(impact);
+                else if (shot.Owner==battle.Player && collided && shot.Track>=0) battle.Spent(impact);
                 Object.Destroy(shot.Root.gameObject);
                 active.RemoveAt(i);
             }

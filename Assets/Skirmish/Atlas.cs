@@ -85,10 +85,10 @@ namespace Briarwatch
             get
             {
                 float men=Size;
-                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(scout?.05f:0))*(Load>Wagons*3/4?.88f:1);
+                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(scout?.05f:0))*(Load>Wagons*3/4?.88f:1)*(Perked(Perk.Pathfinder)?1.06f:1);
             }
         }
-        public float Sight=>120+(scout?30:0)+craft[3]*14;
+        public float Sight=>120+(scout?30:0)+craft[3]*14+(Perked(Perk.FarSight)?30:0);
         public bool Sees(Vector2 p)=>(p-Spot).sqrMagnitude<=Sight*Sight;
 
         // Days that a march along a straight line takes.
@@ -149,7 +149,7 @@ namespace Briarwatch
             if(prisoner>=0){message="First decide what to do with "+lords[prisoner].name+".";return true;}
             return false;
         }
-        public void Stop(){route.Clear();toSite=toLord=toBand=toMark=-1;}
+        public void Stop(){route.Clear();toSite=toLord=toBand=toMark=toFolk=-1;}
         bool Leave(Vector2 goal)
         {
             if(Halted()) return false;
@@ -217,7 +217,7 @@ namespace Briarwatch
         {
             Learn(Lesson.March);
             var at=Spot;
-            if(!afield){afield=true;camp=-1;engines=0;making=0;}
+            if(!afield){afield=true;x=at.x;y=at.y;camp=-1;engines=0;making=0;}
             if(toLord>=0)
             {
                 if(!Sees(lords[toLord].At) || lords[toLord].held>0 || lords[toLord].men<=0){message="You lost sight of "+lords[toLord].name+".";Stop();}
@@ -227,6 +227,12 @@ namespace Briarwatch
             {
                 if(toBand>=bands.Count || !Sees(bands[toBand].At)){message="The raiders got away.";Stop();}
                 else {route.Clear();route.Add(bands[toBand].At);}
+            }
+            if(toFolk>=0)
+            {
+                var folk=Folk(toFolk);
+                if(folk==null || !Sees(folk.At)){message="You have lost sight of them.";Stop();}
+                else {route.Clear();route.Add(folk.At);}
             }
             float left=Pace*hours;
             for(int guard=0;guard<20 && left>.001f && route.Count>0;guard++)
@@ -246,10 +252,11 @@ namespace Briarwatch
             Pass(hours);
             if(!there || Barred) return;
             if(mark>=0 && afield){greet=MarkBase+mark;message=Marks[mark].name+".";}
-            else if(site<0 && toLord<0 && toBand<0) message="You halted in open country.";
+            else if(site<0 && toLord<0 && toBand<0 && toFolk<0) message="You halted in open country.";
             Stop();
         }
 
+        public int Near(Party p)=>Closest(p.At);
         static int Closest(Vector2 p)
         {
             int best=0;
@@ -306,8 +313,14 @@ namespace Briarwatch
                     else {greet=LordBase+i;message="You met "+l.name+" on the road.";}
                     return;
                 }
-                if(day<quietUntil || !Enemy(i) || Host(i)*3<=Size*2) continue;
+                if(day<quietUntil || !Enemy(i) || !Dares(i,Host(i))) continue;
                 foe=i;cornered=false;message=l.name+" of House "+l.house+" has found you.";
+                return;
+            }
+            var folk=toFolk>=0?Folk(toFolk):null;
+            if(folk!=null && (folk.At-Spot).sqrMagnitude<=Touch*Touch)
+            {
+                greet=RoadBase+toFolk;Stop();message="You met "+(folk.trader?"traders":"villagers")+" on the road.";
                 return;
             }
             for(int i=0;i<bands.Count;i++)
@@ -332,11 +345,12 @@ namespace Briarwatch
                 if(l.held>0) continue;
                 if(l.follow>0){l.At=Spot+new Vector2(14+i*3,-12);continue;}
                 float gap=(l.At-Spot).magnitude;
-                bool hunts=afield && day>=quietUntil && gap<85 && Enemy(i) && Force(i)*3>Size*2;
+                bool hunts=afield && day>=quietUntil && gap<85 && Enemy(i) && Dares(i,Force(i));
                 var goal=hunts?Spot:Map[l.at];
                 float speed=hunts?15*Ease(LandAt(l.At)):Vector2.Distance(l.At,goal)/rest;
                 l.At=Vector2.MoveTowards(l.At,goal,speed*hours);
             }
+            Ride(hours);Walk(hours);
             for(int i=bands.Count-1;i>=0;i--)
             {
                 var b=bands[i];
@@ -413,12 +427,14 @@ namespace Briarwatch
         public bool Grow()
         {
             var fresh=new Marches();
-            void Extend<T>(ref T[] a,T[] start){if(a==null || a.Length!=Sites-6 && a.Length!=54) return;int n=a.Length;Array.Resize(ref a,start.Length);Array.Copy(start,n,a,n,start.Length-n);}
+            Widen(ref glut);Widen(ref quotes);Widen(ref stores);
+            void Extend<T>(ref T[] a,T[] start){if(a==null || a.Length!=9 && a.Length!=9*Goods) return;int n=a.Length;Array.Resize(ref a,start.Length);Array.Copy(start,n,a,n,start.Length-n);}
             Extend(ref places,fresh.places);Extend(ref standing,fresh.standing);Extend(ref fief,fresh.fief);Extend(ref grant,fresh.grant);
             Extend(ref governor,fresh.governor);Extend(ref works,fresh.works);Extend(ref rising,fresh.rising);Extend(ref ready,fresh.ready);
             Extend(ref shops,fresh.shops);Extend(ref glut,fresh.glut);
             Extend(ref marketDays,fresh.marketDays);Extend(ref quotes,fresh.quotes);Extend(ref supplied,fresh.supplied);
-            Extend(ref stores,fresh.stores);Extend(ref processGoods,fresh.processGoods);
+            Extend(ref stores,fresh.stores);Extend(ref posted,fresh.posted);Extend(ref burned,fresh.burned);Extend(ref processGoods,fresh.processGoods);
+            QuoteNew();
             return places.Length==Sites;
         }
         bool Charted()

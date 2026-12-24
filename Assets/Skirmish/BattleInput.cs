@@ -28,7 +28,7 @@ namespace Briarwatch
         public Vector2 Move, Stick, Pointer;
         public bool Attack, Aim, Sprint, Mount, Order, Sword, Bow, Fire, Heavy, Start, Pause, Restart, Train, Back;
         public bool CycleWeapon;
-        public bool Held, Dodge, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, FireOrder, RideOrder;
+        public bool Held, Dodge, Kick, Split, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, FireOrder, RideOrder;
         public int Command=-1;
         public bool Touch = Application.isMobilePlatform;
         // Pad: the last look or move came from a gamepad. Commanding: its left shoulder is held.
@@ -81,11 +81,13 @@ namespace Briarwatch
             Button("Pause","<Keyboard>/escape","start",() => Pause = true);
             Button("Restart","<Keyboard>/r","select",() => Restart = true);
             Button("Roll","<Keyboard>/leftCtrl","rightStickPress",() => Dodge=true);
+            Button("Kick","<Keyboard>/x",null,() => Kick=true);
             Button("Arts","<Keyboard>/tab","dpad/up",() => CycleArt=true);
             Button("Map","<Keyboard>/m","dpad/down",() => Tactics=true);
             Track("Guard","Guard or aim","Guard","LT");
             Track("Heavy","Heavy blow","Strong","RT");
             Track("Dodge","Dodge","Roll","R3");
+            Track("Kick","Kick or bash","Kick","LT + RT");
             Track("Melee","Melee weapon","Previous","D-pad left");
             Track("Ranged","Ranged weapon","Next","D-pad right");
             Track("Spell","Cast spell","Fireball","RB");
@@ -102,7 +104,7 @@ namespace Briarwatch
             foreach(var (id,label,key,press) in new (string,string,string,Action)[]{
                 ("Cohort","Next division","g",()=>GroupNext=true),("Ranks","Division shape","v",()=>Formation=true),
                 ("Gap","Division spacing","b",()=>Spacing=true),("Volley","Fire control","h",()=>FireOrder=true),
-                ("Saddle","Riders dismount","j",()=>RideOrder=true),("Point","Hold where aimed","z",()=>Focus=true)})
+                ("Saddle","Riders dismount","j",()=>RideOrder=true),("Point","Hold where aimed","z",()=>Focus=true),("Split","Split or rejoin","n",()=>Split=true)})
             {
                 Button(id,"<Keyboard>/"+key,null,press);
                 Track(id,label,id,null);
@@ -137,6 +139,7 @@ namespace Briarwatch
                 case "down": FireOrder=true; break;
                 case "leftStickPress": RideOrder=true; break;
                 case "rightStickPress": Focus=true; break;
+                case "select": Split=true; break;
                 default: return false;
             }
             return true;
@@ -220,7 +223,7 @@ namespace Briarwatch
         {
             Pointer = Vector2.zero;
             Command=-1;
-            CycleWeapon=Dodge=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=FireOrder=RideOrder=false;
+            CycleWeapon=Dodge=Kick=Split=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=FireOrder=RideOrder=false;
             Attack = Mount = Order = Sword = Bow = Fire = Heavy = Start = Pause = Restart = Train = Back = false;
         }
 

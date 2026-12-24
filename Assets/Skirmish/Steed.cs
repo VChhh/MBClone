@@ -15,6 +15,14 @@ namespace Briarwatch
         public float Pace { get; }=1;
         public bool Alive => Health>0;
 
+        // Back on its feet for another round.
+        public void Refresh()
+        {
+            Health=MaxHealth;
+            body.localRotation=Quaternion.identity;
+            body.localPosition=new(0,1.14f,0);
+        }
+
         public void Hit(int amount)
         {
             Health=Mathf.Max(0,Health-amount);

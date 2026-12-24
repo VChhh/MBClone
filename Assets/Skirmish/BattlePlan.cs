@@ -79,9 +79,14 @@ namespace Briarwatch
         // Lords who take the field in person.
         [NonSerialized] public System.Collections.Generic.List<(int id,string name,bool foe)> lords=new();
         [NonSerialized] public int prowess;
+        // Enemies who do not fit on the field at first.
+        [NonSerialized] public Roster relief;
         [NonSerialized] public bool arena;
+        [NonSerialized] public Lists lists;
         [NonSerialized] public float harm=1, gate=1;
         [NonSerialized] public Engines engines=Engines.All;
+        // The defenders' engine on the gatehouse, and whether houses stand behind the wall.
+        [NonSerialized] public bool ballista=true, town;
         // Color of soldiers who fight under the player's own banner.
         [NonSerialized] public string livery;
         public bool Walled=>goal is Goal.Siege or Goal.Hold;

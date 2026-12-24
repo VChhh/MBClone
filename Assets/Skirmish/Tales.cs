@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Briarwatch
 {
-    public enum Errand { Supply, Bounty, Escort, Lair, Rescue, Letter, Rival }
+    public enum Errand { Supply, Bounty, Escort, Lair, Rescue, Letter, Rival, Arms }
 
     [Serializable]
     public sealed class Contract
@@ -100,6 +100,12 @@ namespace Briarwatch
                 if(Linked(site,to) && skip--<=0){neighbour=to;break;}
             }
             var kind=(turn%6) switch {0 or 4=>Errand.Supply,1=>Errand.Bounty,2=>Errand.Escort,3=>Errand.Lair,_=>Errand.Rescue};
+            // Keeps and towns need weapons as well as goods.
+            if(turn%6==4 && places[site].type!=SiteType.Village)
+            {
+                int arm=turn%4,pieces=2+level/6;
+                return new Contract{kind=Errand.Arms,giver=site,target=site,item=arm,amount=Mathf.Min(4,pieces),due=day+14,reward=Mathf.Min(4,pieces)*(48+arm*8)+level*10};
+            }
             bool supply=kind==Errand.Supply;
             int item=(site+turn)%Goods, amount=2+level/3;
             return new Contract{
@@ -110,6 +116,7 @@ namespace Briarwatch
 
         public Speech Converse(int who)
         {
+            if(who>=RoadBase) return Chat(Folk(who-RoadBase));
             if(who>=MarkBase) return Explore(who-MarkBase);
             if(who>=LordBase) return Parley(who-LordBase);
             var s=new Speech();
@@ -148,7 +155,7 @@ namespace Briarwatch
             if(side!=House.Tide)
             {
                 if(Saga(who,s)) return;
-                if(who==0) s.Line="You wore our colors once. Bring renown and a truce, and I may let you wear them again.";
+                if(who==0) s.Line=unsworn && chapter==0?"A captain without a banner. There is a place under mine, if you bring a name with you.":"You wore our colors once. Bring renown and a truce, and I may let you wear them again.";
                 return;
             }
             switch(chapter)
@@ -222,6 +229,7 @@ namespace Briarwatch
             {
                 if(held.kind==Errand.Supply && cargo[held.item]>=held.amount)
                     s.Add($"Your {((TradeGood)held.item).ToString().ToLowerInvariant()}, as agreed.   +{held.reward}",()=>{cargo[held.item]-=held.amount;Settle(held);});
+                else if(held.kind==Errand.Arms && Fitting(held)>=held.amount) s.Add($"Your {Arm(held.item)}, as agreed.   +{held.reward}",()=>HandOver(held));
                 else if(held.done) s.Add($"The fighting is done.   +{held.reward}",()=>Settle(held));
                 return;
             }
@@ -263,7 +271,9 @@ namespace Briarwatch
         {
             if(formation?.Length!=4 || Array.Exists(formation,f=>f==null || !f.field.Valid || !f.veteran.Valid || !f.elite.Valid) || standing?.Length!=Sites) return false;
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
-            return chapter is >=0 and <=7 && ending is >=0 and <=9 && Stocked() && SkillsValid() && InfirmaryValid() && ExchangeValid() && ForgeValid() && Governed() && WarehousesValid() && Bound() && Known() && Charted() && Wild();
+            vigor=Mathf.Clamp(vigor,20,100);PerksValid();
+            if(!Independent() || !Courtly() || !Peopled()) return false;
+            return chapter is >=0 and <=7 && ending is >=0 and <=9 && Stocked() && SkillsValid() && InfirmaryValid() && ExchangeValid() && ForgeValid() && Governed() && Accounted() && WarehousesValid() && Bound() && Known() && Charted() && Wild();
         }
     }
 }

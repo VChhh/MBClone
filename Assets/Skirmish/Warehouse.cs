@@ -87,12 +87,12 @@ namespace Briarwatch
             for(int i=0;i<Marches.Goods;i++)
             {
                 int n=i;
-                var card=Box(r,Top,-353+i%3*353,-247-i/3*141,337,129,"19353F");
-                Write(card,-26,((TradeGood)i).ToString(),19,Accent);
-                Write(card,-58,$"Carried {w.cargo[i]}    /    Stored {w.stores[site*Marches.Goods+i]}",16);
+                var card=Box(r,Top,-353+i%3*353,-210-i/3*95,337,88,"19353F");
+                Label(card,Top,-108,-20,110,32,17,Accent).text=((TradeGood)i).ToString();
+                Label(card,Top,50,-20,220,32,14,Cream).text=$"Carried {w.cargo[i]}    /    Stored {w.stores[site*Marches.Goods+i]}";
                 void Move(bool store)=>AtCounter(()=>w.Transfer(n,store),WarehousePage);
-                Slim(Button(card,"Store",Top,-81,-98,150,()=>Move(true)),43);
-                Slim(Button(card,"Collect",Top,81,-98,150,()=>Move(false)),43);
+                Slim(Button(card,"Store",Top,-81,-62,150,()=>Move(true)),38);
+                Slim(Button(card,"Collect",Top,81,-62,150,()=>Move(false)),38);
             }
             Label(r,Top,-196,-493,650,44,19,Accent).text=$"Daily recipe    /    {Marches.Material(shop)}    >    {Marches.Product(shop)}";
             Slim(Button(r,w.processGoods[site]?"Switch to crowns":"Make goods",Top,349,-493,342,

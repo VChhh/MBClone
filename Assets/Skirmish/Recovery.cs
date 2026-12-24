@@ -22,7 +22,8 @@ namespace Briarwatch
             {
                 int extra=troops.riders+troops.mystics;
                 foreach(var patient in wounded) if(patient.kind>=2) extra++;
-                return Mathf.Max(1,(Size-1)/2+extra);
+                int due=(Size-1)/2+extra+PayAbroad;
+                return Mathf.Max(1,Perked(Perk.Paymaster)?Mathf.CeilToInt(due*.9f):due);
             }
         }
 
@@ -59,14 +60,21 @@ namespace Briarwatch
         int Casualties(Roster losses,Operation op)
         {
             var field=op==Operation.Lair?Detachment(8,false):op==Operation.Rescue?Detachment(4,false):troops;
-            int rescue=(healer?1:0)+craft[2],others=0,fallen=0,survived=0;
+            int rescue=(healer?1:0)+craft[2]+(Perked(Perk.FieldMedic)?2:0),others=0,fallen=0,survived=0;
+            Array.Clear(buried,0,12);Array.Clear(patched,0,12);
             for(int k=0;k<4;k++)
             {
                 int here=field[k],help=aid?[k]??0;
                 if(here+help==0) continue;
                 int hit=Mathf.Min(losses[k],here+help);
                 int mine=Mathf.RoundToInt(hit*(float)here/(here+help));
-                others+=hit-mine;
+                int others0=hit-mine;
+                foreach(var (home,sent) in kin)
+                {
+                    int part=Mathf.Min(others0,Mathf.RoundToInt((hit-mine)*(float)sent[k]/Mathf.Max(1,help)));
+                    others0-=part;Fall(home,k,part);
+                }
+                others+=others0;
                 int recruits=field.Recruits(k),veterans=field.veterans[k];
                 for(int i=0;i<mine;i++)
                 {
@@ -76,11 +84,11 @@ namespace Briarwatch
                     troops[k]--;
                     if(++fallen%3!=0)
                     {
-                        if(rescue==0) continue;
+                        if(rescue==0){buried[k*3+tier]++;continue;}
                         rescue--;
                     }
-                    wounded.Add(new Patient{kind=k,tier=tier,returns=day+3});
-                    survived++;
+                    wounded.Add(new Patient{kind=k,tier=tier,returns=day+(Perked(Perk.Splints)?2:3)});
+                    patched[k*3+tier]++;survived++;
                 }
             }
             Mourn(others);

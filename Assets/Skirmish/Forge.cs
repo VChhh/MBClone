@@ -11,16 +11,20 @@ namespace Briarwatch
         public Weapon Commission=>(Weapon)((here+OrderPeriod-1)%4);
         public bool Filled=>supplied[here]==OrderPeriod;
         public Grade Workmanship=>forged>=4?Grade.Fine:Grade.Plain;
+        // Special parts take one more load each.
+        public static int IronNeeded(Weapon kind,int blade)=>IronNeeded(kind)+(blade>0?1:0);
+        public static int WoodNeeded(Weapon kind,int grip)=>WoodNeeded(kind)+(grip>0?1:0);
         public static int IronNeeded(Weapon kind)=>kind is Weapon.Sword or Weapon.Maul?2:1;
         public static int WoodNeeded(Weapon kind)=>kind is Weapon.Pike or Weapon.Axe?2:1;
         public int Fee=>IronNeeded(Commission)*23+WoodNeeded(Commission)*17+(Workmanship==Grade.Fine?55:35);
-        public void Forge(Weapon kind,bool deliver)
+        public void Forge(Weapon kind,bool deliver,int blade=0,int grip=0)
         {
-            if((uint)kind>3 || !AtGuild()) return;
+            if((uint)kind>3 || (uint)blade>2 || (uint)grip>2 || !AtGuild()) return;
+            if(deliver) blade=grip=0;
             if(deliver && (Filled || kind!=Commission)){message="There is no open order for that weapon.";return;}
             if(lastForged==day){message="The forge is cooling until tomorrow.";return;}
             if(!deliver && pack.Count>=PackSize){message="Make room in your pack first.";return;}
-            int iron=IronNeeded(kind),wood=WoodNeeded(kind);
+            int iron=IronNeeded(kind,blade),wood=WoodNeeded(kind,grip);
             if(cargo[(int)TradeGood.Iron]<iron || cargo[(int)TradeGood.Timber]<wood)
             {
                 message=$"Bring {iron} iron and {wood} timber to the forge.";
@@ -28,7 +32,7 @@ namespace Briarwatch
             }
             cargo[(int)TradeGood.Iron]-=iron;
             cargo[(int)TradeGood.Timber]-=wood;
-            var made=new Item(0,(int)kind,Workmanship);
+            var made=new Item(0,(int)kind,Workmanship,blade,grip);
             if(deliver)
             {
                 int fee=Fee;

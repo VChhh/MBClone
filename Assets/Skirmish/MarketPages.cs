@@ -54,7 +54,7 @@ namespace Briarwatch
             for(int i=0;i<Marches.Goods;i++)
             {
                 int n=i;
-                Button(r,((TradeGood)i).ToString(),Top,-450+i*180,-155,166,()=>PriceBook(n),n==item);
+                Button(r,((TradeGood)i).ToString(),Top,-488+i*122,-155,116,()=>PriceBook(n),n==item);
             }
             var known=new List<int>();
             for(int site=0;site<Marches.Sites;site++) if(w.Quote(site,item)>0) known.Add(site);
@@ -69,7 +69,7 @@ namespace Briarwatch
                 bool local=!w.afield && s==w.here;
                 var row=Box(r,Top,0,-265-57*(i%5),1080,53,local?"285659":"19353F");
                 string[] cells={w.places[s].name,local && !w.Wanted(w.Site.owner)?"Here":$"Day {w.marketDays[s]}",price.ToString(),
-                    (price-2).ToString(),local?"-":$"{Mathf.CeilToInt(w.DaysTo(Marches.Map[s])*24)} h"};
+                    w.Offered(price).ToString(),local?"-":$"{Mathf.CeilToInt(w.DaysTo(Marches.Map[s])*24)} h"};
                 for(int j=0;j<cells.Length;j++) Label(row,Middle,-416+j*173,0,175,50,17,Cream).text=cells[j];
                 if(!local && !battle.InTown)
                     Slim(Button(row,"March here",Middle,440,0,154,()=>Change(()=>{w.MarchTo(s);tab=0;})),43);
@@ -80,6 +80,7 @@ namespace Briarwatch
             if(page+1<pages) Button(r,"Next",Top,358,-606,258,()=>PriceBook(item,page+1));
         }
 
+        int forgeBlade, forgeGrip;
         void ForgePage(bool street=false)
         {
             var w=World;
@@ -93,15 +94,16 @@ namespace Briarwatch
                 var kind=(Weapon)i;
                 var p=Box(r,Top,-400+267*i,-284,250,154,"19353F");
                 Write(p,-28,kind.ToString(),21,Accent);
-                Write(p,-66,$"{Marches.IronNeeded(kind)} iron and {Marches.WoodNeeded(kind)} timber",16);
-                Slim(Button(p,"Make for pack",Top,0,-117,222,()=>AtCounter(()=>w.Forge(kind,false),Refresh)),48);
+                Write(p,-66,$"{Marches.IronNeeded(kind,forgeBlade)} iron and {Marches.WoodNeeded(kind,forgeGrip)} timber",16);
+                Slim(Button(p,"Make for pack",Top,0,-117,222,()=>AtCounter(()=>w.Forge(kind,false,forgeBlade,forgeGrip),Refresh)),48);
             }
             var order=Box(r,Top,0,-446,1052,132,"19353F");
             Label(order,Middle,-170,24,690,44,21,Accent).text=$"Town order    /    {w.Commission}    /    +{w.Fee} crowns";
             Label(order,Middle,-170,-24,690,48,16,Cream).text=$"+20 XP    /    +4 standing    /    New order on day {w.OrderPeriod*4+1}";
             if(!w.Filled) Button(order,"Make and deliver",Middle,343,0,298,()=>AtCounter(()=>w.Forge(w.Commission,true),Refresh),true);
             else Label(order,Middle,343,0,298,48,18,Quiet).text="Order filled";
-            Write(r,-549,"Smelt a melee weapon from the Pack page to recover one load of iron.",16,Quiet);
+            Slim(Button(r,$"Blade   /   {Parts.Blades[forgeBlade]}\n{Parts.BladeUse[forgeBlade]}",Top,-267,-546,518,()=>{forgeBlade=(forgeBlade+1)%3;Refresh();},forgeBlade>0),54);
+            Slim(Button(r,$"Grip   /   {Parts.Grips[forgeGrip]}\n{Parts.GripUse[forgeGrip]}",Top,267,-546,518,()=>{forgeGrip=(forgeGrip+1)%3;Refresh();},forgeGrip>0),54);
             Write(r,-610,battle.SaveProblem??w.message,17,Accent,70);
         }
     }

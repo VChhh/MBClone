@@ -549,22 +549,22 @@ namespace Briarwatch
         }
 
         // Tournament ground: a smaller fighting circle with a rail and a seated crowd.
-        void Arena(string color)
+        void Arena(string color,float size)
         {
-            bound=12.6f;
+            bound=size;
             var stand=Node(null,"Tournament ground",Vector3.zero);
             string[] cloth={"8A6B4E","6F7F58","9A5B4A","5E7386","B09A6A","7B5C74",color};
             for(int i=0;i<48;i++)
             {
                 var turn=Quaternion.Euler(0,i*7.5f,0);
-                var edge=Ground(Center+turn*Vector3.forward*13.4f);
+                var edge=Ground(Center+turn*Vector3.forward*(size+.8f));
                 m.Part(stand,Hide,edge+Vector3.up*.6f,new(.16f,1.2f,.16f));
-                var rail=m.Part(stand,i%6==0?color:Wood,edge+Vector3.up*1.05f,new(1.85f,.14f,.12f));
+                var rail=m.Part(stand,i%6==0?color:Wood,edge+Vector3.up*1.05f,new(1.85f*size/12.6f,.14f,.12f));
                 rail.localRotation=turn;
                 for(int row=0;row<3;row++)
                 {
                     if(i%12==0) continue;
-                    var seat=Ground(Center+turn*Vector3.forward*(16+row*1.5f))+Vector3.up*(.35f+row*.75f);
+                    var seat=Ground(Center+turn*Vector3.forward*(size+3.4f+row*1.5f))+Vector3.up*(.35f+row*.75f);
                     var bench=m.Part(stand,"7A563C",seat,new(2.4f+row*.2f,.7f+row*.6f,1.4f));
                     bench.localRotation=turn;
                     if((i*5+row*3)%7==0) continue;
@@ -572,7 +572,7 @@ namespace Briarwatch
                     person.localRotation=turn;
                     m.Part(stand,(i+row)%3==0?"A8744F":"E0B08C",seat+Vector3.up*(1.52f+row*.3f),new(.36f,.36f,.36f),'g');
                 }
-                if(i%12==0) Banner(Ground(Center+turn*Vector3.forward*15),color);
+                if(i%12==0) Banner(Ground(Center+turn*Vector3.forward*(size+2.4f)),color);
             }
             m.Batch(stand);
         }

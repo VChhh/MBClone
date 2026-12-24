@@ -1,0 +1,314 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Briarwatch.Tests
+{
+    // Opens the pages for perks, parties, prisoners, caravans, loot, copies and the encyclopedia.
+    // The same tour checks the translation and takes the optional screenshots.
+    public partial class BattleTests
+    {
+        IEnumerator Tour(System.Action<string> show)
+        {
+            // One run reports every missing button.
+            var lost=new List<string>();
+            string stop="start";
+            bool readable=true;
+            IEnumerator Shot(string name)
+            {
+                yield return null;
+                show(name);
+                // Whatever the pages did must also survive a save.
+                if(readable && game.World!=null)
+                {
+                    string file=Path.Combine(Chronicle.Folder,"tour.json");
+                    Chronicle.Save(file,game.World);
+                    try{Chronicle.Read(file);}
+                    catch(System.Exception e){readable=false;lost.Add($"Cannot read the campaign between {stop} and {name}: {e.Message}");}
+                    File.Delete(file);
+                }
+                stop=name;
+            }
+            void Press(string name)
+            {
+                var buttons=Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None);
+                if(buttons.Any(b=>b.name.StartsWith(name))) BattleTests.Press(name);
+                else lost.Add($"{name}, after {stop}: {Said()} | "+string.Join(", ",buttons.Take(24).Select(b=>b.name)));
+            }
+            string Said()=>game.World==null?"":game.World.message;
+            game.ChooseSlot(1);
+            var w=game.World;
+            Press("Campaign");
+            for(int i=0;i<2;i++) Press(w.unsworn?"Independent":"House Tide");
+            yield return Shot("origin");
+            Press(w.unsworn?"Independent":"House Tide");
+            yield return Shot("origin-independent");
+            Press("Begin");
+            w.quietUntil=99;w.learned=Lesson.All;
+
+            // An independent captain, for hire.
+            w.unsworn=true;w.crowns=900;w.renown=20;
+            Press("Council");
+            yield return Shot("council-independent");
+            Hud.Chart();
+            w.HireOut(House.Thorn);
+            Assert.IsTrue(w.Hired,w.message);
+            Press("Council");
+            yield return Shot("council-hired");
+            Press("Break the contract");
+            w.unsworn=false;w.side=House.Tide;w.hiredUntil=0;w.employer=0;
+            w.offer=1;w.offerCrowns=120;w.offerEnds=w.day+3;
+            Press("Council");
+            yield return Shot("council-peace");
+            w.offerCrowns=-80;Press("Council");Press("Refuse");
+            w.offer=-1;
+            Press("Leave House");
+            yield return Shot("council-parting");
+            w.unsworn=false;w.side=House.Tide;
+
+            // Companions, garrisons and prisoners.
+            w.healer=w.scout=w.warden=w.sage=true;w.renown=90;
+            w.troops=new Roster(24,8,3,2);w.troops.veterans[0]=4;w.troops.elites[1]=2;
+            for(int i=0;i<4;i++) w.heroes[i].level=2+i;
+            Press("Company");
+            yield return Shot("company");
+            Press("Companions");
+            yield return Shot("companions");
+            w.Entrust(2);w.crowns=900;
+            Press("Back");Press("Companions");
+            yield return Shot("companions-party");
+            Press("Exchange");
+            yield return Shot("exchange");
+            Press("Back");Press("Back");
+            w.fief[w.here]=true;
+            Press("Holdings");Press("Garrison");
+            yield return Shot("garrison");
+            Press("Back");
+            w.captives=3;w.prisoner=4;w.lords[4].at=w.here;
+            Press("Marches");
+            yield return Shot("captured-lord");
+            Press("Keep as a prisoner");
+            Press("Company");Press("Prisoners");
+            yield return Shot("prisoners");
+            Press("Lock up here");
+            Press("Back");
+            w.prisoner=-1;
+
+            // Trade.
+            for(int i=0;i<Marches.Goods;i++) w.cargo[i]=1+i%3;
+            Press("Market");
+            yield return Shot("market");
+            Press("Caravans");
+            yield return Shot("caravans-none");
+            foreach(var place in w.places.Where(p=>p.type==SiteType.Town)) place.owner=House.Tide;
+            Press("Send a caravan");Press("Leader");
+            yield return Shot("caravans");
+            Press("Back");
+            Press("Price book");Press("Cheese");
+            yield return Shot("prices");
+            Press("Back");
+            w.OpenShop(Shop.Weavery);Press("Market");Press("Warehouse");
+            yield return Shot("warehouse");
+            Press("Back");Press("Forge");
+            for(int i=0;i<2;i++){Press("Blade");Press("Grip");yield return Shot("forge-"+i);}
+            w.cargo[1]=w.cargo[3]=6;Press("Make for pack");Press("Back");
+
+            // The captain.
+            w.gear.power=w.gear.skill=3;w.gear.riding=6;w.craft[0]=6;w.talents=2;
+            Press("Captain");
+            yield return Shot("captain");
+            Press("Perks");
+            yield return Shot("perks");
+            Press("Stout");Press("Lancer");Press("Banneret");
+            yield return Shot("perks-taken");
+            Press("Back");Press("Armor pieces");Press("Great helm");
+            yield return Shot("armor-pieces");
+            Press("Helm ");Press("Back");
+            w.Finish(Operation.Patrol,true,20,0,new Roster(2,0));
+            w.foe=-1;w.sortie=false;w.ambush=0;w.prisoner=-1;w.here=0;w.afield=false;
+            Press("Pack");
+            yield return Shot("pack");
+            Press("Share the spoils");
+            yield return Shot("spoils");
+            Press(w.haul[0].Name);Press("Sell it all");Press("Back");
+
+            // Copies.
+            Press("Slot 1");
+            yield return Shot("slots");
+            Press("Saved copies");Press("Save here");
+            yield return Shot("copies");
+            Press("Save here");Press("Load");
+            yield return Shot("copies-load");
+            Press("Back");Press("Back");
+            Press("Marches");
+
+            // Encyclopedia.
+            Press("Help");
+            Press("In battle");
+            yield return Shot("guide");
+            Press("Encyclopedia");
+            w.lords[3].seen=w.day;w.lords[3].count=22;w.lords[3].sx=100;
+            foreach(string chapter in new[]{"Settlements","Lords","Houses","Soldiers","Goods","Equipment","Companions"})
+            {
+                Press(chapter);
+                yield return null;
+                var names=GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Select(b=>b.name).Skip(7).Where(n=>n!="Back").ToArray();
+                Assert.Greater(names.Length,2,chapter);
+                foreach(string name in names)
+                {
+                    GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Skip(7).First(b=>b.name==name).onClick.Invoke();
+                    yield return null;
+                }
+                yield return Shot("book-"+chapter.ToLowerInvariant());
+            }
+            Press("Back");Press("Back to the map");
+
+            // People on the road.
+            w.travelers.Clear();
+            foreach(bool trader in new[]{false,true})
+                foreach(var house in new[]{House.Tide,House.Ash})
+                {
+                    var t=new Traveler{id=w.walked++,from=1,to=0,next=0,item=6,load=3,trader=trader,house=house};
+                    t.At=w.Spot;w.travelers.Add(t);
+                    w.greet=Marches.RoadBase+t.id;Hud.Chart();
+                    yield return Shot("road-"+(trader?"trader-":"villager-")+house);
+                    Press("Farewell");
+                }
+            w.burned[1]=w.day+4;
+            Press("Marches");Press("Whole map");
+            yield return Shot("map");
+            Press("Close view");
+            Press("Camp");
+
+            // A tournament ground for each event, and the smith's second counter.
+            w.wounded.Clear();
+            game.Visit();
+            Tick(1);
+            foreach(Lists kind in System.Enum.GetValues(typeof(Lists)))
+            {
+                w.boutDay=0;w.wager=0;
+                do w.day++; while(!w.Tournament || w.Event!=kind);
+                Hud.Arena();
+                Press("Bet on yourself");
+                yield return Shot("lists-"+w.Event);
+                Press("Leave");
+            }
+            Hud.Smith();Press("Helm, gloves");Press("Head");
+            yield return Shot("smith-pieces");
+            Press("Leave");
+            yield return Reload();
+
+            // A battle, its pause page, its report and the loot.
+            if(game.World==null) game.ChooseSlot(1);
+            Assert.IsNull(game.SaveProblem,string.Join("\n",lost));
+            w=game.World;w.here=0;w.afield=false;w.foe=-1;w.sortie=false;w.ambush=0;w.quietUntil=99;w.troops=new Roster(9,3);
+            Hud.SetScreen(Phase.Ready);
+            game.Depart(Operation.Patrol);
+            Assert.AreEqual(Phase.Fighting,game.State,w.message);
+            game.Split(Group.All);
+            foreach(var u in game.Units.Where(u=>u.Team==Company.Raider)) u.Stun(9);
+            foreach(var group in new[]{Group.Foot,Group.Bows,Group.Foot,Group.Vanguard,Group.Reserve}){game.Split(group);Words.Say(game.Notice);}
+            Tick(30);
+            yield return Shot("battle-split");
+            game.TogglePause();
+            yield return Shot("pause");
+            game.TogglePause();
+            foreach(var u in game.Units.Where(u=>u!=game.Player && u.Team==Company.Guard && u.Champion<0).Take(5).ToArray()) game.Damage(game.Units.Last(),u,9999);
+            foreach(var u in game.Units.Where(u=>u.Team==Company.Raider).ToArray()) game.Damage(game.Player,u,9999);
+            Tick(1);
+            yield return Shot("victory");
+            Press("Battle report");
+            yield return Shot("report");
+            Press("Back");Press("Share the spoils");
+            yield return Shot("victory-spoils");
+            Press("Back");
+            Assert.IsEmpty(lost,string.Join("\n",lost));
+            yield return Reload();
+        }
+
+        [UnityTest]
+        public IEnumerator TheNewPagesCanBeShownInAnotherLanguage()
+        {
+            int language=Options.Language;float size=Options.Text;
+            var missing=new SortedSet<string>();
+            try
+            {
+                Options.Language=1;Options.Text=1.2f;
+                yield return Reload();
+                yield return Tour(_=>missing.UnionWith(Words.Missing));
+                foreach(string notice in new[]{"Guard broken","Too few to split","Both detachments are in use","Select a division to split","Vanguard   /   Rejoined","Reserve   /   7 split off","That perk is out of reach."}) Words.Say(notice);
+                foreach(Perk p in System.Enum.GetValues(typeof(Perk))){Words.Say(Marches.PerkName(p));Words.Say(Marches.PerkEffect(p));}
+                foreach(string s in Parts.BladeUse.Concat(Parts.GripUse)) Words.Say(s);
+                missing.UnionWith(Words.Missing);
+                File.WriteAllLines(Path.Combine(Application.temporaryCachePath,"briar-missing-pages.txt"),missing);
+                Assert.IsEmpty(missing,string.Join("\n",missing.Take(200)));
+            }
+            finally
+            {
+                Options.Language=language;Options.Text=size;
+                Words.Choose(language);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NewPagePreviews()
+        {
+            yield return Render(PageReview);
+        }
+        [UnityTest]
+        public IEnumerator SiegePreviews()
+        {
+            yield return Render(SiegeReview);
+        }
+        IEnumerator SiegeReview()
+        {
+            foreach(bool town in new[]{true,false})
+            {
+                string name=town?"siege-town-":"siege-keep-";
+                yield return Reload();
+                game.Plan.goal=Goal.Siege;game.Plan.engines=Engines.All;game.Plan.town=town;game.Plan.region=town?Region.Hamlet:Region.Pass;
+                game.Plan.friends=new Roster(18,6);game.Plan.enemies=new Roster(12,5);
+                game.Begin(false);
+                void View(string shot,Vector3 from,Vector3 to)
+                {
+                    var eye=Camera.main.transform;
+                    eye.position=from;eye.LookAt(to);
+                    Capture(name+shot);
+                }
+                var gate=game.Field.Point(0,0)+Vector3.up*2;
+                yield return null;yield return null;
+                View("start",gate+new Vector3(4,9,-34),gate);
+                for(int i=0;i<40 && !game.Tower.Docked;i++){Tick(60);game.Player.Heal(200);}
+                yield return null;
+                var tower=game.Field.Center+new Vector3(-20,3,0);
+                View("tower",tower+new Vector3(-13,6,-15),tower);
+                View("tower-side",tower+new Vector3(-17,5,5),tower);
+                if(game.Scorpion!=null) View("ballista",gate+new Vector3(9,5,9),gate+new Vector3(3,2,0));
+                View("inside",gate+new Vector3(2,14,30),gate);
+            }
+        }
+        IEnumerator PageReview()
+        {
+            int language=Options.Language;float size=Options.Text;
+            try
+            {
+                foreach(var (name,tongue,text) in new[]{("",0,1f),("large-",0,1.2f),("zh-",1,1.2f)})
+                {
+                    Options.Language=tongue;Options.Text=text;
+                    yield return Reload();
+                    if(File.Exists(Chronicle.PathFor(1))) File.Delete(Chronicle.PathFor(1));
+                    yield return Tour(shot=>Capture("page-"+name+shot));
+                }
+            }
+            finally
+            {
+                Options.Language=language;Options.Text=size;
+                Words.Choose(language);
+            }
+        }
+    }
+}

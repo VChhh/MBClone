@@ -6,10 +6,10 @@ namespace Briarwatch
     public sealed partial class Skirmish
     {
         public Group Selected {get;private set;}
-        readonly Directive[] troopOrders={new(),new(),new(),new(),new()};
+        readonly Directive[] troopOrders={new(),new(),new(),new(),new(),new(),new()};
         public Directive Orders(Group group) => troopOrders[(int)group];
         public string OpponentPlan {get;private set;}="Advance";
-        readonly int[] groups=new int[5];
+        readonly int[] groups=new int[Commands];
         bool attackFlanks;
         float planTimer;
 
@@ -90,20 +90,6 @@ namespace Briarwatch
             }
         }
 
-        // Tournament rounds bring a tougher rival each time, with a breather between them.
-        void NextRival()
-        {
-            int round=Wave-1;
-            var kit=new Loadout();
-            kit.Choose(round==1?Calling.Hunter:round==2?Calling.Lancer:Calling.Warden);
-            kit.power=round*2;kit.skill=round*3;
-            var rival=Spawn(Company.Raider,Role.Infantry,0,Player.Position.z>Field.Center.z?-7:7,kit);
-            rival.Train(Plan.arena?20+round*35:65);
-            rival.ManualGuard=true;
-            if(round>0) Player.Heal(70);
-            Physics.SyncTransforms();
-        }
-
         // Keep reinforcements and crowded custom ranks outside rocks, horses and other soldiers.
         Vector3 ClearSpawn(Vector3 origin)
         {
@@ -154,7 +140,7 @@ namespace Briarwatch
             }
             Regroup=Orders(Group.All).Order==Order.Follow;
             foreach(var unit in units)
-                if(unit.Team==Company.Guard && (group==Group.All || unit.Division==group) && unit.Brain!=null)
+                if(unit.Team==Company.Guard && (group==Group.All || unit.Under==group) && unit.Brain!=null)
                     unit.Brain.Think=unit.Brain.Repath=0;
             Announce(group+"   /   "+instruction+(Orders(group).Priority==Group.All?"":"   /   "+target));
             cues.Play("Horn",.3f);
@@ -169,7 +155,8 @@ namespace Briarwatch
                 if(d.Priority!=Group.All && (present&(1<<(int)d.Priority))==0) d.Priority=Group.All;
             var c=Controls;
             if(c.Tactics) Tactical=!Tactical;
-            if(c.GroupNext) {Selected=(Group)(((int)Selected+1)%5); Announce(Selected.ToString());}
+            if(c.GroupNext) {Selected=NextGroup(Selected); Announce(Selected.ToString());}
+            if(c.Split) Split(Selected);
             if(c.Order) Issue(Group.All,Regroup?Order.Charge:Order.Follow,Player.Position);
             if(c.Command>=0 || c.Focus)
             {
@@ -224,7 +211,7 @@ namespace Briarwatch
             if(u.Climbing){u.Move(Vector3.zero,Vector3.zero,dt,Field);return;}
 
             bool allied=u.Team==Company.Guard, storming=Plan.Walled && u.Team==Stormers, led=allied || Commanded;
-            var order=allied?Orders(u.Division):foeOrders[(int)u.Division];
+            var order=allied?Orders(u.Under):foeOrders[(int)u.Division];
             bool holdFire=allied && order.HoldFire;
             if(ai.Charging>0)
             {
@@ -287,7 +274,7 @@ namespace Briarwatch
             if(led && order.Order!=Order.Charge && !engage)
             {
                 destination=order.Order==Order.Follow ? Player.Position : order.Point;
-                destination+=order.Offset(u.Slot,(allied?groups:foeGroups)[(int)u.Division]);
+                destination+=order.Offset(u.Slot,allied?groups[(int)u.Under]:foeGroups[(int)u.Division]);
                 if(u.Division==Group.Bows || u.Division==Group.Mystics) destination-=order.Forward*2.8f;
                 ordered=true;
                 intent="Form";
@@ -367,6 +354,7 @@ namespace Briarwatch
                 cues.Play("Bow",u.Position,.35f);
                 u.Shoot(u.Gear.ranged switch {Launcher.Crossbow=>3.15f,Launcher.Javelin=>2.65f,_=>2.35f});
             }
+            else if(skilled && KickGuard(u,enemy,distance)) {}
             else if(u.InArc(enemy))
             {
                 var side=(Line)((ai.StrikeIndex++ + u.Slot)%4);

@@ -108,6 +108,13 @@ namespace Briarwatch
                 if(role==Role.Infantry && gear.mail==Mail.Leather) gear.mail=tier==2?Mail.Plate:Mail.Chain;
                 if(role==Role.Cavalry && tier==2) gear.breed=Breed.Destrier;
             }
+            // At the gentlest skill the enemy keeps to the basic weapons of each role.
+            if(team==Company.Raider && kit==null && Plan.difficulty!=Temper.Recruit)
+            {
+                int comrades=0;
+                foreach(var u in units) if(u.Team==team && u.Job==role) comrades++;
+                HouseArms.Issue(gear,role,house,tier,comrades);
+            }
             unit.Tier=tier;unit.Dress=dress;
             unit.Setup(team,role,models,gear,Arsenal,house,Livery(house));
             if(tier>0) unit.Train(12*tier+(house==House.Tide?5*tier:0));
@@ -178,6 +185,8 @@ namespace Briarwatch
             Plan.Validate();
             Player.Equip(Plan.captain,Arsenal,Plan.allied,Livery(Plan.allied));
             Player.ManualGuard=Plan.manualBlock;
+            if(Player.Gear.Has(Perk.Stout)) Player.Train(15);
+            if(OnExpedition && !Plan.arena) Player.Tire(World.vigor);
             var mount=Plan.captain;
             if(mount.breed!=Breed.Cob || mount.breedGrade!=Grade.Plain)
             {
@@ -194,8 +203,9 @@ namespace Briarwatch
             if(Plan.arena && !practice) Player.Teleport(Field.Point(0,-7),0);
             Spell=Player.Gear.field.opening;
             Ammo=Player.Gear.field.Capacity(Player.Gear.ranged,Player.Gear.calling);
+            if(Player.Gear.Has(Perk.DeepQuiver)) Ammo=Mathf.RoundToInt(Ammo*1.4f);
             quiver=Ammo;
-            Horse.Root.gameObject.SetActive(Plan.goal!=Goal.Duel || practice);
+            Horse.Root.gameObject.SetActive(Plan.goal!=Goal.Duel || Plan.lists==Lists.Mounted || practice);
             if (practice)
                 Dummy = Spawn(Company.Target, Role.Dummy, 0, -7);
             else
@@ -261,7 +271,7 @@ namespace Briarwatch
             if(InTown) returnSlot=Slot;
             if(OnExpedition)
             {
-                if(!Finished) Conclude(false);
+                if(!Finished && !brokenOff) Conclude(false);
                 returnSlot=Slot;
             }
             SceneManager.LoadScene(gameObject.scene.path);
@@ -329,7 +339,8 @@ namespace Briarwatch
             Elapsed += dt;
             HitMarker = Mathf.Max(0,HitMarker-dt);
             SpellDelay = Mathf.Max(0,SpellDelay-dt);
-            Mana = Mathf.Min(100, Mana + dt*6);
+            Mana = Mathf.Min(100, Mana + dt*(Player.Gear.Has(Perk.Wellspring)?9:6));
+            spared = Mathf.Max(0,spared-dt);
             if (InTown) { SimulateVisit(dt); return; }
             UpdateSiege(dt);
             if(Leaderless) {Watch(dt);if(Finished) return;Direct(dt);}
@@ -341,6 +352,7 @@ namespace Briarwatch
                 if(unit.Routed) continue;
                 if (unit.Alive && unit != Player && unit != Dummy) DriveSoldier(unit,dt);
                 if(unit.Mounted && unit.Present) RideContact(unit,dt);
+                if (unit.Lunged(dt)) LandShove(unit);
                 if (unit.Advance(dt)) Strike(unit);
                 if (unit.Alive || unit.Fall<1 || unit.Flash>0) unit.Pose(dt);
             }

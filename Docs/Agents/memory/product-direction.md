@@ -20,6 +20,8 @@ On 2026-12-23 the user deferred player builds and art. On 2026-12-24 they reconf
 
 On 2026-12-24 the user requested branching promotions, four carried items and two equipped spells per character and troop. Weapons, shields and ammunition take carried slots. Armor and horses are separate. Everyone can learn magic, subject to each spell's minimum magic power. The numerical thresholds and initial casting preferences are tuning choices.
 
+On 2026-12-24 the user asked for all the gaps in [ReferenceComparison.md](../../ReferenceComparison.md) to be closed, and decided how a campaign starts: character creation offers House Tide or an independent captain. A Tide start plays as before. An independent captain takes paid contracts from any house, and the Tide story opens if they swear to Tide.
+
 **Codex's order of work**
 
 1. Directional combat, armor, mounts and a duel.

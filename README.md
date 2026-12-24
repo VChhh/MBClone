@@ -8,13 +8,13 @@ Open **Company → Promotion tree** to train fit soldiers. Each recruit has two 
 
 Choose **Field equipment** on Company, Captain or Custom battle. Select the captain, a companion or a division. In the campaign, use the **Rank** button to customize a division's veterans and elites. Each fighter carries four items and prepares two spells. A typical set is a sword, bow, ammunition and shield. Armor, horses and the pack have separate space. **Spell 1** and **Spell 2** show each spell's power requirement. Raise Focus or promote soldiers to unlock more spells. Choosing a spell enables automatic casting for that troop or companion.
 
-In **Campaign**, check **Company** for fit and wounded troops and **Captain → Weapon practice** for weapon ranks. **Market → Price book** compares prices you have seen and lets you march to a market. In friendly towns, open **Guild bank** to deposit or borrow, or take iron and timber to the **Forge** to outfit the company or fill an order. An owned workshop also has a **Warehouse** for supplies and daily production.
+In **Campaign**, check **Company** for fit and wounded troops and **Captain → Weapon practice** for weapon ranks. **Market → Price book** compares prices you have seen and lets you march to a market. In friendly towns, open **Guild bank** to deposit or borrow, or take iron and timber to the **Forge** to outfit the company or fill an order. **Captain → Perks** and **Armor pieces** develop the captain further. **Help → Encyclopedia** describes places, lords, soldiers, goods and equipment. An owned workshop also has a **Warehouse** for supplies and daily production.
 
 Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unity) and press Play. This is also the first enabled build scene. The terrain, characters and interface appear when the scene runs.
 
 | Mode | What it is |
 | --- | --- |
-| Campaign | Lead a company across an open map with 15 settlements you can walk around, in a war between three houses. Follow the story of the house you serve, or raise your own banner. Lords travel, fight and take land, and raiders roam the country. A guide suggests the first steps. Choose a name, looks, background, banner and difficulty. There is trade, workshops, caravans, contracts, crime, tournaments, marriage, loot, companions, sieges and, once you rule, laws, buildings and feasts. Three save slots. |
+| Campaign | Lead a company across an open map with 15 settlements you can walk around, in a war between three houses. Start in House Tide or as an independent captain for hire. Follow the story of the house you serve, or raise your own banner. Lords travel, fight and take land, and raiders roam the country. A guide suggests the first steps. Choose a name, looks, background, banner and difficulty. There is trade, workshops, caravans, contracts, crime, tournaments, marriage, loot, companions, sieges and, once you rule, laws, buildings and feasts. Three save slots, each with saved copies. |
 | Custom battle | Choose the objective, map, time of day, weather, armies, enemy skill, reserve waves, formation and captain. Your choices are kept for next time. |
 | Quick battle | Six against six. Defeat every enemy and stay alive. |
 | Duel | One opponent, on foot. |
@@ -35,6 +35,7 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Cancel a charged strike | Right click |
 | Guard, or zoom with a ranged weapon | Hold right click; move the mouse to choose the guard direction |
 | Heavy strike | F |
+| Kick, or bash with a raised shield | X |
 | Cast, switch between equipped spells | Q, Tab |
 | Mount or dismount | E near your horse |
 | Climb a ladder or fire the mangonel, in a siege | E beside it |
@@ -49,14 +50,15 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Hold the point under the crosshair | Z |
 | Formation shape, spacing | V, B. Choose Shieldwall with a movement or hold order to raise shields. |
 | Hold fire, dismount or remount troops | H, J |
+| Split the selected division, or send a detachment back | N |
 | Pause or resume | Escape |
-| Leave the battle | R. In a campaign battle the first press pauses, because leaving counts as a defeat. |
+| Leave the battle | R. In a campaign battle the first press pauses. **Break off** keeps your survivors when no enemy is close. **Give up** counts as a defeat. |
 
 On the campaign map, click a place, a banner or open ground to march there. If you fall in a battle, your company fights on: strike watches another soldier, and sprint speeds up time.
 
 In menus, a gamepad or the arrow keys move the selection, A or Enter confirms, and B or Escape goes back.
 
-On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold, Y advance, RB back, RT retreat. The D-pad sets the division, shape, spacing and fire control. On a touch screen, **Orders** opens the same choices.
+On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold, Y advance, RB back, RT retreat. The D-pad sets the division, shape, spacing and fire control, and Select splits a division. Both triggers together kick or bash. On a touch screen, **Orders** opens the same choices.
 
 ## Develop
 

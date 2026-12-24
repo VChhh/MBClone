@@ -2,34 +2,34 @@
 
 ## Verification record
 
-Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after the promotion, field equipment and spell changes. Of 122 tests, 119 passed and the three optional ones were skipped. The optional ones, both previews and SiegeProbe with and without `-second`, passed in separate runs. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after closing the gaps listed in the [reference comparison](ReferenceComparison.md). Of 165 tests, 160 passed and the five optional ones were skipped. The optional ones, the four preview tests and SiegeProbe with and without `-second`, passed in separate runs. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
 
 The automated checks use temporary save slots and a process-specific preferences profile.
 
 Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering.
 
-`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24, with limited ammunition and two spells for each soldier:
+`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24, with the siege tower, the ballista and enemies armed by house:
 
 | Battle | Your side vs enemy | Gate broken | Result | Your side left |
 | --- | --- | --- | --- | --- |
-| Siege | 6 vs 6 | 61 s | Unfinished after 240 s | The captain only |
-| Siege | 21 vs 18 | 44 s | Won in 61 s | 16 |
-| Siege | 47 vs 44 | 38 s | Unfinished after 240 s | The captain only |
-| Hold | 8 vs 13 | 46 s | Lost in 68 s | The captain only |
-| Hold | 19 vs 18 | 46 s | Lost in 69 s | 5 |
-| Hold | 19 vs 28 | 39 s | Lost in 59 s | The captain only |
-| Hold | 37 vs 50 | 36 s | Won in 59 s | 19 |
+| Siege | 6 vs 6 | 124 s | Unfinished after 240 s | The captain only |
+| Siege | 21 vs 18 | 44 s | Won in 65 s | 12 |
+| Siege | 47 vs 44 | 37 s | Unfinished after 240 s | The captain only |
+| Hold | 8 vs 13 | 48 s | Lost in 67 s | The captain only |
+| Hold | 19 vs 18 | 46 s | Won in 71 s | 3 |
+| Hold | 19 vs 28 | 38 s | Lost in 58 s | The captain only |
+| Hold | 37 vs 50 | 38 s | Lost in 59 s | 2 |
 
 Adding `-second` runs sieges without engines, and open battles against the enemy commander:
 
 | Battle | Your side vs enemy | Result | Your side left |
 | --- | --- | --- | --- |
-| Siege, no engines | 21 vs 18 | Won in 166 s | 5 |
-| Siege, no engines | 38 vs 18 | Won in 125 s | 20 |
-| Open field | 21 vs 21 | Unfinished after 240 s, nine enemies left | The captain only |
+| Siege, no engines | 21 vs 18 | Unfinished after 240 s, eight enemies left | The captain only |
+| Siege, no engines | 38 vs 18 | Won in 158 s | 13 |
+| Open field | 21 vs 21 | Won in 38 s | 5 |
 | Open field, many enemy archers | 21 vs 21 | Unfinished after 240 s, five enemies left | The captain only |
-| Open field, many enemy riders | 21 vs 21 | Unfinished after 240 s, one enemy left | 2 |
-| Open field | 50 vs 50 | Won | 16 |
+| Open field, many enemy riders | 21 vs 21 | Unfinished after 240 s, three enemies left | The captain only |
+| Open field | 50 vs 50 | Won in 51 s | 8 |
 
 One run says little, because changing one or two soldiers can turn a result around. To see whether field equipment had changed the balance, Claude fought the same slightly varied armies with the code of `bcec69d` and with the new code. Battles won, or with your side ahead when time ran out in the open field:
 
@@ -41,7 +41,20 @@ One run says little, because changing one or two soldiers can turn a result arou
 | Hold, 25 vs 28 | 1 of 5 | 0 of 5 |
 | Hold, 37 vs 45 | 5 of 5 | 5 of 5 |
 
-Only the even keep defence may have become harder, and the difference is still within what chance produces. The results come from an idle captain who is healed at every step, so an active one should change most of them.
+Only the even keep defence may have become harder, and the difference is still within what chance produces.
+
+The same comparison between `58bdb48` and the code that closed the gaps, seven variations of each line-up:
+
+| Battles | `58bdb48` | Now |
+| --- | --- | --- |
+| Open field, four line-ups | 13 of 28 | 9 of 28 |
+| Siege, 21 vs 18 | 7 of 7 | 4 of 7 |
+| Hold, 19 vs 18 | 1 of 7 | 4 of 7 |
+| Hold, 37 vs 50 | 3 of 7 | 2 of 7 |
+
+Sieges are harder because of the ballista. Without it, the same siege was won 10 times in 10, half of them with a tower. With it, 7 times in 10. Open battles may be slightly harder since enemies carry the arms of their house, but that difference could be chance. The results come from an idle captain who is healed at every step, so an active one should change most of them.
+
+Simulated campaigns gave the same picture as before: 93 to 112 settlements changed hands in 300 days and no house was eliminated in eight wars. A captain who wins every fight reached 30, 60 and 100 renown around days 18, 29 and 42. A trader turned 400 crowns into 760 and 1,110 in 60 days.
 
 ## Automated checks
 
@@ -69,24 +82,24 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | HealingAndFrostWork | Mend restores health and Rime slows. |
 | ResourcesAndOrdersReachTheField | Weapon data and sounds load. Formation settings apply. |
 | CustomSettingsDoNotLeakIntoQuickPlay | A quick battle ignores earlier custom battle settings. |
-| CampaignBattlesSurviveSavingAndReloading | Losses and rewards survive a save and reload. R pauses first, and leaving counts as a defeat. |
+| CampaignBattlesSurviveSavingAndReloading | Losses and rewards survive a save and reload. R pauses first, and giving up counts as a defeat. |
 | CustomSettingsReturnAfterABattle | Custom battle choices survive a battle. Damaged settings files are repaired or ignored. |
 | CampaignCompanyDeploysAsDrilled | The saved campaign formation is used in battle. |
 | SettlementsCanBeWalkedAndLeft | In all settlements, villagers walk, every named person can be reached, nobody can be hurt, and leaving returns to the map on the same day. |
 | ConversationsOpenFromTheStreet | E opens a conversation, choices are saved, and pause works during a visit. |
 | KeepsAreDefendedFromTheWall, BreachedKeepsAreLost | Archers and the captain take the wall, attackers batter the gate, and a held breach loses the keep. |
 | CompanionsFightAndRecover | Companions fight, and a fall costs rest instead of a soldier. |
-| TournamentsRunThreeRoundsOnFoot | Entering from the street leads to three rivals and a master prize. |
+| TournamentsRunThreeRoundsOnFoot, TeamsAndRidersFightInTheLists | Entering from the street leads to three rounds and a master prize. Teams fight four against four, and riders get a lance. |
 | TutorialTeachesEveryStep, OptionsAndControlsCanBeChanged | All ten lessons can be finished. Volumes, look speed and keys persist. |
 | HundredUnitDeployment | Fifty a side deploy inside the arena and move. |
 | WorldTests (four checks) | Food and morale, travel and trade, sieges and diplomacy, and save files with backups. |
 | TaleTests (five checks) | The story reaches all three endings. Contracts pay and expire. Saves from before the story still load. |
-| RealmTests (ten checks) | Lords, wars, meetings, capture, allegiance, marriage, ranks, gear, crime, old saves, and 25 random campaigns of 400 actions. After every 20 actions, the choices on the map must still lead to the next day. |
+| RealmTests (ten checks) | Lords, wars, meetings, capture, allegiance, marriage, ranks, gear, crime, old saves, and 25 random campaigns of 460 actions. After every 20 actions, the choices on the map must still lead to the next day. |
 | EnemyArmiesFollowACommander, WaterWeatherAndNightChangeTheFight, ArrowsAndWeaponsCanBePickedUp | The enemy commander changes plans. Rivers, weather and darkness have their effects. Dropped items can be used. |
 | KeepsCanBeStormedWithoutEngines, DifficultyChangesDamageToTheCaptain | Climbers open the gate from inside. Difficulty scales damage to the captain. |
 | NewCampaignsAskWhoYouAre, TheGameCanBeShownInAnotherLanguage | A new campaign opens character creation. Every screen and lesson is translated. |
 | DominionTests (seven checks) | Closed loopholes, backgrounds and difficulty, every kind of contract, siege camps, ruling, trade, and the direction of sounds. |
-| LanguageTests | Plays 40 random campaigns and fails on any phrase without a translation. |
+| LanguageTests | Plays 40 random campaigns and fails on any phrase without a translation, or a translation that uses a number or name the English lacks. |
 | MenusWorkWithAGamepad, OptionsDuringAPauseDoNotResumeTheBattle | A simulated gamepad selects, confirms and goes back. Closing the options leaves the battle paused. |
 | TheMapMarchesWhileItIsOpen, MarchingTakesTimeAndRoadsAreQuicker, MarchesSurviveSavingOnTheRoad | Marches run on the open map, follow roads and survive a save. |
 | BandsHuntTheWeakAndRunFromTheStrong, EnemyLordsMustBeSeenOrAskedAbout | Raider bands react to the size of the company. Lords out of sight are hidden. |
@@ -106,6 +119,18 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | FieldKitTests, KitScreenSavesCaptainCompanionAndSeparateRanks | Check slot limits, ammunition, gear quality, full packs, power thresholds and independent issues for each rank and companion. |
 | KitCaptainPowerAndCycleAreEnforcedInBattle, KitInvalidOrLegacyDataCannotUnlockSpells, KitCustomEquipmentPersistsAndDoesNotGrantFreeAmmunition | Check two-spell cycling, insufficient power, old and damaged data, and custom battle settings. |
 | KitBackupAndShieldDoNotRefreshResources, KitNonMageCastsOnlyPreparedMagicAndRespectsFireControl, KitArcherUsesLastShotThenClosesForMelee, KitSoldierStandsAndFacesTheTargetForStarbolt | Exercise switching weapons, casting as infantry, hold fire, last shots, melee fallback and preparing Starbolt in the scene. |
+| GapTests, EnemiesCarryTheArmsOfTheirHouse, GentleEnemiesKeepBasicArms | Every house arms its soldiers with legal kits that differ from the others. |
+| BreakingOffKeepsSurvivorsAndEnemyLosses, NobodyBreaksOffFromTheWalls, LargeHostsSendTheRestLater | Breaking off keeps survivors and enemy losses. It is refused on a wall. A large host sends reinforcements. |
+| TownSiegeTests, TheSiegeTowerCarriesSoldiersOverTheWall, TheBallistaDefendsTheGate, TownsWithoutStrongWallsHaveNoBallista | Towns are besieged and villages are not. The tower docks and is climbed. The ballista shoots. |
+| RetinueTests | Garrisons of your own soldiers, companions' parties and caravan routes. |
+| NobleTests | Independent captains, contracts, oaths, tempers, kept lords and peace offers. |
+| RoadTests | Villagers and traders use the roads, lords burn villages, and a chase can start from a settlement. |
+| WorkshopTests | Food and its variety, older saves with six goods, weapon parts and orders for arms. |
+| SkillTests, BattlePerksChangeTheCaptain | Perks open with skill and exclude each other, and change battles and the campaign. Armor pieces are bought, worn and packed. |
+| AftermathTests, ReportsLootAndCopiesCanBeOpened | Bets, the choice of loot, the report's dead and wounded, and saved copies. |
+| KicksAndBashesOpenAGuard, DivisionsSplitAndRejoin | Kicks and bashes stun a guard. Detachments follow their own orders and return. |
+| TheNewPagesCanBeShownInAnotherLanguage | Walks through every page added with these features, checks the Chinese, and saves and reads the campaign after each step. |
+| NewPagePreviews, SiegePreviews | Optional graphics tests. The same walk in English, large text and Chinese, and sieges of a town and a keep. |
 | SiegeProbe | Optional balance report. Pass `-siegeProbe`, with or without `-second`, and look for `##` lines in the log. |
 | PreviewFrontier | Optional graphics test. Captures the open map, help, stories, lords, new town and village menus, weapon practice, promotion trees, field equipment, spell requirements, directed charges and a battle without its captain. |
 | Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, maps, weather, close combat, siege, Chinese text, the largest text size and lower quality. Restores the previous quality tier. |
@@ -138,13 +163,17 @@ $run.ExitCode
 12. Besiege Red Arch: build engines, wait for hunger, and fight off a night attack. Then become marshal, build, set a law and hold a feast.
 13. Finish one of each kind of contract. Buy a workshop and send a caravan. Note whether money comes too easily.
 14. Fight in rain, snow and fog and at night, on the ford and in the hamlet. Note whether the enemy commander's choices are easy to notice.
-15. Ask a fluent reader to check the Chinese text.
-16. March across the open map. Hunt a band, run from one, follow a lord and visit a landmark. Note whether marches feel too long or are interrupted too often.
-17. Fall in a battle and watch the rest. Send the company into a fight without you. Note whether the odds felt fair.
-18. Play past day 60. Note whether enemy lords, the size limit and the alliance keep the war interesting.
-19. Take casualties with a surgeon. Compare the deployed ranks with Company and rest until the wounded return. Check that weapon ranks survive reloading.
-20. Buy a workshop, supply a batch, check the next day's goods and collect them. Try a guild loan and a forge order. Compare price reports after a round trip.
-21. Select foot troops, form a shield wall and advance under fire. Aim at archers and order a charge. Open the map to check the gold outlines, then order a charge into empty ground.
-22. Train a Levy into a Longbow and then a Tidecaller. In Field equipment compare the recruit and elite, assign a different spell to each and verify the rank shown in battle.
-23. Carry a sword, bow, ammunition and shield. Replace the shield with a spare pike and switch weapons repeatedly. Try to prepare Starbolt at power 2, train Focus and check it unlocks at power 3. Verify Tab cycles only the two selected spells.
-24. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+15. Start as an independent captain, take a contract, fight for it and break it. Then swear to a house.
+16. Storm a town with a siege tower. Kick or bash enemies who guard, split a division, and break off a battle you are losing.
+17. Give a companion a party, station soldiers in a fief, keep a lord in a cell, and answer a peace offer.
+18. Choose perks and armor pieces, forge a weapon with special parts, share the loot, and load a saved copy.
+19. Ask a fluent reader to check the Chinese text.
+20. March across the open map. Hunt a band, run from one, follow a lord and visit a landmark. Note whether marches feel too long or are interrupted too often.
+21. Fall in a battle and watch the rest. Send the company into a fight without you. Note whether the odds felt fair.
+22. Play past day 60. Note whether enemy lords, the size limit and the alliance keep the war interesting.
+23. Take casualties with a surgeon. Compare the deployed ranks with Company and rest until the wounded return. Check that weapon ranks survive reloading.
+24. Buy a workshop, supply a batch, check the next day's goods and collect them. Try a guild loan and a forge order. Compare price reports after a round trip.
+25. Select foot troops, form a shield wall and advance under fire. Aim at archers and order a charge. Open the map to check the gold outlines, then order a charge into empty ground.
+26. Train a Levy into a Longbow and then a Tidecaller. In Field equipment compare the recruit and elite, assign a different spell to each and verify the rank shown in battle.
+27. Carry a sword, bow, ammunition and shield. Replace the shield with a spare pike and switch weapons repeatedly. Try to prepare Starbolt at power 2, train Focus and check it unlocks at power 3. Verify Tab cycles only the two selected spells.
+28. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

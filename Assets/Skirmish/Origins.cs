@@ -35,6 +35,7 @@ namespace Briarwatch
             if(begun) return;
             begun=true;
             fate=luck;Settle();
+            if(unsworn){side=House.Free;message="No banner, no orders. The valley pays well for a good company.";}
             captain=Clean(captain);
             switch(past)
             {
@@ -65,9 +66,12 @@ namespace Briarwatch
         // One line about a save slot, without loading it as the current campaign.
         public string Preview(int slot)
         {
-            string path=Chronicle.PathFor(slot);
+            return Describe(Chronicle.PathFor(slot));
+        }
+        static string Describe(string path)
+        {
             if(!File.Exists(path)) return "Empty";
-            try{var w=Chronicle.Read(path);return $"{w.captain}   /   day {w.day}   /   {(w.side==House.Free?"own banner":"House "+w.side)}";}
+            try{var w=Chronicle.Read(path);return $"{w.captain}   /   day {w.day}   /   {(w.unsworn?"independent":w.side==House.Free?"own banner":"House "+w.side)}";}
             catch(Exception){return "Cannot be read";}
         }
         // The previous campaign stays in the slot's backup file until the next save.
@@ -99,7 +103,8 @@ namespace Briarwatch
                 });
             }
             Write(r,-390,confirm>0?"Starting over replaces this campaign at the next save.":"Choose a campaign to continue, or an empty slot for a new one.",16,confirm>0?Accent:Quiet);
-            Button(r,"Back",Top,0,-460,300,WorldPage);
+            Button(r,"Saved copies",Top,-160,-460,300,()=>CopiesPage());
+            Button(r,"Back",Top,160,-460,300,WorldPage);
         }
 
         // Shown once, before the first day of a campaign.
@@ -119,7 +124,7 @@ namespace Briarwatch
             field.onValueChanged.AddListener(v=>w.captain=v);
             void Row(int row,string title,string value,Action next,string about)
             {
-                float y=-178-row*60;
+                float y=-170-row*56;
                 Label(r,Top,-370,y,200,50,17,Accent).text=title;
                 Slim(Button(r,value,Top,-140,y,250,()=>{next();OriginPage();}),50);
                 Label(r,Top,240,y,460,50,15,Quiet).text=about;
@@ -127,11 +132,12 @@ namespace Briarwatch
             Row(0,"Background",w.past.ToString(),()=>w.past=Next(w.past),Marches.PastUse(w.past));
             Row(1,"Difficulty",Marches.TrialName(w.trial),()=>w.trial=(Temper)(((int)w.trial+1)%3),Marches.TrialUse(w.trial));
             string[] skins={"Fair","Tan","Brown","Dark","Olive"},hairs={"Brown","Black","Red","Grey"};
-            Row(2,"Skin",g.skin<0?"Any":skins[g.skin],()=>g.skin=g.skin>=4?-1:g.skin+1,"");
-            Row(3,"Hair",g.hair<0?"Any":hairs[g.hair],()=>g.hair=g.hair>=3?-1:g.hair+1,"Take the helm off on the Captain page to show it.");
-            Row(4,"Beard",g.beard==1?"Yes":"No",()=>g.beard=g.beard==1?0:1,"");
-            Row(5,"Banner","Change color",()=>w.banner=(w.banner+1)%Marches.Banners.Length,"Your cloak, and your army if you raise your own banner.");
-            Box(r,Top,14,-478,34,34,Marches.Banners[w.banner]);
+            Row(2,"Allegiance",w.unsworn?"Independent":"House Tide",()=>w.unsworn=!w.unsworn,w.unsworn?"At peace with everyone. Sell your sword to any house, or swear to one later.":"Serve the Tide and follow its story from the first day.");
+            Row(3,"Skin",g.skin<0?"Any":skins[g.skin],()=>g.skin=g.skin>=4?-1:g.skin+1,"");
+            Row(4,"Hair",g.hair<0?"Any":hairs[g.hair],()=>g.hair=g.hair>=3?-1:g.hair+1,"Take the helm off under Armor pieces to show it.");
+            Row(5,"Beard",g.beard==1?"Yes":"No",()=>g.beard=g.beard==1?0:1,"");
+            Row(6,"Banner","Change color",()=>w.banner=(w.banner+1)%Marches.Banners.Length,"On your cloak, and later your army.");
+            Box(r,Top,14,-506,34,34,Marches.Banners[w.banner]);
             Button(r,"Other campaigns",Top,-240,-580,320,()=>SlotsPage());
             Button(r,"Begin",Top,200,-580,440,()=>{w.Begin(UnityEngine.Random.Range(1,100000));battle.SaveWorld();WorldPage();},true);
         }

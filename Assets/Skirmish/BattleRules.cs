@@ -61,7 +61,7 @@ namespace Briarwatch
             Gather();
             Handy=Reachable();
             if(c.Mount && UseNearby()) {}
-            else if(c.Mount && !Dummy && Plan.goal==Goal.Duel) Announce("Duel on foot");
+            else if(c.Mount && !Dummy && Plan.goal==Goal.Duel && Plan.lists!=Lists.Mounted) Announce("Duel on foot");
             else if(c.Mount) ToggleMount();
             if(c.CycleArt && CastTime<=0) {SelectArt(Player.Gear.field.Other(Spell)); Announce(Spell.ToString());}
             if(Player.Cooldown<=0 && !Player.Preparing && CastTime<=0)
@@ -96,7 +96,7 @@ namespace Briarwatch
             if(c.Dodge) Player.Dodge(v.sqrMagnitude>.01f?v:-facing);
             if(Player.Mounted)
             {
-                rideSpeed=Mathf.MoveTowards(rideSpeed,move.y*(c.Sprint?13:8)*Player.Ride.Pace,dt*(8+Player.Gear.riding));
+                rideSpeed=Mathf.MoveTowards(rideSpeed,move.y*(c.Sprint?13:8)*Player.Ride.Pace*(Player.Gear.Has(Perk.Fleet)?1.08f:1),dt*(8+Player.Gear.riding));
                 v=Player.transform.forward*rideSpeed;
                 facing=Quaternion.Euler(0,move.x*65,0)*facing;
             }
@@ -106,7 +106,7 @@ namespace Briarwatch
 
             if(CastTime>0)
             {
-                if(Player.Flash>0 || c.Aim || Player.DodgeTime>1.2f)
+                if(Player.Flash>0 && !Player.Gear.Has(Perk.Unbroken) || c.Aim || Player.DodgeTime>1.2f)
                 {
                     CastTime=0; cues.Stop(); SpellDelay=.45f; Announce("Focus broken"); return;
                 }
@@ -126,11 +126,12 @@ namespace Briarwatch
                 }
                 return;
             }
+            if((c.Kick || c.Heavy && c.Aim && !Player.Bow) && Shove(Player)) return;
             if(!Player.CanAttack) return;
             if(c.Fire)
             {
                 if(!Player.Gear.field.Has(Spell) || !Arts.Allowed(Spell,Player.MagicPower))return;
-                int cost=Arts.Cost(Spell);
+                int cost=SpellCost(Spell);
                 if(SpellDelay>0 || Mana<cost) {Announce("Recovering");return;}
                 if(Spell==Art.Starbolt) { CastTime=1.15f; cues.Charge(); }
                 else Cast(Player,Spell,projectiles.AimPoint(Player,chase.Aim));
@@ -141,7 +142,7 @@ namespace Briarwatch
                 Ammo--;
                 cues.Play("Bow");
                 var aim=projectiles.AimPoint(Player,chase.Aim);
-                if(Player.Mounted) aim+=chase.Heading*Vector3.right*(Mathf.Sin(Elapsed*19)*Player.Speed*.066f/(1+Player.Gear.riding));
+                if(Player.Mounted && !Player.Gear.Has(Perk.HorseArcher)) aim+=chase.Heading*Vector3.right*(Mathf.Sin(Elapsed*19)*Player.Speed*.066f/(1+Player.Gear.riding));
                 projectiles.Launch(Player,aim,false);
                 Player.Shoot(Player.Gear.ranged switch {Launcher.Javelin=>.82f,Launcher.Crossbow=>1.75f,_=>.68f});
             }
@@ -157,12 +158,14 @@ namespace Briarwatch
             }
         }
 
+        public int SpellCost(Art art)=>Player.Gear.Has(Perk.Thrift)?Arts.Cost(art)*4/5:Arts.Cost(art);
+
         void Cast(Fighter caster,Art art,Vector3 target)
         {
             if(!caster.Gear.field.Has(art) || !Arts.Allowed(art,caster.MagicPower))return;
             if(caster==Player)
             {
-                Mana-=Arts.Cost(art);
+                Mana-=SpellCost(art);
                 cues.Stop(); cues.Report();
                 SpellDelay=art==Art.Starbolt ? 5 : 3;
             }
@@ -172,7 +175,7 @@ namespace Briarwatch
             {
                 foreach(var u in units)
                 {
-                    if(u.Team!=caster.Team || !u.Present || (u.Position-caster.Position).sqrMagnitude>81) continue;
+                    if(u.Team!=caster.Team || !u.Present || (u.Position-caster.Position).sqrMagnitude>(caster.Gear.Has(Perk.WideGrace)?196:81)) continue;
                     if(art==Art.Mend) u.Heal(32+caster.Gear.focus*3);
                     else { u.Haste=7; u.Courage=100; }
                 }
@@ -222,7 +225,7 @@ namespace Briarwatch
                 (target.Team==attacker.Team && !Plan.friendlyFire)) return;
             if(zone==Zone.Mount && target.Mounted)
             {
-                target.Ride.Hit(amount);
+                target.Ride.Hit(target.Gear.Has(Perk.Saddleborn)?Mathf.CeilToInt(amount*.75f):amount);
                 if(!target.Ride.Alive)
                 {
                     target.Mount(false);
@@ -241,13 +244,14 @@ namespace Briarwatch
             else if(attacker.Perched && kind==Wound.Pierce) amount=Mathf.RoundToInt(amount*1.6f);
             int shield=target.Shield;
             int taken=target.Hit(amount,attacker.Position,kind,zone,incoming);
+            if(attacker.Gear.Has(Perk.ShieldBreaker)) target.Shield=Mathf.Max(0,target.Shield*2-shield);
             cues.Impact(target.Position,taken<=0 || shield>target.Shield,!target.Alive);
             if(shield>0 && target.Shield==0 && (target==Player || attacker==Player)) Announce("Shield broken");
             if(taken<=0)
             {
                 if(target.Blocking && incoming.HasValue)
                 {
-                    attacker.Stun(.2f);
+                    attacker.Stun(target.Gear.Has(Perk.Duelist)?.5f:.2f);
                     projectiles.Burst(target.Chest,.52f,"+BAF0FF");
                     if(target==Player) Announce("Parried");
                 }
@@ -269,6 +273,7 @@ namespace Briarwatch
             }
             if(!target.Alive)
             {
+                if(target.Team!=attacker.Team) Credit(attacker);
                 LeaveBehind(target);
                 if(target.Title!=null) Mourn(target);
                 if(target.Team==Company.Guard) LostGuard++;
@@ -302,7 +307,7 @@ namespace Briarwatch
                 }
                 else
                 {
-                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?(int)Weapon.Pike:-1);
+                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?(int)Weapon.Pike:-1);
                     victim.Stun(.62f,true);
                 }
                 break;
@@ -317,6 +322,7 @@ namespace Briarwatch
                 if(!Dummy.Alive) End(true);
                 return;
             }
+            Relieve();
             if(Count(Company.Raider)==0)
             {
                 if(reserves>0)

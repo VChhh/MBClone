@@ -91,7 +91,7 @@ namespace Briarwatch.Tests
             Finish();
             Assert.AreEqual(size,w.Size,"A fallen companion is not a lost soldier");
             Assert.Greater(w.heroes[id].rest,0);
-            Assert.IsNotEmpty(w.pack,"Battles leave loot");
+            Assert.IsNotEmpty(w.haul,"Battles leave loot");
             yield return null;
         }
 
@@ -406,7 +406,7 @@ namespace Briarwatch.Tests
         public static void Act(Marches w,System.Random rng)
         {
             int n=rng.Next(4);
-            switch(rng.Next(26))
+            switch(rng.Next(34))
             {
                 case 0: case 1: w.Travel(rng.Next(Marches.Sites)); break;
                 case 2:
@@ -452,7 +452,7 @@ namespace Briarwatch.Tests
                 case 16: if(!w.Besieging) w.Encamp(); else if(n==0) w.Demand(); else if(n==1) w.Decamp(); else w.Make(n==2?Engines.Ram:Engines.Mangonel); break;
                 case 17: w.LetGo();if(w.ambush>0 && n>1) w.Send(Operation.Ambush);if(n==0) w.Abandon(); else w.Pacify();if(w.ambush>0) w.Abandon();if(w.sortie) w.Decamp(); break;
                 case 18: w.Account((JournalEntry)n);break;
-                case 19: w.Forge(n==0?w.Commission:(Weapon)n,n==0);break;
+                case 19: w.Forge(n==0?w.Commission:(Weapon)n,n==0,w.day%3,w.day/3%3);break;
                 case 20: w.Smelt(rng.Next(Marches.PackSize));break;
                 case 21: w.Transfer(rng.Next(Marches.Goods),n<2);break;
                 case 22: w.Production();break;
@@ -461,6 +461,38 @@ namespace Briarwatch.Tests
                     if(kit.Prepare(n%2,(Art)rng.Next(5),w.gear.MagicPower(Role.Captain)))
                     {w.gear.field=kit;w.art=kit.opening;}
                     w.IssueWeapon(-1,0,n);break;
+                case 24:
+                    var clash=new BattlePlan();
+                    var fight=new[]{Operation.Patrol,Operation.Meet,Operation.Claim,Operation.Raid}[n];
+                    if(!w.Plan(fight,clash) || !Marches.Escapable(clash.goal)) break;
+                    clash.Validate();
+                    w.BreakOff(fight,rng.Next(clash.enemies.Total),rng.Next(4),new Roster(rng.Next(2),0),rng.Next(10,100));
+                    break;
+                case 33: w.Bet(); break;
+                case 32: if(n==0) w.Divide(); else w.Claim(rng.Next(9)); break;
+                case 31: w.Fasten(4+rng.Next(3),rng.Next(3)); break;
+                case 30: w.Train(n);w.Take((Perk)(n*4+rng.Next(4))); break;
+                case 29:
+                    if(w.travelers.Count==0) break;
+                    int walker=w.travelers[rng.Next(w.travelers.Count)].id;
+                    if(n<2) {w.Hail(walker);for(int k=0;k<20;k++) w.March(1);w.greet=-1;}
+                    var chat=w.Converse(Marches.RoadBase+walker).Replies;
+                    if(chat.Count>0) chat[rng.Next(chat.Count)].act();
+                    break;
+                case 28:
+                    if(n==0) {w.Keep();foreach(int i in w.Kept().ToArray()){int k=rng.Next(4);if(k==0) w.SellLord(i);else if(k==1) w.FreeLord(i);else w.Jail(i);}}
+                    else if(n==1) {if(rng.Next(2)==0) w.Accept();else w.Refuse();}
+                    else if(n==2) {if(rng.Next(3)==0) w.Quit();else w.HireOut((House)rng.Next(4));}
+                    else {w.Part();if(rng.Next(4)==0) w.Part();}
+                    break;
+                case 27:
+                    int pal=rng.Next(4);
+                    w.Station(n,rng.Next(3),rng.Next(-5,6));
+                    if(rng.Next(2)==0) w.Entrust(pal);
+                    w.Assign(pal,n,rng.Next(3),rng.Next(-5,6));w.Direct(pal,(Duty)rng.Next(3),rng.Next(Marches.Sites));
+                    if(rng.Next(3)==0) w.Recall(pal);
+                    w.Route(rng.Next(2),n<2);w.Escort(rng.Next(2));if(rng.Next(6)==0) w.Disband(0);
+                    break;
                 default:
                     var who=w.PeopleHere().Concat(Enumerable.Range(0,4).Where(w.Has).Select(i=>Notables.Companion+i)).ToArray();
                     if(who.Length==0) break;
@@ -506,9 +538,10 @@ namespace Briarwatch.Tests
                 for(int seed=0;seed<25;seed++)
                 {
                     var rng=new System.Random(seed);
-                    var w=new Marches();
+                    var w=new Marches{unsworn=seed%3==1};
+                    if(w.unsworn) w.Begin(seed);
                     int lastDay=0;
-                    for(int step=0;step<400;step++)
+                    for(int step=0;step<460;step++)
                     {
                         Act(w,rng);
                         Assert.GreaterOrEqual(w.crowns,0);

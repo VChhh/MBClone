@@ -8,11 +8,13 @@ namespace Briarwatch
     [Flags] public enum Works { None=0, Market=1, Granary=2, Barracks=4, Walls=8 }
     public enum Shop { None, Smithy, Weavery, Winery }
 
-    // A trading party the player owns. It walks between friendly towns and pays on arrival.
+    // A trading party the player owns. It walks between two friendly places and pays on arrival.
     [Serializable]
     public sealed class Convoy
     {
         public int at, to, road;
+        // Both ends of the route, and the companion who leads it plus one.
+        public int from=-1, goal=-1, lead;
     }
 
     // Ruling and trade: buildings, governors, land grants, laws, feasts, rebellion, workshops and caravans.
@@ -23,12 +25,12 @@ namespace Briarwatch
         public int[] works=new int[Sites], rising=new int[Sites], ready=new int[Sites];
         public Law law;
         public int lawDay, hostDay, feast=-1, feastEnds, feasted=-1;
-        public int[] glut=new int[Sites*6];
+        public int[] glut=new int[Sites*Goods];
         public int[] pleas={0,0,0};
         public int[] shops=new int[Sites];
         public List<Convoy> convoys=new();
 
-        public bool Ruler=>side==House.Free || marshal;
+        public bool Ruler=>side==House.Free && !unsworn || marshal;
         public bool Rules(int site)=>places[site].owner==side && (Ruler || fief[site]);
         public bool Built(int site,Works w)=>(works[site]&(int)w)!=0;
         // Garrison the settlement grows to by itself, and the most it can hold.
@@ -39,7 +41,7 @@ namespace Briarwatch
         public int Yield(int site)
         {
             var p=places[site];
-            if(p.owner!=side) return 0;
+            if(p.owner!=side || Burned(site)) return 0;
             int n=p.prosperity*(tax+(fief[site]?2:0))+(Built(site,Works.Granary)?3:0)+(governor[site]>=0?2+heroes[governor[site]].level/3:0);
             if(grant[site]>=0) n/=2;
             return law==Law.Justice?n*4/5:n;
@@ -50,7 +52,7 @@ namespace Briarwatch
             {
                 int n=0;
                 for(int i=0;i<Sites;i++) n+=(Wanted(side)?0:Yield(i))+Takings(i);
-                return n;
+                return n+(Hired?hirePay:0);
             }
         }
 
@@ -61,6 +63,7 @@ namespace Briarwatch
             bool kept=p.owner==to;
             p.owner=to;p.troops=men;
             if(kept) return;
+            if(posted[site].Total>0){Tell($"Your garrison of {posted[site].Total} in {p.name} is lost.");posted[site]=new Roster(0,0);}
             fief[site]=false;grant[site]=-1;rising[site]=0;
             if(governor[site]>=0){heroes[governor[site]].rest=2;governor[site]=-1;}
         }
@@ -68,7 +71,7 @@ namespace Briarwatch
         public static int WorkCost(Works w)=>w switch {Works.Market=>120,Works.Granary=>90,Works.Barracks=>110,_=>150};
         public static string WorkUse(Works w)=>w switch {
             Works.Market=>"more prosperity",Works.Granary=>"+3 crowns a day",Works.Barracks=>"six more defenders",_=>"a stronger gate"};
-        public bool Fits(int site,Works w)=>w!=Works.Walls || places[site].type==SiteType.Keep;
+        public bool Fits(int site,Works w)=>w!=Works.Walls || places[site].type!=SiteType.Village;
         public void Build(int site,Works w)
         {
             if(!Rules(site)){message="Only a ruler or the holder of a fief can build here.";return;}
@@ -84,7 +87,7 @@ namespace Briarwatch
         {
             if(!Rules(site)){message="Only a ruler or the holder of a fief can appoint a governor.";return;}
             int next=governor[site]+1;
-            while(next<4 && !(Has(next) && Array.IndexOf(governor,next)<0)) next++;
+            while(next<4 && !(Has(next) && !Abroad(next) && Array.IndexOf(governor,next)<0)) next++;
             governor[site]=next<4?next:-1;
             message=next<4?Notables.Name(Notables.Companion+next)+" now governs "+places[site].name+".":"Nobody governs "+places[site].name+".";
         }
@@ -184,12 +187,13 @@ namespace Briarwatch
         }
 
         // Trade.
-        static readonly int[] worth={12,23,34,17,20,40};
+        static readonly int[] worth={12,23,34,17,20,40,14,19,16};
         public static readonly int Goods=worth.Length;
         public static bool Exports(int site,SiteType type,int item)=>item<3?(int)type==(item+1)%3:
-            item==3?site is 2 or 6:item==4?site is 0 or 4:site is 5 or 7;
+            item==3?site is 2 or 6:item==4?site is 0 or 4:item==5?site is 5 or 7:
+            item==6?site is 3 or 9:item==7?site is 6 or 11:site is 1 or 10;
         public int Load { get { int n=0; foreach(int c in cargo) n+=c; return n; } }
-        public int Wagons=>24+Size/2+craft[1]*4;
+        public int Wagons=>24+Size/2+craft[1]*4+(Perked(Perk.PackTrain)?12:0);
 
         public int Takings(int site)
         {
@@ -223,8 +227,41 @@ namespace Briarwatch
             int to=NextTown(here);
             if(to<0){message="There is no second friendly town to trade with. Buy a truce first.";return;}
             if(!Pay(ConvoyCost)) return;
-            convoys.Add(new Convoy{at=here,to=to});
+            convoys.Add(new Convoy{at=here,to=to,from=here,goal=to});
             message="Your caravan left for "+places[to].name+".";
+        }
+        // Moves one end of a route to the next friendly place.
+        public void Route(int convoy,bool end)
+        {
+            if((uint)convoy>=convoys.Count) return;
+            var c=convoys[convoy];
+            int old=end?c.goal:c.from,fixedEnd=end?c.from:c.goal;
+            for(int k=1;k<Sites;k++)
+            {
+                int s=(old+k)%Sites;
+                if(s==fixedEnd || Hostile(places[s].owner)) continue;
+                bool bound=c.to==old;
+                if(end) c.goal=s; else c.from=s;
+                if(bound) c.to=s;
+                message=$"The caravan now trades between {places[c.from].name} and {places[c.goal].name}.";
+                return;
+            }
+            message="There is nowhere else it could go.";
+        }
+        // The next free companion leads the caravan, or nobody.
+        public void Escort(int convoy)
+        {
+            if((uint)convoy>=convoys.Count) return;
+            var c=convoys[convoy];
+            int next=c.lead;
+            while(next<4 && !Fit(next)) next++;
+            c.lead=next<4?next+1:0;
+            message=c.lead>0?Notables.Name(Notables.Companion+next)+" rode off to lead the caravan.":"The caravan travels with hired guards.";
+        }
+        public void Disband(int convoy)
+        {
+            if((uint)convoy>=convoys.Count) return;
+            convoys.RemoveAt(convoy);crowns+=ConvoyCost/2;message="You sold the wagons and the mules.";
         }
         void Trading()
         {
@@ -233,16 +270,17 @@ namespace Briarwatch
                 var c=convoys[i];
                 if(c.at==c.to || Hostile(places[c.to].owner))
                 {
-                    int next=Capital(c.at)?NextTown(c.at):Nearest(c.at,s=>Capital(s) && !Hostile(places[s].owner));
-                    if(next<0) continue;
+                    int next=c.at==c.goal || c.to==c.goal && c.at!=c.from?c.from:c.goal;
+                    // War closed that end of the route. Wait for better times.
+                    if(next==c.at || Hostile(places[next].owner)) continue;
                     c.to=next;c.road=0;
                 }
                 var d=Distances(c.to);
                 for(int s=0;s<Sites;s++) if(Linked(c.at,s) && d[s]<d[c.at]){c.at=s;break;}
                 c.road++;
-                if(EnemyNear(c.at) && Chance(200+i)<14){Tell("Raiders took your caravan near "+places[c.at].name+".");convoys.RemoveAt(i);continue;}
+                if(EnemyNear(c.at) && Chance(200+i)<(c.lead>0?4:14)){if(c.lead>0) heroes[c.lead-1].rest=5;Tell("Raiders took your caravan near "+places[c.at].name+".");convoys.RemoveAt(i);continue;}
                 if(c.at!=c.to) continue;
-                int gain=22+c.road*9+places[c.at].prosperity*3+craft[1]*3;
+                int gain=22+c.road*9+places[c.at].prosperity*3+craft[1]*3+(Perked(Perk.Caravaneer)?10:0)+(c.lead>0?8+heroes[c.lead-1].level*2:0);
                 crowns+=gain;Tell($"Your caravan reached {places[c.at].name} and earned {gain} crowns.");
             }
         }
@@ -265,7 +303,7 @@ namespace Briarwatch
             foreach(var a in new[]{grant,governor,works,rising,ready,shops}) if(a?.Length!=Sites) return false;
             if(pleas?.Length!=3 || !Enum.IsDefined(typeof(Law),law)) return false;
             if(cargo.Length<Goods) Array.Resize(ref cargo,Goods);
-            if(glut?.Length!=Sites*6) glut=new int[Sites*6];
+            if(glut?.Length!=Sites*Goods) glut=new int[Sites*Goods];
             for(int i=0;i<Sites;i++)
             {
                 if(grant[i]>=lords.Length || governor[i]>3 || (uint)shops[i]>3) return false;
@@ -273,6 +311,12 @@ namespace Briarwatch
             }
             convoys??=new();
             convoys.RemoveAll(c=>c==null || (uint)c.at>=Sites || (uint)c.to>=Sites);
+            foreach(var c in convoys)
+            {
+                // Before routes could be chosen, caravans went from town to town.
+                if((uint)c.goal>=Sites) c.goal=c.to;
+                if((uint)c.from>=Sites || c.from==c.goal) c.from=c.goal==0?4:0;
+            }
             return feast<Sites;
         }
     }

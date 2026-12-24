@@ -145,7 +145,7 @@ namespace Briarwatch
                         var locked=Box(r,Top,x,-330,202,56,"152F39");
                         Write(locked,-28,spell+"   /   Locked",16,Quiet);
                     }
-                    Label(r,Top,x,-386,194,38,15,available?Quiet:Accent).text="Requires power "+Arts.Required(spell)+"   /   "+Arts.Cost(spell)+" MP";
+                    Label(r,Top,x,-386,194,38,15,available?Quiet:Accent).text="Requires power "+Arts.Required(spell)+"   /   "+Arts.Cost(spell)*(gear.Has(Perk.Thrift)?4:5)/5+" MP";
                 }
                 Write(r,-437,(section!=null && campaign?"Magic power "+power+"   /   ":"")+"Selecting the other equipped spell swaps the two slots.",17,Accent);
             }

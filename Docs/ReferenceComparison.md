@@ -18,11 +18,37 @@ Reviewed 24 December 2026 against the local `briarwatch-v2` branch, starting at 
 
 The Company page now shows house-specific branching promotions. Each recruit can reach four elite roles through a choice of two veteran roles. Field equipment uses four carried slots and a separate pair of power-gated spells. Armor, mounts and the pack remain separate. Spell power is specific to Briarwatch.
 
-## Remaining gaps
+## Gaps closed on 24 December, after the army update
 
-* **Warband** supports additional selection patterns, assignable troop groups and disengaging between phases. Briarwatch has four role-based groups plus All. Leaving a campaign battle still counts as defeat. Food is still based on grain. [Manual, pp. 36 and 52–53](https://shared.steamstatic.com/store_item_assets/steam/apps/48700/manuals/PDX5505US_Warband_Manual_US.pdf?t=1728557946#page=52)
-* **With Fire & Sword** provides a useful comparison for mercenary equipment and trade. Briarwatch supports a four-item kit and two spells for each division and rank, plus personal equipment for the captain and companions. Caravans still trade automatically. Further opportunities include equipment contracts for individual recruits and player-selected caravan destinations. [TaleWorlds feature overview](https://www.taleworlds.com/en/Games/FireAndSword)
-* **Bannerlord** allows splitting and merging formations, a browsable campaign encyclopedia and weapon component research. Briarwatch has fixed divisions, a help guide, a price book and four complete weapon recipes. [Formations](https://www.taleworlds.com/en/News/174), [encyclopedia](https://www.taleworlds.com/en/Games/Bannerlord/Blog/72) and [crafting](https://www.taleworlds.com/en/News/465)
+Claude listed these against `58bdb48`, and the user asked for all of them. The descriptions of the reference games come from general knowledge, without links. Values are in [Skirmish.md](Skirmish.md).
+
+| Gap | In the reference games | In Briarwatch now |
+| --- | --- | --- |
+| Enemy equipment | Each faction's soldiers carry different weapons | Each house arms its soldiers in its own way, with more variety at higher ranks |
+| Withdrawing | You can leave a battle with your survivors, and a large battle has several rounds | Break off when no enemy is close, and fight again the same day. Large enemy armies send reinforcements |
+| Town sieges | Towns have walls. Attackers also use siege towers, and defenders have engines | Towns have walls. There are siege towers and a ballista on the gatehouse |
+| Garrisons | You move your own soldiers in and out | Station soldiers where you rule or hold a fief, for half pay |
+| Companions' own parties | Companions can lead a party or a caravan (*Bannerlord*) | Up to two companions lead parties, and any can lead a caravan |
+| Independent start | You begin unattached and can fight for a lord under contract | Start in House Tide or independent. Contracts for hire with every house |
+| Lords' characters | Lords differ in temper, and defeated lords can be kept as prisoners | Four tempers. Captured lords can be kept |
+| Peace offers | Factions propose peace, sometimes with tribute | Hostile houses offer or demand crowns for 20 days of peace |
+| Life on the map | Villagers and caravans travel, and lords raid villages | Villagers and traders travel and change prices. Lords burn villages |
+| Captain's growth | Skills with perks, and separate head, hand and leg armor | 32 perks. Three kinds of piece for the head, hands and legs |
+| Melee | Kicks, and shield bashes in *Bannerlord* | Both, for the captain and soldiers |
+| Tournaments | Teams, horses and bets | Duels, teams of four and riders with lances, with bets |
+| After a battle | A casualty report, and loot you choose | Both |
+| Saves | Several saves for one campaign | Six copies by hand and two automatic ones for each campaign |
+| Troop groups and formations | Assignable groups in *Warband*, splitting and merging in *Bannerlord* | Half of a division can be split off, twice at a time, and rejoined |
+| Equipment contracts | *With Fire & Sword* sells equipment for hired soldiers | Garrisons order weapons from you. Equipment is still issued by division and rank, not by single recruit |
+| Food | Many kinds, and variety lifts morale | Grain, fish, meat and cheese, with a morale bonus for variety |
+| Weapon parts | Smithing combines researched parts (*Bannerlord*) | Three blades and three grips for each weapon. No research |
+| Encyclopedia | Browsable, in *Bannerlord* | Seven chapters, opened from Help |
+
+## Differences that remain
+
 * **Succession is deferred by user choice.** Keep the current captain throughout each campaign. The company can fight on after a defeat in the field. Rescue and capture remain possible. Bannerlord has a different campaign lifecycle with heirs and inheritance. [TaleWorlds clan and party notes](https://www.taleworlds.com/en/News/486)
+* **Deferred by the user:** art, animation, multiplayer and player builds. Firearms are replaced by magic.
+* **Scale:** 15 settlements, nine lords and 50 soldiers a side. The reference games have many more.
+* **Not compared again yet.** No new review has been made since these gaps were closed.
 
 See [rules and tuning](Skirmish.md) for Briarwatch-specific numbers and [test coverage](Playtesting.md) for what has been verified. The numerical values are local design choices.

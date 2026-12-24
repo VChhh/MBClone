@@ -36,8 +36,9 @@ namespace Briarwatch.Tests
 
         static void Press(string name)
         {
-            var target=Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).FirstOrDefault(b=>b.name.StartsWith(name));
-            Assert.IsNotNull(target,"No button starts with "+name);
+            var buttons=Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None);
+            var target=buttons.FirstOrDefault(b=>b.name==name) ?? buttons.FirstOrDefault(b=>b.name.StartsWith(name));
+            Assert.IsNotNull(target,"No button starts with "+name+". There are: "+string.Join(", ",buttons.Take(40).Select(b=>b.name)));
             target.onClick.Invoke();
         }
 
@@ -317,7 +318,7 @@ namespace Briarwatch.Tests
                 {
                     var c=w.Offer(site);
                     Assert.Greater(c.reward,0);
-                    Assert.IsTrue(c.kind==Errand.Supply || Marches.Linked(site,c.target));
+                    Assert.IsTrue(c.kind is Errand.Supply or Errand.Arms || Marches.Linked(site,c.target));
                 }
             w.day=1;
             int supplier=Enumerable.Range(0,9).First(i=>w.Offer(i).kind==Errand.Supply);

@@ -42,7 +42,7 @@ namespace Briarwatch
             new(){Who=Rowena,Deed=Deed.Lords,Amount=2,Goal="Persuade two lords to join your banner.",Line="Two lords who could have stayed comfortable. What did you promise them?",Reply="A seat at a table.",After="Then build the table. Tam in Clover knows what people want from a roof."},
             new(){Who=Tam,Deed=Deed.Land,Amount=5,Goal="Hold five settlements under your own banner.",Line="My cousin says your tax collector said thank you. Nobody has said thank you in this valley since the flood.",Reply="Will Clover stand with me?",After="Clover will stand near you. Take the three keeps, and we will come closer."}
         };
-        Beat[] Beats=>side switch {House.Thorn=>thorn,House.Ash=>ash,House.Free=>own,_=>Array.Empty<Beat>()};
+        Beat[] Beats=>side switch {House.Thorn=>thorn,House.Ash=>ash,House.Free=>unsworn?Array.Empty<Beat>():own,_=>Array.Empty<Beat>()};
         Beat Now=>saga<Beats.Length && !Told(side)?Beats[saga]:null;
 
         int Sworn { get { int n=0; foreach(var l in lords) if(l.house==side) n++; return n; } }
@@ -53,6 +53,7 @@ namespace Briarwatch
 
         string SagaGoal { get {
             var b=Now;
+            if(unsworn) return Hired?$"Ride for House {Employer} until day {hiredUntil}. Hunt its enemies.":renown<EnlistAt?$"Make a name for yourself. With {EnlistAt} renown a house will take your oath.":"Swear to a house, sell your sword to one, or save your name for a banner of your own.";
             if(b==null) return Told(side)?side==House.Free?"Your banner flies over three keeps. Roam as you please.":"The story is told. The marches are still yours to roam.":null;
             if(Met(b)) return $"Speak with {Notables.Name(b.Who)} in {places[b.Who].name}.";
             return b.Goal+(b.Deed switch {

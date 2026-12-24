@@ -33,12 +33,12 @@ namespace Briarwatch
         {
             SetClimate(plan.region,plan.hour,plan.weather==Weather.Snow);
             Objective=Point(0,plan.Walled ? 13 : plan.goal==Goal.Defend ? -10 : 0);
-            if(plan.arena) Arena(BattlePlan.Color(plan.allied));
+            if(plan.arena) Arena(BattlePlan.Color(plan.allied),plan.lists==Lists.Mounted?18.6f:12.6f);
             void Wall(float x,float z,float width,float depth,float height,bool door=false,string paint=null)
             {
                 var center=Point(x,z)+Vector3.up*height*.5f;
                 var size=new Vector3(width,height,depth);
-                var t=m.Part(null,door ? Wood : paint ?? (plan.Walled ? "637581":"757F76"),center,size);
+                var t=m.Part(null,door ? Wood : paint ?? (plan.town ? "9C8C70" : plan.Walled ? "637581":"757F76"),center,size);
                 t.gameObject.AddComponent<BoxCollider>();
                 t.gameObject.layer=LayerMask.NameToLayer("Default");
                 t.name=door ? "Oak gate" : "Rampart";
@@ -65,7 +65,7 @@ namespace Briarwatch
             }
             if (plan.region==Region.Ford) Flood(plan.Walled?-7:0);
             if (plan.region==Region.Hamlet)
-                foreach(var (x,z) in plan.Walled?new[]{(-17f,-7f),(17f,-10f)}:new[]{(-9f,3f),(9f,-3f),(-17f,-6f),(17f,6f),(-15f,12f),(15f,-13f)})
+                foreach(var (x,z) in plan.town?new[]{(-15f,-9f),(17f,-10f),(-19f,14f),(19f,14f),(-11f,21f),(11f,21f)}:plan.Walled?new[]{(-15f,-9f),(17f,-10f)}:new[]{(-9f,3f),(9f,-3f),(-17f,-6f),(17f,6f),(-15f,12f),(15f,-13f)})
                 {
                     Wall(x,z,4.6f,4,2.6f,paint:"B79C78");
                     var roof=Point(x,z)+Vector3.up*2.6f;

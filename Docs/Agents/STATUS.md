@@ -14,11 +14,24 @@ The [handover](HANDOVER.md) records the previous release. This page covers the l
 
 ## Current state
 
-**Playable in the Unity Editor.** The latest changes, by Codex and then Claude, are committed on the local branch `briarwatch-v2`. Nothing has been pushed or built.
+**Playable in the Unity Editor.** Everything is committed on the local branch `briarwatch-v2`. The changes listed under *Newest changes* are Claude's and came after `58bdb48`. Nothing has been pushed or built.
 
 The user chose to keep the same captain for each campaign. Single-player and magic remain the focus. Art and builds are deferred.
 
-The [reference comparison](../ReferenceComparison.md) traces the changes to the three reference games and lists remaining gaps.
+The [reference comparison](../ReferenceComparison.md) traces the changes to the three reference games and lists what still differs.
+
+**Newest changes:** all 19 gaps listed there are closed.
+
+- **Start:** character creation offers House Tide or an independent captain, who can take paid contracts from any house.
+- **Battles:** enemy soldiers carry the arms of their house. Kicks and shield bashes, breaking off with your survivors, reinforcements, and divisions that can be split.
+- **Sieges:** towns have walls. A siege tower can be built, and a ballista guards strong gates.
+- **Captain:** 32 perks, armor pieces for head, hands and legs, and forged weapons with special parts.
+- **Company:** your own garrisons, companions' parties, chosen caravan routes, four kinds of food, and orders for weapons.
+- **Lords:** tempers, captured lords who can be kept, and peace offers.
+- **Map:** villagers and traders on the roads, and lords who burn villages.
+- **Afterwards:** a battle report, loot you choose, saved copies, tournaments with teams, riders and bets, and an encyclopedia.
+
+**Earlier:**
 
 - **Promotion trees** let every recruit choose between two veteran roles, and every veteran between two elite roles, with names for each house.
 - **Field equipment** gives the captain, companions and each division and rank four carried items and two spells. Weapons, shields and ammunition take slots; armor and horses do not. Everyone can learn magic, but each spell needs enough magic power. Soldiers run out of ammunition and then fight hand to hand.
@@ -46,10 +59,10 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 | Check | Result | Source |
 | --- | --- | --- |
-| Play Mode suite | 122 tests: 119 passed, 0 failed, 3 optional ones skipped. Run in two halves, one in this checkout and one in a copy. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
-| Optional tests | `Preview`, `PreviewFrontier` and `SiegeProbe` with and without `-second` passed | Verified by Claude on 2026-12-24, on the current code |
-| Battle balance | Field equipment made no clear difference over 77 battles fought with the old and the new code. See [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
-| Screen review | The new screens in English, and in Simplified Chinese at the largest text size | Codex, then Claude, on 2026-12-24, under `Logs/Previews` |
+| Play Mode suite | 165 tests: 160 passed, 0 failed, 5 optional ones skipped. Run in two halves, one in this checkout and one in a copy. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
+| Optional tests | `Preview`, `PreviewFrontier`, `NewPagePreviews`, `SiegePreviews` and `SiegeProbe` with and without `-second` passed | Verified by Claude on 2026-12-24. The last three ran before a final change to the touch buttons and the orders map |
+| Battle balance | Compared with `58bdb48` over 49 battles on each side. Sieges are harder because of the ballista. Open battles may be slightly harder. See [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
+| Screen review | The new screens in English, in large text, and in Simplified Chinese, and both kinds of siege | Claude, on 2026-12-24, from screenshots |
 | Campaign balance | Simulated only: see *Balance* below | Measured by Claude, 2026-12-24, with temporary probes that are not in the project |
 | Windows x64 build, in `Builds/Briarwatch/` | **Out of date.** Built before the current changes. Do not rebuild until the user asks | |
 | Sounds and music | Generated and loaded. Nobody has listened to them | |
@@ -60,19 +73,20 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 ## Known issues
 
-- At the largest text size, some lines on the map page wrap closely together.
-- An even keep defence may be slightly harder since soldiers have limited ammunition: 10 wins in 27 instead of 14, with an idle captain. This could be chance.
+- Open battles may be slightly harder since enemies carry the arms of their house: 9 wins in 28 instead of 13, with an idle captain. This could be chance.
+- At the largest text size, buttons with a name and a price wrap onto two lines in the Market.
+- Saves written by the new code hold goods, perks and parties that older code does not know. Going back to `58bdb48` with such a save has not been tried.
 - House Ash often leads around day 100 in simulated wars, with about 8 of 15 settlements. It evens out later.
 
 ### Balance
 
-No manual playthrough has been recorded. Claude reported the following simulation results before the new recovery and economy changes. These figures have not been remeasured for the new rules.
+No manual playthrough has been recorded. These are Claude's simulation results from 2026-12-24, with the current rules.
 
-- **Growth:** a captain who wins a fight every day has 30 renown by about day 16, 60 by day 28 and 100 by day 40.
-- **War:** about 100 to 130 settlements change hands in 300 days, no house is eliminated, and the largest army has 26 to 49 men.
+- **Growth:** a captain who wins a fight every day has 30 renown by about day 18, 60 by day 29 and 100 by day 42.
+- **War:** about 90 to 110 settlements change hands in 300 days, no house is eliminated, and the largest army has 16 to 53 men.
 - **Marches:** 1.5 to 2.1 days for an average journey, with an interruption every three to five days.
-- **Trade:** 400 crowns become 700 to 1,000 in 60 days after wages.
-- **Theft** at home for 30 days: 240 crowns become about 10, or 450 with high scouting, and renown falls to 0.
+- **Trade:** 400 crowns become 760 to 1,110 in 60 days after wages.
+- **Theft** at home for 30 days: 240 crowns become 0, or 390 with high scouting, and renown falls to 0.
 
 Battles against walls depend on small differences; see [memory/siege-balance.md](memory/siege-balance.md).
 
@@ -81,7 +95,8 @@ Battles against walls depend on small differences; see [memory/siege-balance.md]
 Suggestions, not yet agreed with the user:
 
 1. Play through the manual checks in [Playtesting.md](../Playtesting.md) and tune the balance. This is now the most useful step.
-2. Recheck long-term trade profits and casualty recovery. Potential additions include player-routed caravans, troop regrouping and a campaign encyclopedia. See the comparison for context.
-3. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
-4. Build the player, when the user asks.
-5. Real art, animation and sound. The user said the art can wait.
+2. Decide from play whether the ballista should shoot less often, and whether open battles are too hard.
+3. Compare with the reference games again, if the user wants more.
+4. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
+5. Build the player, when the user asks.
+6. Real art, animation and sound. The user said the art can wait.

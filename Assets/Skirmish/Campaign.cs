@@ -35,7 +35,7 @@ namespace Briarwatch
         public bool SaveWorld()
         {
             if(World==null)return false;
-            try{Chronicle.Save(CampaignPath,World); SaveProblem=null;return true;}
+            try{Chronicle.Save(CampaignPath,World); SaveProblem=null;ArchiveByDay();return true;}
             catch(Exception e)
             {
                 Debug.LogWarning("The campaign was not saved. "+e.Message);
@@ -47,6 +47,7 @@ namespace Briarwatch
         public void Depart(Operation mission)
         {
             if(State!=Phase.Ready || World==null || !World.Plan(mission,Plan) || !SaveWorld())return;
+            Archive(0);
             operation=mission;OnExpedition=true;
             Begin(false);
         }
@@ -58,6 +59,17 @@ namespace Briarwatch
                 Report=Dummy?"Practice complete":$"{Count(Company.Guard)} allies standing    /    {Wounded} nonlethal defeats";
                 return;
             }
+            var losses=Losses();
+            // A lord who was struck down is taken. One who rode away has an even chance.
+            var enemy=units.Find(u=>u.Lord>=0 && u.Lord==World.foe);
+            bool caught=!enemy || !enemy.Alive || !enemy.Routed || Kills%2==0;
+            World.Finish(operation,won,operation==Operation.Bout?won?Plan.waves+1:Wave-1:Kills,Wounded,losses,!Player.Alive,caught:caught);
+            Report=SaveWorld()?World.message:SaveProblem;
+        }
+
+        // Soldiers who fell on the player's side. Named allies are sent home to recover.
+        Roster Losses()
+        {
             var losses=new Roster(0,0);
             foreach(var unit in units)
             {
@@ -66,11 +78,7 @@ namespace Briarwatch
                 else if(unit.Lord>=0) World.Wounded(unit.Lord);
                 else losses[(int)unit.Division-1]++;
             }
-            // A lord who was struck down is taken. One who rode away has an even chance.
-            var enemy=units.Find(u=>u.Lord>=0 && u.Lord==World.foe);
-            bool caught=!enemy || !enemy.Alive || !enemy.Routed || Kills%2==0;
-            World.Finish(operation,won,Kills,Wounded,losses,!Player.Alive,caught:caught);
-            Report=SaveWorld()?World.message:SaveProblem;
+            return losses;
         }
     }
 
@@ -116,7 +124,7 @@ namespace Briarwatch
                 Button(r,"Slot "+battle.Slot,Top,530,-49,108,()=>SlotsPage());
             }
             if(World==null){Write(r,-250,battle.SaveProblem,16,Accent);return;}
-            Write(r,-111,$"Day {World.day}, {World.Sky}      /      {World.crowns} crowns      /      Company {World.Size} of {World.Limit}      /      Level {World.level}      /      Renown {World.renown}      /      Keeps {World.Holds} of 3      /      Grain {World.cargo[0]}      /      Morale {World.morale}",16);
+            Write(r,-111,$"Day {World.day}, {World.Sky}    /    {World.crowns} crowns    /    Company {World.Size} of {World.Limit}    /    Level {World.level}    /    Renown {World.renown}    /    Keeps {World.Holds} of 3    /    Food {World.Food}    /    Morale {World.morale}",16);
             Box(r,Top,0,-142,1136,2,"365661");
             var content=Box(r,Top,0,-371,1138,428,"122C36");
             // Counters and people are only found inside a settlement.
@@ -143,7 +151,7 @@ namespace Briarwatch
 
         void CompanyPage(RectTransform r)
         {
-            Write(r,-42,$"{(World.afield?0:World.Site.stock)} volunteers    /    {World.Wages} crowns and {(World.Size+11)/12} grain daily    /    {World.drill} training points    /    Fit {World.ReadyCount}    /    Wounded {World.wounded.Count}"+
+            Write(r,-42,$"{(World.afield?0:World.Site.stock)} volunteers    /    {World.Wages} crowns and {World.Rations} food daily    /    {World.drill} training points    /    Fit {World.ReadyCount}    /    Wounded {World.wounded.Count}"+
                 (World.wounded.Count>0?$"    /    Next return on day {World.NextReturn}":""),16,Accent);
             for(int i=0;i<4;i++)
             {
@@ -155,17 +163,19 @@ namespace Briarwatch
                 foreach(var patient in World.wounded)if(patient.kind==n) recovering++;
                 Write(p,-28,new[]{"Infantry","Archers","Cavalry","Mages"}[i]+"    "+t[i]+(recovering>0?$"    /    Wounded {recovering}":""),17);
                 Write(p,-60,$"{t.Recruits(i)} {Marches.RankName(World.side,i,0)}   {t.veterans[i]} {Marches.RankName(World.side,i,1)}   {t.elites[i]} {Marches.RankName(World.side,i,2)}",12,Quiet);
-                Slim(Button(p,"Hire    "+Marches.HireCost(i),Top,0,-104,230,()=>Change(()=>World.Hire(n)),true),50);
+                Slim(Button(p,"Hire    "+World.HiringFee(i),Top,0,-104,230,()=>Change(()=>World.Hire(n)),true),50);
                 Slim(Button(p,"Promotion tree   /   "+DivisionName(i),Top,0,-162,230,()=>PromotionTree(n)),50);
                 if(i==0) Slim(Button(p,"Field equipment",Top,0,-220,230,()=>KitPage(true)),50);
                 else Slim(Button(p,i==3?"Convert an archer":"Convert infantry",Top,0,-220,230,()=>Change(()=>World.Promote(n))),50);
             }
             Write(r,-346,"Veteran: 1 training point.  Elite: 2.  Convert: 10 crowns and 1.   Companions:  "+Companions(),15,Quiet);
             if(!battle.InTown)
-                Button(r,"Formation   /   "+(World.drilled?"Drilled":"Default"),Top,-376,-394,360,()=>Ranks(World.formation,World.troops,true,
+                Button(r,"Formation   /   "+(World.drilled?"Drilled":"Default"),Top,-420,-394,268,()=>Ranks(World.formation,World.troops,true,
                     ()=>Change(()=>World.drilled=false),()=>Change(()=>{World.drilled=true;World.message="The company will deploy as drilled.";})));
-            Button(r,$"Ransom   /   {World.captives} prisoners",Top,0,-394,360,()=>Change(World.Ransom));
-            Button(r,"Recruit a prisoner   6",Top,376,-394,360,()=>Change(World.Enlist));
+            Button(r,"Companions",Top,-140,-394,268,RetinuePage);
+            int lords=0;foreach(int _ in World.Kept()) lords++;
+            Button(r,$"Prisoners   /   {World.captives+lords}",Top,140,-394,268,PrisonPage);
+            Button(r,"Recruit a prisoner   6",Top,420,-394,268,()=>Change(World.Enlist));
         }
 
         string Companions()
@@ -181,11 +191,11 @@ namespace Briarwatch
             Write(r,-18,$"{World.Site.name}   /   {World.Site.stock} market supplies   /   Wagons {World.Load} of {World.Wagons}",17,Accent);
             for(int i=0;i<Marches.Goods;i++)
             {
-                int n=i;float x=-376+376*(i%3),y=-82-i/3*96;
-                var p=Box(r,Top,x,y,360,90,"1C3944");
-                Write(p,-20,$"{(TradeGood)i}    /    {World.cargo[i]} held"+(Marches.Exports(World.here,World.Site.type,i)?"    /    Local":""),17);
-                Slim(Button(p,"Buy    "+World.Price(n),Top,-87,-62,168,()=>Change(()=>World.Trade(n,true)),true),42);
-                Slim(Button(p,"Sell    "+Mathf.Max(1,World.Price(n)-2),Top,87,-62,168,()=>Change(()=>World.Trade(n,false))),42);
+                int n=i;float x=-376+376*(i%3),y=-66-i/3*63;
+                var p=Box(r,Top,x,y,360,59,"1C3944");
+                Label(p,Top,-86,-29,176,54,16,Cream).text=$"{(TradeGood)i}    /    {World.cargo[i]} held"+(Marches.Exports(World.here,World.Site.type,i)?"\nLocal":Marches.Edible(i)?"\nFood":"");
+                Slim(Button(p,"Buy    "+World.Price(n),Top,48,-29,86,()=>Change(()=>World.Trade(n,true)),true),44);
+                Slim(Button(p,"Sell    "+World.Offered(World.Price(n)),Top,136,-29,86,()=>Change(()=>World.Trade(n,false))),44);
             }
             void Cell(int row,int column,int of,string text,Action act,bool on=false)
             {
@@ -208,7 +218,7 @@ namespace Briarwatch
                     Slim(Button(r,"Warehouse",Top,0,-308,362,WarehousePage,true),46);
                 }
                 else for(int i=1;i<4;i++){int n=i;Cell(1,i-1,4,$"{(Shop)n}   {Marches.ShopCost}",()=>World.OpenShop((Shop)n));}
-                Cell(1,shop!=0?2:3,shop!=0?3:4,World.convoys.Count>=2?"Two caravans under way":$"Send a caravan   {Marches.ConvoyCost}",World.Outfit);
+                Slim(Button(r,"Caravans   /   "+World.convoys.Count,Top,shop!=0?376:421,-308,shop!=0?362:269,CaravanPage),46);
             }
             int fine=World.bounty[(int)World.Site.owner];
             Cell(2,0,fine>0?3:2,"Steal goods",World.Steal);
@@ -235,7 +245,7 @@ namespace Briarwatch
             for(int k=0;k<mine.Count;k++)
             {
                 int i=mine[k];
-                var row=Button(r,$"{World.places[i].name}   /   {World.places[i].troops} men   /   +{World.Yield(i)}",Top,-380,-62-k*step,360,()=>{estate=i;WorldPage();},i==estate);
+                var row=Button(r,$"{World.places[i].name}   /   {World.Defenders(i)} men   /   +{World.Yield(i)}",Top,-380,-62-k*step,360,()=>{estate=i;WorldPage();},i==estate);
                 Slim(row,step-4);
             }
             var p=Box(r,Middle,190,0,740,408,"1A3540");
@@ -244,7 +254,7 @@ namespace Briarwatch
             var place=World.places[site];
             Write(p,-28,place.name,26);
             string holder=World.fief[site]?"Your fief":World.grant[site]>=0?"Held by "+World.lords[World.grant[site]].name:World.Ruler?"Under your rule":"Held by the house";
-            Write(p,-60,$"{holder}   /   Prosperity {place.prosperity} of {World.Wealth(site)}   /   Defenders {place.troops} of {World.Quarters(site)}",16,Quiet);
+            Write(p,-60,$"{holder}   /   Prosperity {place.prosperity} of {World.Wealth(site)}   /   Defenders {place.troops} of {World.Quarters(site)}{(World.posted[site].Total>0?$"   /   Your soldiers {World.posted[site].Total}":"")}",16,Quiet);
             if(!World.Rules(site)){Wrap(p,-190,"Only a ruler or the holder of a fief gives orders here. Win land in battle or become marshal.",18,Cream,620,80);return;}
             int n=0;
             foreach(var w in new[]{Works.Market,Works.Granary,Works.Barracks,Works.Walls})
@@ -257,7 +267,7 @@ namespace Briarwatch
             }
             int g=World.governor[site];
             Slim(Button(p,"Governor   /   "+(g<0?"none":Notables.Name(Notables.Companion+g)),Top,-182,-288,352,()=>Change(()=>World.Appoint(site))),46);
-            if(site==World.here && !World.afield) Slim(Button(p,"Reinforce   45",Top,182,-288,352,()=>Change(World.Fortify)),46);
+            if(site==World.here && !World.afield) {Slim(Button(p,"Reinforce   45",Top,92,-288,172,()=>Change(World.Fortify)),46);Slim(Button(p,"Garrison",Top,272,-288,172,()=>ExchangePage(-1)),46);}
             if(World.Ruler && World.grant[site]<0 && !Marches.Capital(site))
             {
                 var lords=new List<int>();
@@ -277,7 +287,8 @@ namespace Briarwatch
         Item smelting;
         void PackPage(RectTransform r)
         {
-            Label(r,Top,-205,-28,700,40,17,Accent).text=$"PACK    /    {World.pack.Count} of {Marches.PackSize}    /    Quality runs from worn to master";
+            Label(r,Top,World.haul.Count>0?-330:-205,-28,World.haul.Count>0?440:700,40,17,Accent).text=$"PACK    /    {World.pack.Count} of {Marches.PackSize}"+(World.haul.Count>0?"":"    /    Quality runs from worn to master");
+            if(World.haul.Count>0) Slim(Button(r,$"Share the spoils   /   {World.shares}",Top,20,-28,250,()=>SpoilsPage(WorldPage),true),42);
             for(int i=0;i<World.pack.Count;i++)
             {
                 int n=i;
@@ -296,7 +307,7 @@ namespace Briarwatch
             }
             Line(-1);
             for(int i=0;i<4;i++) if(World.Has(i)) Line(i);
-            if(any) Slim(Button(side,"Sell   "+World.pack[picked].Value,Top,0,-354,350,()=>Change(()=>World.Sell(picked)),true),46);
+            if(any) Slim(Button(side,"Sell   "+World.Resale(World.pack[picked]),Top,0,-354,350,()=>Change(()=>World.Sell(picked)),true),46);
             if(any && World.pack[picked].slot==0 && !World.afield && World.Welcome && World.Site.type==SiteType.Town)
             {
                 var item=World.pack[picked];
@@ -325,16 +336,16 @@ namespace Briarwatch
                 Slim(Button(r,name,Top,-408+column*272,-82-56*row,254,()=>Change(act),on),50);
             for(int i=0;i<4;i++)
             {
-                Item(0,i,((Weapon)i).ToString(),k.weaponGrade==Grade.Plain?(int)k.weapon:-1);
+                Item(0,i,((Weapon)i).ToString(),k.weaponGrade==Grade.Plain && k.blade==0 && k.grip==0?(int)k.weapon:-1);
                 if(i<3)Item(1,i,((Launcher)i).ToString(),k.rangedGrade==Grade.Plain?(int)k.ranged:-1);
                 Item(2,i,((Mail)i).ToString(),k.mailGrade==Grade.Plain?(int)k.mail:-1);
                 int stat=i;
-                Put(4,i,new[]{"Power","Weapon skill","Focus","Riding"}[i]+"   "+new[]{k.power,k.skill,k.focus,k.riding}[i]+"  +",()=>World.Train(stat));
+                Put(4,i,new[]{"Power","Weapon skill","Focus","Riding"}[i]+"   "+World.Skill(i)+"  +",()=>World.Train(stat));
                 Put(5,i,Marches.Crafts[i]+"   "+World.craft[i]+"  +",()=>World.Train(stat+4));
             }
             Put(1,3,"Crest   "+(k.crest+1),()=>k.crest=(k.crest+1)%3);
-            Put(3,0,"Helm    "+(k.helm?"On":"Off"),()=>k.helm=!k.helm);
-            Put(3,1,"Boots    "+(k.boots?"On":"Off"),()=>k.boots=!k.boots);
+            Slim(Button(r,"Armor pieces",Top,-408,-250,254,PiecePage),50);
+            Slim(Button(r,World.PerksWaiting>0?"Perks   /   "+World.PerksWaiting+" to choose":"Perks",Top,-136,-250,254,PerkPage,World.PerksWaiting>0),50);
             Put(3,3,"Banner color",()=>World.banner=(World.banner+1)%Marches.Banners.Length);
             Slim(Button(r,"Field equipment",Top,136,-250,254,()=>KitPage(true)),50);
             Write(r,-404,$"Wearing   {World.Wearing(0)}   /   {World.Wearing(1)}   /   {World.Wearing(2)}   /   {World.Wearing(3)}",15,Quiet);
@@ -344,8 +355,8 @@ namespace Briarwatch
         {
             var left=Box(r,Middle,-284,0,556,404,"1A3540");
             var right=Box(r,Middle,284,0,556,404,"1A3540");
-            bool free=World.side==House.Free;
-            Write(left,-30,(free?"YOUR OWN BANNER":"HOUSE "+World.side.ToString().ToUpperInvariant())+"    /    "+(free?"RULER":World.marshal?"MARSHAL":"CAPTAIN"),22,Accent);
+            bool rover=World.unsworn,free=World.side==House.Free && !rover;
+            Write(left,-30,rover?World.Hired?"PAID BY HOUSE "+World.Employer.ToString().ToUpperInvariant():"INDEPENDENT":(free?"YOUR OWN BANNER":"HOUSE "+World.side.ToString().ToUpperInvariant())+"    /    "+(free?"RULER":World.marshal?"MARSHAL":"CAPTAIN"),22,Accent);
             Write(left,-64,$"{World.Fiefs} fiefs    /    {World.Holds} of 3 keeps"+(World.spouse>=0?"    /    Married to "+World.lords[World.spouse].name:""),16,Quiet);
             int row=0;
             void Row(params (string text,Action act,bool on)[] cells)
@@ -363,6 +374,9 @@ namespace Briarwatch
                 var house=(House)i;
                 if(house==World.side) continue;
                 int calm=World.peaceUntil[i]-World.day;
+                if(World.Hired && World.Employer==house){Row(($"Contract until day {World.hiredUntil}   /   {World.hirePay} daily",()=>World.message=World.StoryGoal,true),("Break the contract",World.Quit,false));continue;}
+                if(rover){Row(($"House {house}   /   "+(World.Hostile(house)?"Hostile":"No quarrel"),()=>World.Diplomacy(house),false));continue;}
+                if(World.offer==i && calm<=0){Row(("Peace   /   "+(World.offerCrowns>0?$"they pay {World.offerCrowns}":World.offerCrowns<0?$"you pay {-World.offerCrowns}":"no payment"),World.Accept,true),("Refuse",World.Refuse,false));continue;}
                 Row(($"House {house}   /   "+(calm>0?$"Break truce ({calm} days)":"At war. Buy truce   "+World.TruceCost(house)),()=>World.Diplomacy(house),false));
             }
             if(World.Ruler)
@@ -370,15 +384,16 @@ namespace Briarwatch
                 Row(("Law   /   "+World.law,World.Decree,false),("Tax rate   /   "+World.tax,World.marshal?World.Govern:()=>{World.marshal=true;World.Govern();},false));
                 Row(("Hold a feast   100 and 2 wine",World.Host,false));
             }
-            else Row(($"Become marshal   /   {Marches.MarshalAt} renown",World.Govern,World.renown>=Marches.MarshalAt));
+            else if(!rover) Row(($"Become marshal   /   {Marches.MarshalAt} renown",World.Govern,World.renown>=Marches.MarshalAt));
             bool other=!World.afield && World.Site.owner!=World.side && World.Site.owner!=House.Free;
             // Oaths cannot be taken back, so both are asked for twice.
             (string,Action,bool) Oath(House h,string text)=>(World.Vowed(h)?"Really?   "+text:text,()=>World.Vow(h),World.Vowed(h));
             var swear=Oath(World.Site.owner,"Swear to House "+World.Site.owner);
             var raise=Oath(House.Free,$"Raise your own banner   {Marches.BannerAt}");
             if(other && !free) Row(swear,raise); else if(other) Row(swear); else if(!free) Row(raise);
-            Row(("Difficulty   /   "+Marches.TrialName(World.trial),()=>{World.trial=Next(World.trial);World.message=Marches.TrialUse(World.trial);},false));
-            Write(left,-388,World.Ruler?"Law: "+Marches.LawUse(World.law):"A marshal sets laws and taxes.",14,Quiet,26);
+            (string,Action,bool) trial=("Difficulty   /   "+Marches.TrialName(World.trial),()=>{World.trial=Next(World.trial);World.message=Marches.TrialUse(World.trial);},false);
+            if(free || rover) Row(trial); else Row(((World.Parting?"Really?   ":"")+"Leave House "+World.side,World.Part,World.Parting),trial);
+            Write(left,-388,World.Ruler?"Law: "+Marches.LawUse(World.law):rover?"Lords of any house may offer a contract. Meet them on the road or in their halls.":"A marshal sets laws and taxes.",14,Quiet,26);
             Write(right,-30,"NEWS",18,Accent);
             for(int i=0;i<World.news.Count;i++) Wrap(right,-72-i*41,World.news[i],15,Cream,524,38);
             if(World.news.Count==0) Write(right,-80,"No news has reached you yet.",16,Quiet);

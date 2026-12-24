@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Briarwatch
 {
-    [Flags] public enum Engines { None=0, Ram=1, Mangonel=2, All=3 }
+    [Flags] public enum Engines { None=0, Ram=1, Mangonel=2, Tower=4, All=7 }
 
     // Contracts beyond supply and bounty, tasks from lords, ambushes on the road, and siege camps.
     public sealed partial class Marches
@@ -21,7 +21,7 @@ namespace Briarwatch
         string Good(int item)=>((TradeGood)item).ToString().ToLowerInvariant();
         int Seat(int giver)=>giver>=LordBase?lords[giver-LordBase].at:giver;
         // Where the player has to go next for this contract.
-        public int Lead(Contract c)=>c.done || c.kind==Errand.Supply?Seat(c.giver):c.kind is Errand.Letter or Errand.Rival?lords[c.target].at:c.target;
+        public int Lead(Contract c)=>c.done || c.kind is Errand.Supply or Errand.Arms?Seat(c.giver):c.kind is Errand.Letter or Errand.Rival?lords[c.target].at:c.target;
 
         public string Describe(Contract c)
         {
@@ -29,6 +29,7 @@ namespace Briarwatch
             if(c.done) return $"{from}: collect your reward by day {c.due}";
             return c.kind switch {
                 Errand.Supply=>$"{from}: bring {c.amount} {Good(c.item)} by day {c.due}   ({cargo[c.item]} held)",
+                Errand.Arms=>$"{from}: bring {c.amount} {Arm(c.item)} by day {c.due}   ({Fitting(c)} held)",
                 Errand.Escort=>$"{from}: escort a wagon to {places[c.target].name} by day {c.due}",
                 Errand.Lair=>$"{from}: clear the raiders' camp near {places[c.target].name} by day {c.due}",
                 Errand.Rescue=>$"{from}: free a prisoner from {places[c.target].name} by day {c.due}",
@@ -41,6 +42,7 @@ namespace Briarwatch
 
         string Pitch(Contract c)=>"Any work?   "+c.kind switch {
             Errand.Supply=>$"{c.amount} {Good(c.item)} for {c.reward}",
+            Errand.Arms=>$"{c.amount} {Arm(c.item)}, plain work or better, for {c.reward}",
             Errand.Escort=>$"Escort to {places[c.target].name} for {c.reward}",
             Errand.Lair=>$"Raiders' camp near {places[c.target].name} for {c.reward}",
             Errand.Rescue=>$"Prisoner in {places[c.target].name} for {c.reward}",
@@ -132,19 +134,21 @@ namespace Briarwatch
         public bool Besieging=>camp==here;
         public void Encamp()
         {
-            if(afield || Safe || Site.type!=SiteType.Keep){message="Lay siege to an enemy keep.";return;}
+            if(unsworn && !Hired){message="Land is taken for a banner. Find a house to pay you, swear to one or raise your own.";return;}
+            if(afield || Safe || !Fortified){message="Lay siege to an enemy keep or town.";return;}
             Learn(Lesson.Siege);
             camp=here;campDays=0;engines=0;making=0;
             message="The camp is up. Wait them out, build engines, or attack.";
         }
         public void Decamp(){camp=-1;engines=0;making=0;sortie=false;message="You struck the camp.";}
+        public static string EngineName(Engines e)=>e==Engines.Tower?"siege tower":e.ToString().ToLowerInvariant();
         public void Make(Engines e)
         {
             if(!Besieging || making!=0 || (engines&e)!=0){message=making!=0?"The carpenters are busy.":"That is not needed.";return;}
-            int timber=e==Engines.Ram?2:3,wood=(int)TradeGood.Timber;
+            int timber=e==Engines.Ram?2:e==Engines.Tower?4:3,wood=(int)TradeGood.Timber;
             if(cargo[wood]<timber){message=$"That needs {timber} loads of timber. You hold {cargo[wood]}.";return;}
-            cargo[wood]-=timber;making=(int)e;makingLeft=e==Engines.Ram?2:3;
-            message=$"The carpenters started on the {e.ToString().ToLowerInvariant()}. It takes {makingLeft} days.";
+            cargo[wood]-=timber;making=(int)e;makingLeft=timber;
+            message=$"The carpenters started on the {EngineName(e)}. It takes {makingLeft} days.";
         }
         public Engines Siegeworks=>engines|(side==House.Tide && chapter>=4?Engines.Ram:0);
         public bool WouldYield=>Besieging && campDays>=2 && (Site.troops<=3 || Site.troops*5<=ReadyCount);
@@ -161,9 +165,16 @@ namespace Briarwatch
         }
         void Conquer()
         {
+            camp=-1;engines=0;making=0;sortie=false;
+            if(Hired)
+            {
+                Change(here,Employer,8);crowns+=150;
+                foreach(var l in lords) if(l.house==Employer) l.favor+=3;
+                Tell("You took "+Site.name+" for House "+Employer+".");
+                return;
+            }
             Change(here,side,5);
             if(side==House.Free || renown>=15*(Fiefs+1)) fief[here]=true;
-            camp=-1;engines=0;making=0;sortie=false;
             Tell((side==House.Free?"You":"House "+side)+" took "+Site.name+".");
         }
         void Blockade()
@@ -172,7 +183,7 @@ namespace Briarwatch
             if(camp!=here || Safe){camp=-1;engines=0;making=0;return;}
             campDays++;
             if(campDays>=2) Site.troops=Mathf.Max(2,Site.troops-Mathf.Max(1,Site.troops/9));
-            if(making!=0 && --makingLeft<=0){engines|=(Engines)making;message=$"The {((Engines)making).ToString().ToLowerInvariant()} is ready.";making=0;}
+            if(making!=0 && --makingLeft<=0){engines|=(Engines)making;message=$"The {EngineName((Engines)making)} is ready.";making=0;}
             if(foe<0 && Site.troops>=6 && Chance(300)<16){sortie=true;message="The gates opened at night. The garrison is in your camp.";}
         }
 
@@ -182,7 +193,7 @@ namespace Briarwatch
             contracts.RemoveAll(c=>c==null || !Enum.IsDefined(typeof(Errand),c.kind) || c.giver<0 || c.giver>=Sites && (c.giver<LordBase || c.giver>=LordBase+9) ||
                 (uint)c.target>=Sites || (uint)c.item>=Goods || c.amount<1);
             if(camp>=Sites) camp=-1;
-            engines&=Engines.All;making&=3;ambush=Mathf.Clamp(ambush,0,50);
+            engines&=Engines.All;making&=7;ambush=Mathf.Clamp(ambush,0,50);
             return true;
         }
     }

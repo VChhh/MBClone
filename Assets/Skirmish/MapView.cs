@@ -146,11 +146,24 @@ namespace Briarwatch
                 bool quest=w.courier==i || w.StorySite==i || w.contracts.Exists(c=>w.Lead(c)==i);
                 var pin=Pin("site"+i,Marches.Map[i],size+6,!w.afield && i==w.here?Accent:"10222B",()=>Direct(()=>World.MarchTo(to)),place.name);
                 var heart=Box(pin,Middle,0,0,size,size,w.Shade(place.owner));
+                if(w.Burned(i)) Box(heart,Middle,0,0,size*.6f,size*.6f,"2A2320");
                 if(place.type==SiteType.Keep) foreach(int k in new[]{-1,0,1}) Box(heart,Top,k*(size*.36f),3,size*.24f,7,w.Shade(place.owner));
                 if(place.type==SiteType.Town) Box(heart,Middle,0,0,size*.36f,size*.36f,Cream);
                 Tag(pin,place.name+(quest?" *":w.merchant==i?" +":""),wholeMap?12:15,quest?Accent:Cream,-size*.5f-13,150);
             }
             foreach(var c in w.convoys) Tag(Pin("convoy"+w.convoys.IndexOf(c),Marches.Map[c.at]+new Vector2(26,16),12,"D6BF72",null,"Caravan"),"",11,Cream,-12);
+            foreach(var t in w.travelers)
+            {
+                if(!w.Sees(t.At)) continue;
+                int id=t.id;
+                Pin("folk"+id,t.At,t.trader?16:13,t.trader?"D6BF72":"C9BE9A",()=>Direct(()=>World.Hail(id)),t.trader?"Traders":"Villagers");
+            }
+            foreach(var p in w.parties)
+            {
+                var pin=Pin("party"+p.hero,p.At,22,w.Shade(w.side),RetinuePage,"Party");
+                Tag(pin,p.men.Total.ToString(),13,Cream,0,30);
+                Tag(pin,Notables.Name(Notables.Companion+p.hero),11,Cream,17,90);
+            }
             for(int i=0;i<w.bands.Count;i++)
             {
                 int band=i;
@@ -192,15 +205,17 @@ namespace Briarwatch
         }
 
         // Between rebuilds only the positions change.
-        int drawn;
+        long drawn;
         void Glide()
         {
             if(!Charting || !battle.Marched) return;
             void Put(string id,Vector2 at){if(pins.TryGetValue(id,out var pin) && pin) pin.anchoredPosition=at*Zoom;}
             var w=World;
-            int seen=0;
-            for(int i=0;i<w.lords.Length;i++) if(w.Known(i)){if(Live(i)){seen+=1<<i;Put("lord"+i,w.lords[i].At);}}
-            for(int i=0;i<w.bands.Count;i++) if(w.Sees(w.bands[i].At)){seen+=1<<(i+12);Put("band"+i,w.bands[i].At);}
+            long seen=0;
+            for(int i=0;i<w.lords.Length;i++) if(w.Known(i)){if(Live(i)){seen+=1L<<i;Put("lord"+i,w.lords[i].At);}}
+            for(int i=0;i<w.bands.Count;i++) if(w.Sees(w.bands[i].At)){seen+=1L<<(i+12);Put("band"+i,w.bands[i].At);}
+            foreach(var t in w.travelers) if(w.Sees(t.At)){seen|=1L<<(24+t.id%32);Put("folk"+t.id,t.At);}
+            foreach(var p in w.parties) Put("party"+p.hero,p.At);
             Put("hero",w.Spot);
             Follow();
             if(clock) clock.text=Clock;
@@ -246,7 +261,8 @@ namespace Briarwatch
             (string,Action,bool) Send(Operation op,int foes)=>("Send the company   /   "+w.Outlook(foes),Do(()=>w.Send(op)),false);
             string country=w.LandHere;
             Write(side,-30,w.afield?country:w.Site.name,28);
-            Write(side,-64,w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Site.troops} defenders"+(w.fief[w.here]?"   /   Your fief":""),16,Quiet);
+            Write(side,-64,w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Defenders(w.here)} men"+(w.fief[w.here]?"   /   Your fief":"")+(!w.afield && w.Burned(w.here)?"   /   Burned":""),16,Quiet);
+            if(w.vigor<100 && (w.ambush>0 || w.sortie || w.foe>=0)) Write(side,-404,$"You fight at {w.vigor}% health until tomorrow.",15,Accent);
             if(w.ambush>0)
             {
                 Wrap(side,-124,w.duty>=0?$"{w.ambush} of them hold {Marches.Marks[w.duty].name}.":w.hunted?$"{w.ambush} raiders stand at bay.":$"{w.ambush} raiders attack your wagons on the road.",18,Cream,340,56);
@@ -272,7 +288,7 @@ namespace Briarwatch
             {
                 var foe=w.Foe;
                 int men=w.Host(w.foe);
-                bool walls=w.Home && w.Site.type==SiteType.Keep;
+                bool walls=w.Shielded && w.Fortified;
                 string who=$"{foe.name} of House {foe.house} ";
                 int others=0;
                 foreach(int _ in w.HostOf(w.foe)) others++;
@@ -288,6 +304,7 @@ namespace Briarwatch
                 Wrap(side,-124,w.lords[w.prisoner].name+" is your prisoner.",18,Cream,340,56);
                 Row(-190,("Ransom for 140 crowns",Do(w.Ransomed),true));
                 Row(-246,("Release with honor",Do(w.Released),false));
+                Row(-302,("Keep as a prisoner",Do(w.Keep),false));
                 return;
             }
             int enemy=w.EnemyHere();
@@ -296,8 +313,9 @@ namespace Briarwatch
                 string built=(w.Siegeworks&Engines.Ram)!=0?"Ram ready":"No ram";
                 built+="   /   "+((w.Siegeworks&Engines.Mangonel)!=0?"Mangonel ready":"No mangonel");
                 Write(side,-96,$"Siege, day {w.campDays}   /   {w.cargo[3]} timber",16,Accent);
-                Write(side,-122,w.making!=0?$"Building the {((Engines)w.making).ToString().ToLowerInvariant()}: {w.makingLeft} days left":built,15,Quiet);
-                Row(-162,("Ram   2 timber",Do(()=>w.Make(Engines.Ram)),false),("Mangonel   3",Do(()=>w.Make(Engines.Mangonel)),false));
+                built+="   /   "+((w.Siegeworks&Engines.Tower)!=0?"Tower ready":"No tower");
+                Write(side,-122,w.making!=0?$"Building the {Marches.EngineName((Engines)w.making)}: {w.makingLeft} days left":built,15,Quiet);
+                Row(-162,("Ram   2",Do(()=>w.Make(Engines.Ram)),false),("Mangonel   3",Do(()=>w.Make(Engines.Mangonel)),false),("Tower   4",Do(()=>w.Make(Engines.Tower)),false));
                 Row(-216,("Storm the walls",Go(Operation.Claim),true),("Demand surrender",Do(w.Demand),w.WouldYield));
                 Row(-270,("Wait a day",Do(w.Rest),false),("Strike the camp",Do(w.Decamp),false));
                 if(enemy>=0) Row(-324,("Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
@@ -318,11 +336,10 @@ namespace Briarwatch
                 Write(side,-92,present==""?"Click the map to march somewhere.":"Here:"+present,15);
                 if(enemy>=0) Row(-134,("Hunt raiders",Go(Operation.Patrol),false),("Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
                 else Row(-134,("Hunt raiders",Go(Operation.Patrol),true));
-                bool keep=w.Site.type==SiteType.Keep;
-                if(w.Home) Row(-188,("Defend settlement",Go(Operation.Guard),false));
-                else if(keep) Row(-188,("Storm the keep",Go(Operation.Claim),false),("Lay siege",Do(w.Encamp),false));
-                else if(w.Site.type==SiteType.Village) Row(-188,("Claim territory",Go(Operation.Claim),false),("Raid village",Go(Operation.Raid),false));
-                else Row(-188,("Claim territory",Go(Operation.Claim),false));
+                if(w.Home && (w.Rules(w.here) || w.posted[w.here].Total>0)) Row(-188,("Defend settlement",Go(Operation.Guard),false),("Garrison",()=>ExchangePage(-1),false));
+                else if(w.Shielded) Row(-188,("Defend settlement",Go(Operation.Guard),false));
+                else if(w.Fortified) Row(-188,(w.Site.type==SiteType.Keep?"Storm the keep":"Storm the town",Go(Operation.Claim),false),("Lay siege",Do(w.Encamp),false));
+                else Row(-188,("Claim territory",Go(Operation.Claim),false),("Raid village",Go(Operation.Raid),false));
                 var work=new List<(string,Action,bool)>();
                 if(w.Job(Errand.Lair)!=null) work.Add(("Clear the camp",Go(Operation.Lair),true));
                 if(w.Job(Errand.Rescue)!=null) work.Add(("Free the prisoner",Go(Operation.Rescue),true));
@@ -342,11 +359,12 @@ namespace Briarwatch
         // Short explanations of the campaign, one topic at a time.
         static readonly (string title,string text)[] topics={
             ("The map","Click a settlement, a banner or open ground to march there. Roads are quick; woods, hills, marshes and rivers are slow. Large companies and full wagons are slower still.\n\nYou only see what is near. Faded banners are old news. Ask in a tavern to learn more."),
-            ("The company","Soldiers cost wages and grain every day. Without grain or pay, morale falls and they leave.\n\nWounded soldiers keep their rank and draw pay. Check the Company page for their return day.\n\nRenown, Leadership, fiefs and rank let you hire more soldiers."),
+            ("The company","Soldiers cost wages and food every day. Without food or pay, morale falls and they leave. Each kind of food beyond the first lifts their spirits.\n\nWounded soldiers keep their rank and draw pay. Check the Company page for their return day.\n\nRenown, Leadership, fiefs and rank let you hire more soldiers."),
+            ("In battle","A kick or a shield bash opens a raised guard, and leaves you open for a moment. Raise your shield first to bash.\n\nSplit a division to give half of it its own orders. Split the detachment to send it back.\n\nYou can break off a losing battle and keep your survivors, unless an enemy is close."),
             ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
-            ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
+            ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page, and skills open perks there. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
             ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you."),
-            ("Taking land","Villages and towns fall to a battle in the streets. A keep has walls: bring timber for a ram, or starve the garrison first.\n\nWith enough renown, land you take becomes your fief and pays you."),
+            ("Taking land","Villages fall to a battle in the streets. Towns and keeps have walls: bring timber for a ram or a siege tower, or starve the garrison first.\n\nWith enough renown, land you take becomes your fief and pays you."),
             ("Ranks and oaths","A marshal sets laws and taxes for the whole house. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nEvery house has its own story. Ask its people."),
             ("Money and crime","Buy goods where they are local and sell them elsewhere. The price book keeps your last quotes. Towns offer banking and smithing orders.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.")
         };
@@ -358,13 +376,14 @@ namespace Briarwatch
             for(int i=0;i<topics.Length;i++)
             {
                 int n=i;
-                Slim(Button(r,topics[i].title,Top,-350,-112-i*52,250,()=>HelpPage(n),i==topic),46);
+                Slim(Button(r,topics[i].title,Top,-350,-108-i*46,250,()=>HelpPage(n),i==topic),42);
             }
             var box=Box(r,Top,130,-290,660,400,"1A3540");
             Write(box,-36,topics[topic].title,24,Accent);
             Wrap(box,-210,topics[topic].text,19,Cream,590,280);
             if(World.unguided || World.Guide!=null)
                 Slim(Button(r,World.unguided?"Show the first steps":"Hide the first steps",Top,-130,-548,300,()=>{World.unguided=!World.unguided;battle.SaveWorld();HelpPage(topic);}),48);
+            Slim(Button(r,"Encyclopedia",Top,-385,-548,190,()=>Almanac()),48);
             Slim(Button(r,"Back to the map",Top,220,-548,300,()=>{tab=0;WorldPage();},true),48);
         }
     }

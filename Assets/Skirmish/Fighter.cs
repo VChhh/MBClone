@@ -33,6 +33,9 @@ namespace Briarwatch
         public Line Cut { get; private set; }
         public Line GuardLine, ReadyLine;
         public float CollisionDelay;
+        // A detachment takes a soldier out of the division for orders. Under names whoever commands them.
+        public Group Detail;
+        public Group Under => Detail==Group.All?Division:Detail;
         public Group Division => Job switch {Role.Cavalry=>Group.Riders, Role.Archer=>Group.Bows,
             Role.Mage=>Group.Mystics, _=>Group.Foot};
         public bool LowStrike, ManualGuard, Preparing;
@@ -46,6 +49,7 @@ namespace Briarwatch
         public int MeleeSlot {get;private set;}
         public Weapon Primary {get;private set;}
         public Grade PrimaryGrade {get;private set;}
+        int mainBlade, mainGrip;
         public bool Routed { get; private set; }
         public bool Present => Alive && !Routed;
         public string Cloth { get; private set; }
@@ -124,6 +128,7 @@ namespace Briarwatch
             Gear.field=kit.field.Resolve(Job,kit.weapon,MagicPower);
             Primary=kit.weapon;
             PrimaryGrade=kit.weaponGrade;
+            mainBlade=kit.blade;mainGrip=kit.grip;
             MeleeSlot=0;
             Cloth=Dress ?? livery ?? BattlePlan.Color(house);
             UpdateBlade(armory);
@@ -139,6 +144,7 @@ namespace Briarwatch
             MeleeSlot=slot;
             Gear.weapon=slot==0?Primary:FieldKit.Melee(Gear.field[slot]);
             Gear.weaponGrade=slot==0?PrimaryGrade:Grade.Plain;
+            Gear.blade=slot==0?mainBlade:0;Gear.grip=slot==0?mainGrip:0;
             UpdateBlade(armory);
         }
         public int NextBlade()
@@ -153,6 +159,7 @@ namespace Briarwatch
             var tool=armory.weapons[(int)Gear.weapon];
             tool.light=Mathf.RoundToInt(tool.light*Item.Scale(Gear.weaponGrade));
             tool.heavy=Mathf.RoundToInt(tool.heavy*Item.Scale(Gear.weaponGrade));
+            Parts.Fit(ref tool,Gear.blade,Gear.grip);
             Tool=tool;
             if (view!=null)
             {
@@ -173,9 +180,9 @@ namespace Briarwatch
         {
             Stagger=Mathf.Max(Stagger,seconds);
             if (knockDown) Fallen=seconds;
-            Blocking=Preparing=impactPending=false;
+            Blocking=Preparing=impactPending=lunging=false;
             Swing=0;
-            Charge=0;
+            Charge=Lunge=0;
         }
 
         public void Cancel()
@@ -190,6 +197,9 @@ namespace Briarwatch
         {
             if (Present) Health=Mathf.Min(MaxHealth,Health+Mathf.Max(0,amount));
         }
+
+        // Start a battle still hurt from the last one.
+        public void Tire(int percent)=>Health=Mathf.Clamp(MaxHealth*percent/100,1,MaxHealth);
 
         public void Train(int extra)
         {
@@ -206,6 +216,32 @@ namespace Briarwatch
         public bool WindingUp => impactPending;
         public bool CanAttack => Present && !Climbing && !Sheathed && !Blocking && Cooldown <= 0 && Stagger <= 0 && DodgeTime<=1.2f;
         public Fighter Target { get; set; }
+
+        // A kick or a shield bash lands partway through its motion.
+        public float Lunge { get; private set; }
+        public bool Bashing { get; private set; }
+        const float LungeTime=.5f;
+        public float LungePart => Lunge<=0 ? 0 : 1-Lunge/LungeTime;
+        bool lunging;
+        public bool CanShove => Present && !Climbing && !Perched && !Mounted && !Sheathed && Cooldown<=0 && Stagger<=0 && Lunge<=0 && DodgeTime<=1.2f;
+        public void StartShove(bool bash)
+        {
+            Bashing=bash;
+            Lunge=LungeTime;
+            lunging=true;
+            Cooldown=bash?.8f:.95f;
+            Blocking=Preparing=false;
+        }
+        // True once, when the foot or the shield reaches the enemy.
+        public bool Lunged(float dt)
+        {
+            Lunge=Mathf.Max(0,Lunge-dt);
+            if (!lunging || Lunge>LungeTime*.6f) return false;
+            lunging=false;
+            return Present;
+        }
+        public void Push(Vector3 away)=>velocity=Vector3.ProjectOnPlane(away,Vector3.up).normalized*8;
+
 
         CharacterController body;
         FighterView view;
@@ -282,7 +318,7 @@ namespace Briarwatch
             Cut=Gear.weapon == Weapon.Pike ? Line.Thrust : line;
             Backhand = !heavy && comboWindow > 0;
             duration = (heavy ? Tool.recovery+.49f : Job == Role.Captain ? Tool.recovery : Tool.recovery+.65f)
-                / (1 + Gear.skill*.02f + (Haste>0 ? .2f : 0));
+                / (1 + Gear.skill*.02f + (Haste>0 ? .2f : 0) + (Gear.Has(Perk.QuickHands) ? .08f : 0));
             comboWindow = Job == Role.Captain && !heavy && !Backhand ? duration + .58f : 0;
             Cooldown = duration;
             Swing = .001f;
@@ -332,7 +368,7 @@ namespace Briarwatch
             {
                 if (ShieldUp)
                 {
-                    Shield=Mathf.Max(0,Shield-Mathf.Max(5,damage/2));
+                    Shield=Mathf.Max(0,Shield-Mathf.Max(5,damage/2)/(Gear.Has(Perk.Bulwark) ? 2 : 1));
                     damage=match ? 0 : damage/4;
                 }
                 else if (incoming.HasValue && (match || !ManualGuard)) damage=0;

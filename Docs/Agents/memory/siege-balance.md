@@ -21,6 +21,8 @@ After changing siege rules, soldier decisions or morale, run the `SiegeProbe` te
 
 One run proves little: moving one soldier from one troop type to another can turn a win into a loss. Compare several slightly different armies before drawing a conclusion. Even seven can mislead: after field equipment was added, an even keep defence went from 5 wins in 7 to 1 in 7, but over 27 battles it was 14 against 10. Fight the same armies with the old and the new code.
 
+The ballista made sieges clearly harder: 21 against 18 was won 10 times in 10 without it and 7 in 10 with it. The first version, faster and stronger, made them nearly hopeless. Slow it down before changing anything else if sieges feel too hard.
+
 A siege without engines is meant to need about twice the garrison's numbers. That is why engines and starving the garrison are worth the time.
 
 `Skirmish.Stormers` says which side attacks the wall: the player's in `Goal.Siege`, the enemy in `Goal.Hold`. Siege code must use it instead of assuming `Company.Guard`.

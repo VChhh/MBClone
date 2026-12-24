@@ -89,7 +89,7 @@ namespace Briarwatch
         public void Decide()
         {
             if(!Leaderless || Finished) return;
-            float ours=Weigh(Company.Guard),theirs=Weigh(Company.Raider)+reserves*Marches.Might(Plan.enemies);
+            float ours=Weigh(Company.Guard),theirs=Weigh(Company.Raider)+reserves*Marches.Might(Plan.enemies)+(Plan.relief==null?0:Marches.Might(Plan.relief));
             if(Plan.Walled && Field.GateHP>0) if(Stormers==Company.Guard) theirs*=1.7f; else ours*=1.7f;
             ours*=.85f+.3f*(float)new System.Random(Kills*31+units.Count+(int)Elapsed).NextDouble();
             bool won=ours>=theirs;

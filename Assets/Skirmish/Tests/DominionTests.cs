@@ -264,7 +264,7 @@ namespace Briarwatch.Tests
                 yield return Fresh();
                 Press("Options");Press("Controls");
                 yield return null;
-                Assert.AreEqual(28,game.Controls.Binds.Count);
+                Assert.AreEqual(30,game.Controls.Binds.Count);
                 var charge=game.Controls.Binds.First(b=>b.Id=="Order0");
                 game.Controls.Assign(charge,"<Keyboard>/y");
                 Assert.AreEqual("Y",game.Controls.Name("Order0"));
@@ -531,6 +531,25 @@ namespace Briarwatch.Tests
 {
     public sealed class LanguageTests
     {
+        // "#2" or "@2" in a translation must exist in the English line, or a gap shows on screen.
+        [Test]
+        public void TranslationsOnlyUseWhatTheEnglishHas()
+        {
+            for(int language=1;language<Words.Languages.Length;language++)
+            {
+                string text=Resources.Load<TextAsset>("Languages/"+Words.Languages[language].code).text.Replace("\r","");
+                var wrong=text.Substring(text.IndexOf("[phrases]")).Split('\n').Where(l=>l.Contains(" = ")).Where(l=>
+                {
+                    int at=l.IndexOf(" = ");
+                    string english=l.Substring(0,at),other=l.Substring(at+3);
+                    return english.Length>3 && System.Text.RegularExpressions.Regex.IsMatch(english,"\\d") ||
+                        System.Text.RegularExpressions.Regex.Matches(other,"([#@])(\\d)").Cast<System.Text.RegularExpressions.Match>()
+                            .Any(m=>m.Groups[2].Value[0]-'0'>english.Count(c=>c==m.Groups[1].Value[0]));
+                });
+                Assert.IsEmpty(wrong);
+            }
+        }
+
         // Plays random campaigns in every language and reports each phrase that is still English.
         [Test]
         public void EveryCampaignPhraseIsTranslated()
@@ -545,6 +564,7 @@ namespace Briarwatch.Tests
                     {
                         var rng=new System.Random(seed);
                         var w=new Marches{trial=(Temper)(seed%3),level=1+seed%8,healer=seed%2==0,scout=seed%3==0};
+                        if(seed%4==3){w.unsworn=true;w.Begin(seed);}
                         for(int step=0;step<250;step++)
                         {
                             if(step%40==0){w.crowns+=400;w.renown+=8;w.cargo[rng.Next(6)]+=4;}

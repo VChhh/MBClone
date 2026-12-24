@@ -73,7 +73,8 @@ namespace Briarwatch
                 {
                 m.Part(head, unit.Gear.helm ? steel : hair, new(0,.86f,0), new(.46f,.2f,.47f),'r');
                 m.Part(head, trim, new(0,.79f,0), new(.5f,.055f,.51f),'r');
-                m.Part(head, unit.Job==Role.Mage ? cloth : steel, new(0,.98f,0), new(.44f,.11f,.44f),'g');
+                m.Part(head, unit.Job==Role.Mage ? cloth : unit.Gear.head==0 ? Hide : steel, new(0,.98f,0), new(.44f,.11f,.44f),'g');
+                if (unit.Gear.head==2) m.Part(head, steel, new(0,.68f,.17f), new(.4f,.2f,.16f),'r');
                 m.Part(head, trim, new(0,.76f,.21f), new(.05f,.16f,.055f));
                 }
                 m.Part(torso, cloth, new(0,.57f,0), new(.49f,.12f,.5f),'r');
@@ -113,7 +114,7 @@ namespace Briarwatch
                     var leg = Node(root, "Leg", new(x,.85f,0));
                     m.Part(leg, civil ? Hide : Ink, new(0,-.2f,0), new(.24f,.44f,.26f),'r');
                     knee = Node(leg, "Knee", new(0,-.41f,0));
-                    m.Part(knee, unit.Gear.boots ? Hide : Ink, new(0,-.17f,0), new(.21f,.4f,.23f),'r');
+                    m.Part(knee, !unit.Gear.boots || unit.Gear.legs==0 ? Ink : unit.Gear.legs==2 ? steel : Hide, new(0,-.17f,0), new(.21f,.4f,.23f),'r');
                     m.Part(knee, Ink, new(0,-.36f,.05f), new(.22f,.14f,.37f));
                     if (!civil) m.Part(knee, Steel, new(0,-.02f,.09f), new(.24f,.17f,.15f),'g');
                     return leg;
@@ -122,7 +123,8 @@ namespace Briarwatch
                 right = Leg(.17f, out rightKnee);
                 offArm = Node(torso, "Off arm", new(-.4f,.17f,.03f));
                 m.Part(offArm, civil ? cloth : Hide, new(0,-.15f,0), new(.16f,.32f,.18f),'r');
-                m.Part(offArm, skin, new(0,-.33f,0), new(.13f,.13f,.14f),'g');
+                string glove = unit.Gear.hands==2 ? steel : unit.Gear.hands==1 ? Hide : skin;
+                m.Part(offArm, glove, new(0,-.33f,0), new(.13f,.13f,.14f),'g');
                 foreach (int sign in new[] { -1, 1 })
                 {
                     m.Part(torso, civil ? cloth : trim, new(.34f*sign,.46f,0), new(.31f,.2f,.44f),'g');
@@ -130,7 +132,7 @@ namespace Briarwatch
                 }
                 swordArm = Node(torso, "Grip", new(.41f,.27f,.05f));
                 m.Part(swordArm, civil ? cloth : Hide, new(0,-.06f,.14f), new(.17f,.18f,.36f),'r',90);
-                m.Part(swordArm, skin, new(0,-.1f,.33f), new(.13f,.13f,.14f),'g');
+                m.Part(swordArm, glove, new(0,-.1f,.33f), new(.13f,.13f,.14f),'g');
                 sword = Node(swordArm, "Blade", new(0,-.12f,.33f));
                 bool pike=unit.Gear.weapon==Weapon.Pike;
                 float len=pike?2.28f:1.16f;
@@ -198,6 +200,8 @@ namespace Briarwatch
             if (unit.Job == Role.Dummy) return;
             left.localRotation = unit.Mounted ? Quaternion.Euler(-52,0,-28) : Quaternion.Euler(step * 38 - 4,0,0);
             right.localRotation = unit.Mounted ? Quaternion.Euler(-52,0,28) : Quaternion.Euler(-step * 38 - 4,0,0);
+            // A kick lifts the right leg straight ahead.
+            if (unit.Lunge>0 && !unit.Bashing) right.localRotation = Quaternion.Euler(-88 * Mathf.Sin(Mathf.PI * unit.LungePart),0,0);
             float buckle = 70 * Mathf.Sin(Mathf.PI * Mathf.Clamp01(unit.Fall));
             leftKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : 8 + 58 * Mathf.Max(0,-lift2) + buckle,0,0);
             rightKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : 8 + 58 * Mathf.Max(0,lift2) + buckle,0,0);
@@ -209,7 +213,7 @@ namespace Briarwatch
             bow.gameObject.SetActive(unit.Bow && !unarmed);
             blade.emitting = unit.Swing > .22f && unit.Swing < .62f && !unarmed;
             shield.gameObject.SetActive(unit.ShieldUp && !unarmed);
-            shield.localPosition = unit.Blocking ? new(-.08f,.36f,.46f) : new(-.44f,.18f,.23f);
+            shield.localPosition = unit.Lunge>0 && unit.Bashing ? new(-.05f,.36f,.4f + .5f * Mathf.Sin(Mathf.PI * unit.LungePart)) : unit.Blocking ? new(-.08f,.36f,.46f) : new(-.44f,.18f,.23f);
             float t = unit.Swing;
             float cut = t <= 0 ? 0 : t < .25f ? t * 4 : t < .62f ? Mathf.Lerp(1,-1,(t-.25f)/.37f) : (t-1)/.38f;
             var side=unit.Preparing ? unit.ReadyLine : unit.Cut;

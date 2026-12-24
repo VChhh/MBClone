@@ -136,15 +136,15 @@ namespace Briarwatch
             Desk("The smithy",news??"Eighty crowns improves one piece by a grade, up to fine work.",
                 ("Weapon   /   "+World.Wearing(0),()=>Do(0)),("Ranged weapon   /   "+World.Wearing(1),()=>Do(1)),
                 ("Armor   /   "+World.Wearing(2),()=>Do(2)),("Horse tack   /   "+World.Wearing(3),()=>Do(3)),
-                ("Forge",()=>ForgePage(true)));
+                ("Helm, gloves and boots",()=>SmithPieces()));
         }
-        public void Arena()
+        void SmithPieces(string news=null)
         {
-            if(!World.Tournament){Desk("The lists","No bouts today. The town holds a tournament on most days, and you must wait four days after entering one.");return;}
-            Desk("The lists","Three rivals, one after another, on foot. Each win pays 25 crowns. The champion takes a master-made prize.",
-                ("Enter the tournament",()=>{battle.LeaveTown();battle.Depart(Operation.Bout);}));
+            void Do(int slot){World.Reforge(slot);battle.SaveWorld();SmithPieces(World.message);}
+            Desk("The smithy",news??"Eighty crowns improves one piece by a grade, up to fine work.",
+                ("Head   /   "+World.Wearing(4),()=>Do(4)),("Hands   /   "+World.Wearing(5),()=>Do(5)),
+                ("Legs   /   "+World.Wearing(6),()=>Do(6)),("Forge",()=>ForgePage(true)));
         }
-
         Text Wrap(Transform r,float y,string caption,int size,string color,float width,float height)
         {
             var t=Label(r,Top,0,y,width,height,size,color);

@@ -50,8 +50,8 @@ namespace Briarwatch
 
         void Results(Phase state)
         {
-            var card=Page("Report",Middle,0,0,610,510);
-            bool paused=state==Phase.Paused;
+            bool paused=state==Phase.Paused,loot=!paused && !battle.InTown && battle.OnExpedition && World!=null && World.haul.Count>0;
+            var card=Page("Report",Middle,0,0,610,loot?580:510);
             Box(card,Top,0,-2,610,4,Accent);
             Write(card,-48,"B R I A R W A T C H",16,Accent);
             Write(card,-107,paused?"PAUSED":state==Phase.Lost?"DEFEAT":battle.Dummy?"TARGET DOWN":"VICTORY",46,Cream,70);
@@ -65,12 +65,22 @@ namespace Briarwatch
             }
             Write(card,-181,$"{battle.Kills} defeats    /    {battle.DamageDealt} damage    /    {battle.Elapsed:0.0} s",19);
             Write(card,-222,$"Allied losses   {battle.LostGuard}       Enemy losses   {battle.RaiderLoss}",17,Quiet);
-            Write(card,-274,paused?battle.Leaderless?"You are down. The company can finish this without you.":battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
+            Write(card,-274,paused?battle.Leaderless?"You are down. The company can finish this without you.":battle.CanBreakOff?battle.Pressed?"The enemy is too close to break off. Giving up counts as a defeat.":"Break off to keep your survivors. You can fight on from the map.":battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
             if(paused) Button(card,"Resume",Top,0,-350,450,battle.TogglePause,true);
             else Button(card,battle.OnExpedition?"Return to the map":"Return to camp",Top,0,-350,450,battle.Restart,true);
+            if(paused && battle.CanBreakOff)
+            {
+                Button(card,"Options",Top,-155,-419,140,()=>OptionsPage(()=>SetScreen(battle.State)));
+                Button(card,"Break off",Top,0,-419,150,()=>{if(battle.Pressed) SetScreen(battle.State);else battle.BreakOff();});
+                Button(card,"Give up",Top,155,-419,140,battle.Restart);
+                Write(card,-477,"ESC    Resume",15,Quiet);
+                return;
+            }
             if(paused) Button(card,"Options",Top,-115,-419,220,()=>OptionsPage(()=>SetScreen(battle.State)));
-            Button(card,paused?battle.Leaderless?"Skip to the end":"Leave battle":"Quit",Top,paused?115:0,-419,paused?220:450,()=>{if(!paused)Application.Quit();else if(battle.Leaderless)battle.Decide();else battle.Restart();});
-            Write(card,-477,paused?"ESC    Resume     /     R    Leave":"ENTER    Continue",15,Quiet);
+            else if(!battle.Dummy) Button(card,"Battle report",Top,-115,-419,220,ReportPage);
+            if(loot) Button(card,$"Share the spoils   /   {World.shares} of {World.haul.Count}",Top,0,-488,450,()=>SpoilsPage(()=>SetScreen(battle.State)),true);
+            Button(card,paused?battle.Leaderless?"Skip to the end":"Leave battle":"Quit",Top,paused || !battle.Dummy?115:0,-419,paused || !battle.Dummy?220:450,()=>{if(!paused)Application.Quit();else if(battle.Leaderless)battle.Decide();else battle.Restart();});
+            Write(card,loot?-546:-477,paused?"ESC    Resume     /     R    Leave":"ENTER    Continue",15,Quiet);
         }
 
         static T Next<T>(T v) where T:struct,Enum => (T)Enum.ToObject(typeof(T),
@@ -187,7 +197,7 @@ namespace Briarwatch
             for(int i=n;i<dots.Count;i++) dots[i].gameObject.SetActive(false);
             string K(string id)=>battle.Controls.Name(id);
             orderText.text=$"{battle.Selected}  /  {d.Order}  /  {d.Shape}  /  {d.Interval:0.0}m\n"+
-                $"{K("Cohort")}  Group     {K("Ranks")}  Shape     {K("Gap")}  Spacing\n{K("Order0")}  Charge    {K("Order1")}  Follow    {K("Order2")}  Hold here\n{K("Order3")}  Advance    {K("Order4")}  Back    {K("Order5")}  Retreat\n{K("Volley")}  Fire control      {K("Saddle")}  Mounts\n"+
+                $"{K("Cohort")}  Group     {K("Ranks")}  Shape     {K("Gap")}  Spacing\n{K("Order0")}  Charge    {K("Order1")}  Follow    {K("Order2")}  Hold here\n{K("Order3")}  Advance    {K("Order4")}  Back    {K("Order5")}  Retreat\n{K("Volley")}  Fire control      {K("Saddle")}  Mounts      {K("Split")}  Split\n"+
                 (d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan+"\n"+
                 (d.Priority==Group.All?"Aim at a division to charge it":"Target   /   "+d.Priority);
         }

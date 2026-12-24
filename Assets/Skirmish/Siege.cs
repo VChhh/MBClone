@@ -120,7 +120,7 @@ namespace Briarwatch
     {
         public Ram Ram {get;private set;}
         public Mangonel Engine {get;private set;}
-        readonly float[] ladderFree=new float[2];
+        readonly float[] ladderFree=new float[3];
         int salvo;
 
         // Siege: the captain's company storms the wall. Hold: the enemy does.
@@ -131,6 +131,7 @@ namespace Briarwatch
             if(!Plan.Walled) return;
             if((Plan.engines&Engines.Ram)!=0) Ram=new Ram(models,Field);
             if((Plan.engines&Engines.Mangonel)!=0) Engine=new Mangonel(models,Field);
+            PrepareEngines();
         }
 
         void UpdateSiege(float dt)
@@ -138,7 +139,8 @@ namespace Briarwatch
             if(!Plan.Walled) return;
             Unbar(dt);
             Relieve(dt);
-            ladderFree[0]-=dt;ladderFree[1]-=dt;
+            for(int i=0;i<ladderFree.Length;i++) ladderFree[i]-=dt;
+            UpdateEngines(dt);
             int crew=0;
             if(Ram!=null) foreach(var u in units)
                 if(u.Present && u.Team==Stormers && !u.Mounted && !u.Climbing && (u.Position-Ram.Position).sqrMagnitude<11) crew++;
@@ -223,7 +225,7 @@ namespace Briarwatch
 
         void Scale(Fighter u,int ladder)
         {
-            ladderFree[ladder]=1.5f;
+            ladderFree[ladder]=ladder==2?.7f:1.5f;
             u.StartClimb(Field.Ladders[ladder].foot,Field.Ladders[ladder].landing);
         }
 
@@ -231,10 +233,28 @@ namespace Briarwatch
         // Returns true when the soldier has started to climb.
         bool SiegeDuty(Fighter u,out Vector3 destination,out string intent)
         {
+            int post=lookouts.IndexOf(u);
+            if(post>=0 && u.Shots>0 && Tower.Docked)
+            {
+                destination=Field.Ladders[2].foot;intent="Lookout";
+                if(FreeLadder(u.Position)!=2) return false;
+                ladderFree[2]=.7f;
+                u.StartClimb(Field.Ladders[2].foot,Tower.Deck(post));
+                return true;
+            }
             if(u.CanShoot && u.Job is Role.Archer or Role.Mage)
             {
                 destination=Field.Point((u.Slot%8-3.5f)*2.3f,-7-u.Slot/8*2);intent="Cover";
                 return false;
+            }
+            if(Tower!=null && !Tower.Docked && pushers.Contains(u)){destination=Tower.Station(pushers.IndexOf(u));intent="Tower";return false;}
+            // The tower's party goes together with the ladders, so nobody arrives alone.
+            if(Tower!=null && Tower.Docked && u.Job==Role.Infantry && u.Slot%4==3 && (Ram==null || u.Slot>=5 && Field.GateHP<Field.GateFull*.4f))
+            {
+                destination=Field.Ladders[2].foot;intent="Escalade";
+                if(FreeLadder(u.Position)!=2) return false;
+                Scale(u,2);
+                return true;
             }
             // Climb once the gate is failing, so both assaults arrive together.
             if(u.Job==Role.Infantry && (Ram==null?u.Slot%4!=3:u.Slot%4==2 && Field.GateHP<Field.GateFull*.4f))
@@ -253,6 +273,7 @@ namespace Briarwatch
         string SiegeReach()
         {
             if(Player.Mounted || Player.Climbing) return null;
+            if(AtBallista) return Scorpion.Reload>0?$"Ballista   {Scorpion.Reload:0} s":"Loose the ballista";
             if(Plan.goal==Goal.Hold) return Player.Perched?"Leave the wall":Stairs()>=0?"Man the wall":null;
             if(FreeLadder(Player.Position)>=0) return "Climb";
             if(Engine!=null && (Engine.Position-Player.Position).sqrMagnitude<9)
@@ -263,6 +284,7 @@ namespace Briarwatch
         bool SiegeUse()
         {
             if(Player.Mounted || Player.Climbing) return false;
+            if(AtBallista){if(Scorpion.Reload<=0) LooseBallista(projectiles.AimPoint(Player,chase.Aim));return true;}
             if(Plan.goal==Goal.Hold)
             {
                 if(Player.Perched)
@@ -285,7 +307,7 @@ namespace Briarwatch
 
         int Stairs()
         {
-            for(int i=0;i<Field.Ladders.Count;i++)
+            for(int i=0;i<2;i++)
                 if(Vector3.ProjectOnPlane(Field.Ladders[i].landing-Player.Position,Vector3.up).sqrMagnitude<6) return i;
             return -1;
         }

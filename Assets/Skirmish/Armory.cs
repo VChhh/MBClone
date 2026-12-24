@@ -12,7 +12,8 @@ namespace Briarwatch
     public enum Art { Ember, Rime, Mend, Rally, Starbolt }
     public enum Order { Charge, Follow, Hold, Advance, Withdraw, Retreat }
     public enum Rank { Line, Column, Wedge, Square, Shieldwall }
-    public enum Group { All, Foot, Bows, Riders, Mystics }
+    // The last two are detachments made in battle. No soldier belongs to them by trade.
+    public enum Group { All, Foot, Bows, Riders, Mystics, Vanguard, Reserve }
     public enum Goal { Rout, Control, Defend, Siege, Duel, Hold }
     public enum Region { Pass, Quarry, Orchard, Ford, Hamlet }
     public enum Weather { Clear, Rain, Snow, Fog }
@@ -38,6 +39,12 @@ namespace Briarwatch
         public int skill, power, riding, focus, crest;
         public bool helm = true;
         public bool boots = true;
+        // Types of head, hand and leg armor, and the captain's perks as one bit each.
+        public int head=1, hands, legs=1, perks;
+        // Parts of the main weapon. See Smithing.cs.
+        public int blade, grip;
+        public Grade headGrade=Grade.Plain, handsGrade=Grade.Plain, legsGrade=Grade.Plain;
+        public bool Has(Perk p)=>(perks&(1<<(int)p))!=0;
         public Breed breed;
         // Looks: -1 leaves it to chance. Cloak 0 is the house color, otherwise a banner color.
         public int skin=-1, hair=-1, beard=-1, cloak;
@@ -48,6 +55,9 @@ namespace Briarwatch
             calling=BattlePlan.Known(calling);breed=BattlePlan.Known(breed);crest=Mathf.Clamp(crest,0,2);
             skin=Mathf.Clamp(skin,-1,4);hair=Mathf.Clamp(hair,-1,3);beard=Mathf.Clamp(beard,-1,1);cloak=Mathf.Clamp(cloak,0,Marches.Banners.Length);
             weaponGrade=BattlePlan.Known(weaponGrade);rangedGrade=BattlePlan.Known(rangedGrade);
+            blade=Mathf.Clamp(blade,0,2);grip=Mathf.Clamp(grip,0,2);
+            head=Mathf.Clamp(head,0,2);hands=Mathf.Clamp(hands,0,2);legs=Mathf.Clamp(legs,0,2);
+            headGrade=BattlePlan.Known(headGrade);handsGrade=BattlePlan.Known(handsGrade);legsGrade=BattlePlan.Known(legsGrade);
             mailGrade=BattlePlan.Known(mailGrade);breedGrade=BattlePlan.Known(breedGrade);
         }
         public Loadout Copy() => (Loadout)MemberwiseClone();
@@ -86,14 +96,18 @@ namespace Briarwatch
             new("Axe",Wound.Cut,43,74,2.48f,.67f,true)
         };
 
+        static readonly int[,] guards={{3,6,10},{0,1,3},{2,4,7}};
+        // What a piece of head, hand or leg armor takes off a hit. Slots 4 to 6, as in the pack.
+        public static int Guard(int slot,int index,Grade grade)=>Mathf.Max(0,guards[slot-4,index]+(guards[slot-4,index]>0?(int)grade-1:0));
+
         public static int Protection(Loadout gear,Zone zone,Wound hit)
         {
             if (zone == Zone.Mount) return 0;
             if (hit is Wound.Fire or Wound.Frost) return gear.mail == Mail.Rune ? 26 : gear.focus;
-            if (zone == Zone.Head) return gear.helm ? 6 : 0;
-            if (zone == Zone.Legs) return gear.boots ? 4 : 0;
+            if (zone == Zone.Head) return gear.helm ? Guard(4,gear.head,gear.headGrade) : 0;
+            if (zone == Zone.Legs) return gear.boots ? Guard(6,gear.legs,gear.legsGrade) : 0;
             int armor = gear.mail switch { Mail.Chain => 9, Mail.Plate => 16, Mail.Rune => 3, _ => 0 };
-            armor = Mathf.Max(0,armor+((int)gear.mailGrade-1)*2);
+            armor = Mathf.Max(0,armor+((int)gear.mailGrade-1)*2)+Guard(5,gear.hands,gear.handsGrade);
             return hit == Wound.Cut ? armor : hit == Wound.Pierce ? armor/2 : armor/4;
         }
 
@@ -140,6 +154,7 @@ namespace Briarwatch
             float momentum = Mathf.Clamp(Vector3.Dot(attacker.Motion-defender.Motion,axis)*.045f,-.36f,.75f);
             int baseHit = attacker.Heavy ? attacker.Tool.heavy : attacker.Tool.light + (attacker.Backhand ? 6 : 0);
             if (attacker.Job != Role.Captain) baseHit = Mathf.RoundToInt(baseHit*.4f);
+            if (attacker.Heavy && attacker.Gear.Has(Perk.HeavyHands)) baseHit = Mathf.RoundToInt(baseHit*1.15f);
             return Mathf.RoundToInt((baseHit + attacker.Gear.power*2 + attacker.Gear.skill) *
                 (1 + momentum + attacker.Charge*.38f));
         }

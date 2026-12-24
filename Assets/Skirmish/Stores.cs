@@ -7,17 +7,23 @@ namespace Briarwatch
     public enum Grade { Worn, Plain, Fine, Master }
     public enum Breed { Cob, Courser, Destrier }
 
-    // One piece of loot. Slots: 0 weapon, 1 ranged weapon, 2 armor, 3 horse.
+    // One piece of loot. Slots: 0 weapon, 1 ranged weapon, 2 armor, 3 horse, 4 head, 5 hands, 6 legs.
     [Serializable]
     public sealed class Item
     {
         public int slot, index;
         public Grade grade;
-        public Item(int slot,int index,Grade grade){this.slot=slot;this.index=index;this.grade=grade;}
-        public string Name=>grade+" "+(slot switch {0=>((Weapon)index).ToString(),1=>((Launcher)index).ToString(),
+        // Parts of a melee weapon. See Smithing.cs.
+        public int blade, grip;
+        public bool Ordinary=>grade==Grade.Plain && blade==0 && grip==0;
+        public Item(int slot,int index,Grade grade,int blade=0,int grip=0){this.slot=slot;this.index=index;this.grade=grade;this.blade=blade;this.grip=grip;}
+        public const int Slots=7;
+        public static readonly string[,] Pieces={{"Leather cap","Steel helm","Great helm"},{"Hand wraps","Leather gloves","Steel gauntlets"},{"Soft shoes","Hide boots","Steel greaves"}};
+        public static int Kinds(int slot)=>slot is 0 or 2?4:3;
+        public string Name=>grade+" "+(slot switch {>=4=>Pieces[slot-4,index],0=>Parts.Prefix(blade,grip)+(Weapon)index,1=>((Launcher)index).ToString(),
             2=>(Mail)index+" armor",_=>((Breed)index).ToString()});
-        public int Value=>(int)((18+index*9)*(grade switch {Grade.Worn=>.5f,Grade.Plain=>1,Grade.Fine=>2.2f,_=>4.5f}))*(slot==3?2:1);
-        public bool Valid=>slot is >=0 and <=3 && index>=0 && index<(slot is 1 or 3?3:4) && grade is >=Grade.Worn and <=Grade.Master;
+        public int Value=>(int)((slot>=4?10+index*9:18+index*9)*(grade switch {Grade.Worn=>.5f,Grade.Plain=>1,Grade.Fine=>2.2f,_=>4.5f}))*(slot==3?2:1)+(blade>0?8:0)+(grip>0?6:0);
+        public bool Valid=>blade is >=0 and <3 && grip is >=0 and <3 && (slot==0 || blade==0 && grip==0) && slot is >=0 and <Slots && index>=0 && index<Kinds(slot) && grade is >=Grade.Worn and <=Grade.Master;
         public static float Scale(Grade g)=>g switch {Grade.Worn=>.9f,Grade.Fine=>1.1f,Grade.Master=>1.22f,_=>1};
     }
 
@@ -48,7 +54,7 @@ namespace Briarwatch
         public int thefts, drinkDay, boutDay;
         public static readonly string[] Crafts={"Leadership","Trade","Surgery","Scouting"};
 
-        public bool Fit(int companion)=>Has(companion) && heroes[companion].rest<=0 && Array.IndexOf(governor,companion)<0;
+        public bool Fit(int companion)=>Has(companion) && heroes[companion].rest<=0 && Array.IndexOf(governor,companion)<0 && !Abroad(companion);
 
         static readonly string[,,] ranks={
             {{"Levy","Shieldhand","Tideguard"},{"Fowler","Longbow","Stormbow"},{"Outrider","Lancer","Wave knight"},{"Acolyte","Seer","Tidecaller"}},
@@ -72,34 +78,23 @@ namespace Briarwatch
             return item.Name+" (sold)";
         }
 
-        string Spoils(int enemies,bool rich)
-        {
-            var rng=new System.Random(day*977+wins*131+here);
-            var names=new List<string>();
-            int n=Mathf.Clamp(1+enemies/9,1,4);
-            for(int i=0;i<n;i++)
-            {
-                int slot=rng.Next(10) switch {<4=>0,<6=>1,<9=>2,_=>3};
-                int luck=rng.Next(100)+(rich?18:0)+level*2;
-                var grade=luck>=104?Grade.Master:luck>=70?Grade.Fine:luck>=32?Grade.Plain:Grade.Worn;
-                names.Add(Stow(new Item(slot,rng.Next(slot is 1 or 3?3:4),grade)));
-            }
-            return string.Join(", ",names);
-        }
-
         static Item Worn(Loadout g,int slot)=>slot switch {
-            0=>new Item(0,(int)g.weapon,g.weaponGrade),1=>new Item(1,(int)g.ranged,g.rangedGrade),
-            2=>new Item(2,(int)g.mail,g.mailGrade),_=>new Item(3,(int)g.breed,g.breedGrade)};
+            0=>new Item(0,(int)g.weapon,g.weaponGrade,g.blade,g.grip),1=>new Item(1,(int)g.ranged,g.rangedGrade),
+            2=>new Item(2,(int)g.mail,g.mailGrade),4=>new Item(4,g.head,g.headGrade),5=>new Item(5,g.hands,g.handsGrade),
+            6=>new Item(6,g.legs,g.legsGrade),_=>new Item(3,(int)g.breed,g.breedGrade)};
         static void Wear(Loadout g,Item item)
         {
             switch(item.slot)
             {
                 case 0:
-                    g.weapon=(Weapon)item.index;g.weaponGrade=item.grade;
+                    g.weapon=(Weapon)item.index;g.weaponGrade=item.grade;g.blade=item.blade;g.grip=item.grip;
                     if(g.field.chosen)g.field.ClearDuplicate(g.weapon);
                     break;
                 case 1:g.ranged=(Launcher)item.index;g.rangedGrade=item.grade;break;
                 case 2:g.mail=(Mail)item.index;g.mailGrade=item.grade;break;
+                case 4:g.head=item.index;g.headGrade=item.grade;break;
+                case 5:g.hands=item.index;g.handsGrade=item.grade;break;
+                case 6:g.legs=item.index;g.legsGrade=item.grade;break;
                 default:g.breed=(Breed)item.index;g.breedGrade=item.grade;break;
             }
         }
@@ -108,8 +103,8 @@ namespace Briarwatch
         public bool ReturnsToPack(Loadout g,int slot,bool captain)
         {
             var old=Worn(g,slot);
-            bool owned=captain && old.grade==Grade.Plain && (slot==3?old.index==0 || (stable&(1<<old.index))!=0:(purchased[slot]&(1<<old.index))!=0);
-            bool issued=!captain && slot!=3 && old.grade==Grade.Plain;
+            bool owned=captain && old.Ordinary && (slot>=4?(fitted[slot-4]&(1<<old.index))!=0:slot==3?old.index==0 || (stable&(1<<old.index))!=0:(purchased[slot]&(1<<old.index))!=0);
+            bool issued=!captain && slot!=3 && old.Ordinary;
             return !owned && !issued;
         }
         // Changing a field issue can only draw from types bought by the captain.
@@ -150,8 +145,9 @@ namespace Briarwatch
             if(!Welcome){message="Nobody here will trade with you.";return;}
             var item=pack[index];
             pack.RemoveAt(index);
-            crowns+=item.Value+craft[1]*2;message=$"Sold {item.Name} for {item.Value+craft[1]*2}.";
+            crowns+=Resale(item);message=$"Sold {item.Name} for {Resale(item)}.";
         }
+        public int Resale(Item item)=>(item.Value+craft[1]*2)*(Perked(Perk.Assessor)?5:4)/4;
         public void BuyHorse(int breed)
         {
             if((stable&(1<<breed))==0 && (Away() || !Pay(60+breed*45))) return;
@@ -173,25 +169,25 @@ namespace Briarwatch
 
         void Schooling(int kills)
         {
-            for(int i=0;i<4;i++)
+            for(int i=0;i<4;i++) if(Fit(i)) Teach(i,20+2*kills);
+        }
+        void Teach(int companion,int lessons)
+        {
+            var h=heroes[companion];
+            h.xp+=lessons;
+            while(h.xp>=h.level*60 && h.level<12)
             {
-                if(!Fit(i)) continue;
-                var h=heroes[i];
-                h.xp+=20+2*kills;
-                while(h.xp>=h.level*60 && h.level<12)
+                h.xp-=h.level*60;h.level++;
+                if(companion is 0 or 3) h.gear.focus++;
+                else
                 {
-                    h.xp-=h.level*60;h.level++;
-                    if(i is 0 or 3) h.gear.focus++;
-                    else
-                    {
-                        h.gear.power++;h.gear.skill++;
-                        if(h.level%2==0)h.gear.focus++;
-                    }
-                    Tell(Notables.Name(Notables.Companion+i)+" reached level "+h.level+".");
+                    h.gear.power++;h.gear.skill++;
+                    if(h.level%2==0)h.gear.focus++;
                 }
+                Tell(Notables.Name(Notables.Companion+companion)+" reached level "+h.level+".");
             }
         }
-        public void Injured(int companion)=>heroes[companion].rest=4;
+        public void Injured(int companion)=>heroes[companion].rest=Perked(Perk.Bonesetter)?2:4;
 
         // Crime. A bounty of 100 closes that house's settlements to the company, the player's own house included.
         public bool Wanted(House h)=>bounty[(int)h]>=100;
@@ -225,10 +221,11 @@ namespace Briarwatch
         {
             int take=45+Site.prosperity*20;
             crowns+=take;cargo[0]+=3;
-            Site.prosperity=Mathf.Max(1,Site.prosperity-1);
+            Burn(here);
             bounty[(int)Site.owner]+=120;
             Favor(here,-30);
             foreach(var l in lords) if(l.house==Site.owner) l.favor-=10;
+            Opinion(Nature.Kind,-5);
             message=$"You stripped {Site.name}.   +{take} crowns, +3 grain.   House {Site.owner} wants you caught.";
             Tell("You raided "+Site.name+".");
         }
@@ -265,24 +262,11 @@ namespace Briarwatch
             return news.Count>0?news[0]:"Quiet roads. Nobody trusts them.";
         }
         public bool Tournament=>!afield && Site.type==SiteType.Town && Welcome && day>=boutDay && (day+here)%3!=0;
-        void Medal(bool won,int rounds)
-        {
-            boutDay=day+4;
-            crowns+=rounds*25;renown+=rounds*2;Gain(rounds*20);
-            if(won)
-            {
-                var prize=new Item((day+here)%3,(day*3+here)%3,Grade.Master);
-                message=$"Champion of {Site.name}!   +75 crowns, +6 renown, {Stow(prize)}";
-                Favor(here,8);Tell("You won the tournament in "+Site.name+".");
-            }
-            else message=$"Out after {rounds} win{(rounds==1?"":"s")}.   +{rounds*25} crowns";
-            Advance();
-        }
-
         bool Stocked()
         {
             pack??=new();news??=new();
             pack.RemoveAll(i=>i==null || !i.Valid);
+            HaulValid();
             if(lords?.Length!=9 || Array.Exists(lords,l=>l==null || (uint)l.at>=Sites || (uint)l.house>3) || pacts?.Length!=3 || fief?.Length!=Sites || swords?.Length!=Sites ||
                craft?.Length!=4 || bounty?.Length!=4 || heroes?.Length!=4 || Array.Exists(heroes,h=>h?.gear==null)) return false;
             foe=foe is >=0 and <9?foe:-1;prisoner=prisoner is >=0 and <9?prisoner:-1;spouse=spouse is >=0 and <9?spouse:-1;

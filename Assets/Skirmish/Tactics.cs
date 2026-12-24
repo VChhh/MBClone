@@ -37,7 +37,7 @@ namespace Briarwatch
     public sealed class SoldierBrain
     {
         public readonly NavMeshPath Route=new();
-        public float Think, Retaliate, Defend, Repath, Flank, Magic;
+        public float Think, Retaliate, Defend, Repath, Flank, Magic, Kick;
         public int StrikeIndex;
         public bool UseReserve;
         public float Charging;
@@ -54,13 +54,13 @@ namespace Briarwatch
 
         public void ThinkAbout(Fighter unit,Skirmish game,float dt)
         {
-            Think-=dt; Defend-=dt; Retaliate-=dt; Repath-=dt; Magic-=dt;
+            Think-=dt; Defend-=dt; Retaliate-=dt; Repath-=dt; Magic-=dt; Kick-=dt;
             if (unit.Courage<18 && !Fleeing) Fleeing=true;
             if (unit.Courage>=50) Fleeing=false;
             if(Think>0 && unit.Target && unit.Target.Present) return;
             Think=.23f;
             float best=float.PositiveInfinity;
-            var marked=unit.Team==Company.Guard?game.Orders(unit.Division).Priority:Group.All;
+            var marked=unit.Team==Company.Guard?game.Orders(unit.Under).Priority:Group.All;
             int chosen=-1;
             unit.Target=null;
             foreach(var other in game.Units)

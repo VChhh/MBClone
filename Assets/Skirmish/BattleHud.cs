@@ -198,12 +198,13 @@ namespace Briarwatch
             Button(play,"Weapon",bottomRight,-92,310,126,()=>c.CycleWeapon=true);
             Button(play,"Art",bottomRight,-231,310,126,()=>c.CycleArt=true);
             Button(play,"Dodge",bottomRight,-92,376,126,()=>c.Dodge=true);
+            Button(play,"Kick",bottomRight,-231,376,126,()=>c.Kick=true);
             Button(play,"Ride",bottomLeft,96,368,128,()=>c.Mount=true);
             var orders=Box(play,new(0,.5f),350,40,356,404,Panel);
-            string[] names={"Charge","Follow","Hold","Advance","Back","Retreat","Division","Shape","Spacing","Fire control","Mounts","Map"};
+            string[] names={"Charge","Follow","Hold","Advance","Back","Retreat","Division","Shape","Spacing","Fire control","Mounts","Split","Map"};
             Action[] acts={()=>c.Command=0,()=>c.Command=1,()=>c.Command=2,()=>c.Command=3,()=>c.Command=4,()=>c.Command=5,
-                ()=>c.GroupNext=true,()=>c.Formation=true,()=>c.Spacing=true,()=>c.FireOrder=true,()=>c.RideOrder=true,()=>c.Tactics=true};
-            for(int i=0;i<12;i++) Button(orders,names[i],Top,i%2==0?-87:87,-38-i/2*65,166,acts[i],i<6);
+                ()=>c.GroupNext=true,()=>c.Formation=true,()=>c.Spacing=true,()=>c.FireOrder=true,()=>c.RideOrder=true,()=>c.Split=true,()=>c.Tactics=true};
+            for(int i=0;i<13;i++) Slim(Button(orders,names[i],Top,i==12?0:i%2==0?-87:87,-34-i/2*56,166,acts[i],i<6),50);
             orders.gameObject.SetActive(false);
             Button(play,"Orders",bottomLeft,96,434,128,()=>orders.gameObject.SetActive(!orders.gameObject.activeSelf));
             Button(play,"Sprint",bottomLeft,96,500,128,()=>c.Sprint=!c.Sprint);
@@ -221,7 +222,7 @@ namespace Briarwatch
             shown=key;
             string K(string id,string text)=>c.Name(id)+"   "+text+"        ";
             hints.text=battle.InTown?(c.Pad?"Left stick   Walk        ":"")+K("Sprint","Run")+K("Ride","Speak, trade or enter")+(c.Pad?"START":"ESC")+"   Pause or leave":
-                c.Commanding?"X  Charge     A  Follow     B  Hold     Y  Advance     RB  Back     RT  Retreat     D-pad  Division, shape, spacing, fire     L3  Mounts     R3  Hold there":
+                c.Commanding?"X  Charge     A  Follow     B  Hold     Y  Advance     RB  Back     RT  Retreat     D-pad  Division, shape, spacing, fire     L3  Mounts     R3  Hold there     SELECT  Split":
                 (K("Dodge","Dodge")+K("Attack","Strike")+K("Guard","Guard")+K("Heavy","Heavy")+K("Ranged","Ranged")+K("Art","Spell")+K("Spell","Cast")+K("Ride","Ride")+
                     (c.Pad?"LB   Orders        ":K("Map","Orders"))+(c.Pad?"START":"ESC")+"   Pause").Replace("        ","     ");
         }
@@ -251,7 +252,7 @@ namespace Briarwatch
             string stance=player.Blocking ? "Guard  "+player.GuardLine : player.Preparing ? "Ready  "+player.ReadyLine :
                 player.Bow ? player.Gear.ranged.ToString() : player.Tool.name;
             string spell=battle.CastTime>0 ? $"Focus {battle.CastTime:0.0}s" : battle.SpellDelay>0 ?
-                $"{battle.SpellDelay:0.0}s" : $"{Arts.Cost(battle.Spell)} MP";
+                $"{battle.SpellDelay:0.0}s" : $"{battle.SpellCost(battle.Spell)} MP";
             status.text=$"{stance}   /   {(player.Bow?battle.Ammo+" left":player.ShieldUp?"Shield  "+player.Shield:player.Tool.shield?"No shield":"Two hands")}\n"+
                 $"{battle.Spell}    /    {spell}    /    {player.Gear.field.Other(battle.Spell)}\n"+ (player.Mounted ? $"Horse  {battle.Horse.Health}" : "On foot") +
                 (battle.Dummy?"":"   /   "+battle.Orders(battle.Selected).Order);
