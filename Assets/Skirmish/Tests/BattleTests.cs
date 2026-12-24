@@ -53,6 +53,9 @@ namespace Briarwatch.Tests
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var mouse = InputSystem.AddDevice<Mouse>();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            string keys=PlayerPrefs.GetString(Options.Profile+"Keys","");
+            game.Controls.ResetBinds();
             try
             {
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.T));
@@ -76,9 +79,41 @@ namespace Briarwatch.Tests
                 yield return null;
                 yield return null;
                 Assert.AreEqual(Phase.Paused,game.State);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+
+                // Rebinding listens for the next key, and swaps with whatever used it.
+                var heavy=game.Controls.Binds.First(b=>b.Id=="Heavy");
+                bool changed=false;
+                game.Controls.Rebind(heavy,()=>changed=true);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.K));
+                for(int i=0;i<60 && !changed;i++) yield return new WaitForSecondsRealtime(.02f);
+                Assert.IsTrue(changed);
+                Assert.AreEqual("K",heavy.Name);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                InputSystem.QueueStateEvent(mouse,new MouseState());
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.K));
+                InputSystem.Update();
+                Assert.IsTrue(game.Controls.Heavy);
+                yield return null;
+
+                // The left shoulder turns pad buttons into troop orders.
+                InputSystem.QueueStateEvent(pad,new GamepadState().WithButton(GamepadButton.LeftShoulder));
+                InputSystem.Update();
+                Assert.IsTrue(game.Controls.Commanding);
+                InputSystem.QueueStateEvent(pad,new GamepadState().WithButton(GamepadButton.LeftShoulder).WithButton(GamepadButton.East));
+                InputSystem.Update();
+                Assert.AreEqual((int)Order.Hold,game.Controls.Command);
+                Assert.IsFalse(game.Controls.Train);
+                InputSystem.QueueStateEvent(pad,new GamepadState());
+                InputSystem.Update();
+                Assert.IsFalse(game.Controls.Commanding);
             }
             finally
             {
+                PlayerPrefs.SetString(Options.Profile+"Keys",keys);
+                InputSystem.RemoveDevice(pad);
                 InputSystem.RemoveDevice(mouse);
                 InputSystem.RemoveDevice(keyboard);
                 InputSystem.settings.backgroundBehavior = background;
@@ -299,10 +334,41 @@ namespace Briarwatch.Tests
             GameObject.Find("Camp").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             GameObject.Find("Campaign").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return null;
+            Capture("origin");
+            Press("Begin");
+            yield return null;
             Capture("world");
             GameObject.Find("Captain").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return null;
             Capture("gear");
+            var w=game.World;
+            w.scout=w.marshal=true;w.troops.veterans[0]=2;w.renown=40;
+            for(int i=0;i<7;i++) w.Stow(new Item(i%4,i%3,(Grade)(i%4)));
+            for(int i=0;i<30;i++){w.foe=-1;w.quietUntil=99;w.crowns=400;w.cargo[0]=9;w.Travel(w.here);}
+            foreach(string page in new[]{"Company","Market","Pack","Council","Holdings"})
+            {
+                Press(page);
+                yield return null;
+                Capture(page.ToLowerInvariant());
+            }
+            w.here=5;w.foe=-1;w.ambush=0;w.sortie=false;w.places[5].owner=House.Thorn;w.peaceUntil=new[]{0,0,0};
+            w.Encamp();w.cargo[3]=4;w.Make(Engines.Ram);
+            Press("Marches");
+            yield return null;
+            Capture("camp-siege");
+            w.here=2;w.foe=3;
+            Press("Marches");
+            yield return null;
+            Capture("lords");
+            Press("Camp");Press("Options");
+            yield return null;
+            Capture("options");
+            Press("Controls");
+            yield return null;
+            Capture("controls");
+            Press("Done");
+            yield return null;
+            Press("Campaign");
             GameObject.Find("Camp").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             game.Begin(false);
             yield return null;
@@ -324,7 +390,7 @@ namespace Briarwatch.Tests
             yield return null;
             yield return Reload();
             game.ChooseSlot(3);
-            game.World.chapter=2;
+            game.World.chapter=2;game.World.begun=true;
             game.World.contracts.Add(game.World.Offer(0));
             Press("Campaign");Press("People");
             yield return null;
@@ -345,7 +411,47 @@ namespace Briarwatch.Tests
                 Tick(90);
                 yield return null;
                 Capture(name);
+                game.Enter(site==2?Room.Hall:Room.Tavern);
+                Tick(40);
+                yield return null;
+                Capture(name+"-inside");
             }
+            yield return Reload();
+            game.Plan.goal=Goal.Duel;game.Plan.arena=true;game.Plan.waves=2;
+            game.Begin(false);
+            Tick(60);
+            yield return null;
+            Capture("arena");
+            yield return Reload();
+            game.Plan.goal=Goal.Hold;game.Plan.friends=new Roster(8,10,1,1);game.Plan.enemies=new Roster(16,5,1,2);
+            for(int i=0;i<4;i++){game.Plan.friends.veterans[i]=game.Plan.friends[i]/2;game.Plan.enemies.elites[i]=game.Plan.enemies[i]/2;}
+            game.Begin(false);
+            game.Player.transform.position=game.Field.Ladders[0].landing;
+            Physics.SyncTransforms();
+            game.Controls.Mount=true;Tick(1);
+            Tick(420);
+            yield return null;
+            Capture("hold");
+            yield return Reload();
+            game.Learn();Tick(2);
+            yield return null;
+            Capture("lesson");
+            var hud=typeof(Skirmish).GetField("hud",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(game);
+            hud.GetType().GetMethod("TouchButtons",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(hud,null);
+            Press("Orders");
+            yield return null;
+            Capture("touch");
+            yield return Reload();
+            // A line of house troops, side by side, to compare ranks and gear.
+            game.Plan.friends=new Roster(4,3,2,3);game.Plan.enemies=new Roster(4,3,2,3);game.Plan.opposing=House.Ash;
+            for(int i=0;i<4;i++){game.Plan.enemies.elites[i]=1;game.Plan.enemies.veterans[i]=1;}
+            game.Begin(false);
+            int n=0;
+            foreach(var u in game.Units.Where(u=>u.Team==Company.Raider)) u.transform.position=game.Field.Ground(game.Field.Point(-6.5f+n++*1.15f,-6.5f))+Vector3.up*.04f;
+            Physics.SyncTransforms();
+            Tick(3);
+            yield return null;
+            Capture("ranks");
             yield return Reload();
             game.Plan.region=Region.Quarry;game.Plan.hour=Hour.Dusk;
             game.Plan.goal=Goal.Siege;game.Plan.friends=new Roster(12,5,2,1);game.Plan.enemies=new Roster(10,8,1,1);
@@ -358,6 +464,41 @@ namespace Briarwatch.Tests
             Tick(40);
             yield return null;
             Capture("escalade");
+            foreach(var (name,region,hour,weather) in new[]{("ford",Region.Ford,Hour.Noon,Weather.Rain),("night",Region.Hamlet,Hour.Night,Weather.Clear),
+                ("snow",Region.Pass,Hour.Dawn,Weather.Snow),("fog",Region.Orchard,Hour.Noon,Weather.Fog),("hamlet",Region.Hamlet,Hour.Noon,Weather.Clear)})
+            {
+                yield return Reload();
+                game.Plan.region=region;game.Plan.hour=hour;game.Plan.weather=weather;
+                game.Plan.friends=new Roster(9,4,2,1);game.Plan.enemies=new Roster(9,4,2,1);
+                game.Begin(false);
+                Tick(150);
+                yield return new WaitForSecondsRealtime(name is "ford" or "snow"?1.2f:0);
+                Capture(name);
+            }
+            int language=Options.Language;
+            Options.Language=1;
+            yield return Reload();
+            yield return null;
+            Capture("zh-camp");
+            game.ChooseSlot(2);
+            Press("Campaign");Press("Begin");
+            foreach(string page in new[]{"Marches","Council","Market"}){Press(page);yield return null;Capture("zh-"+page.ToLowerInvariant());}
+            Press("Camp");game.Begin(false);Tick(60);
+            yield return null;
+            Capture("zh-battle");
+            Options.Language=language;Words.Choose(language);
+            Options.Text=1.4f;
+            yield return Reload();
+            yield return null;
+            Capture("large-camp");
+            Press("Options");yield return null;Capture("large-options");Press("Controls");yield return null;Capture("large-controls");Press("Done");
+            game.ChooseSlot(1);Press("Campaign");
+            foreach(string page in new[]{"Marches","Market","Company","Council"}){Press(page);yield return null;Capture("large-"+page.ToLowerInvariant());}
+            Press("Camp");game.Begin(false);Tick(60);yield return null;
+            Capture("large-battle");
+            Options.Text=1;
+            yield return Reload();
+            game.Begin(false);Tick(30);
             QualitySettings.SetQualityLevel(0);
             yield return null;
             Assert.AreEqual(0,QualitySettings.GetQualityLevel());

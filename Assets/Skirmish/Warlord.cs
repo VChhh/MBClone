@@ -1,0 +1,102 @@
+using UnityEngine;
+
+namespace Briarwatch
+{
+    public enum Stance { Press, Line, Hold, Flank, Regroup, Withdraw }
+
+    // The enemy commander in open battles. It uses the same orders and formations as the player.
+    // Small bands and recruits have no commander and simply attack.
+    public sealed partial class Skirmish
+    {
+        public Stance Stance {get;private set;}
+        readonly Directive[] foeOrders={new(),new(),new(),new(),new()};
+        readonly int[] foeGroups=new int[5];
+        float stanceTime, warTimer;
+        int foeStart;
+        bool regrouped;
+        Vector3 stand;
+        public bool Commanded=>Plan.goal==Goal.Rout && Plan.difficulty!=Temper.Recruit && foeStart>=8;
+
+        void RaiseWarlord(int[] slots)
+        {
+            for(int i=0;i<5;i++) foeGroups[i]=slots[i];
+            foeStart=Count(Company.Raider);
+            regrouped=false;warTimer=0;
+            Stance=Stance.Press;
+            if(!Commanded) return;
+            int riders=slots[(int)Group.Riders],shooters=slots[(int)Group.Bows]+slots[(int)Group.Mystics];
+            Middle(Company.Raider,out stand,out int n);
+            Take(riders*4>=n?Stance.Flank:shooters*5>=n*2?Stance.Hold:Stance.Line);
+        }
+
+        bool Middle(Company team,out Vector3 at,out int n)
+        {
+            at=Vector3.zero;n=0;
+            foreach(var u in units) if(u.Present && u.Team==team){at+=u.Position;n++;}
+            if(n>0) at/=n;
+            return n>0;
+        }
+
+        void Take(Stance next)
+        {
+            Stance=next;stanceTime=0;
+            if(next==Stance.Withdraw) Announce("The enemy withdraws");
+            if(next!=Stance.Regroup) return;
+            Announce("The enemy falls back to regroup");
+            foreach(var u in units) if(u.Present && u.Team==Company.Raider) u.Courage=Mathf.Min(100,u.Courage+30);
+        }
+
+        void UpdateWarlord(float dt)
+        {
+            if(!Commanded) return;
+            stanceTime+=dt;warTimer-=dt;
+            if(warTimer>0) return;
+            warTimer=.5f;
+            if(!Middle(Company.Raider,out var us,out int foes) || !Middle(Company.Guard,out var them,out int friends)) return;
+            var ahead=Vector3.ProjectOnPlane(them-us,Vector3.up);
+            ahead=ahead.sqrMagnitude<1?Vector3.back:ahead.normalized;
+            float gap=float.PositiveInfinity;
+            foreach(var a in units)
+                if(a.Present && a.Team==Company.Raider)
+                    foreach(var b in units)
+                        if(b.Present && b.Team==Company.Guard) gap=Mathf.Min(gap,(a.Position-b.Position).sqrMagnitude);
+            gap=Mathf.Sqrt(gap);
+            switch(Stance)
+            {
+                case Stance.Press:
+                    if(!regrouped && reserves==0 && foes<=foeStart*.45f && friends>foes*1.4f)
+                    {
+                        regrouped=true;stand=Field.Clamp(us-ahead*9);
+                        Take(Stance.Regroup);
+                    }
+                    else if(regrouped && foes<=foeStart*.3f && friends>foes*2.5f) Take(Stance.Withdraw);
+                    break;
+                case Stance.Line:
+                    stand=us+ahead*5;
+                    if(gap<13 || stanceTime>25) Take(Stance.Press);
+                    break;
+                case Stance.Hold: if(gap<11 || stanceTime>38 || foes<foeStart*.8f) Take(Stance.Press); break;
+                case Stance.Flank: if(gap<9 || stanceTime>9) Take(Stance.Press); break;
+                case Stance.Regroup: if(stanceTime>6) Take(friends>foes*2.5f?Stance.Withdraw:Stance.Press); break;
+            }
+            var right=Vector3.Cross(Vector3.up,ahead);
+            for(int g=1;g<5;g++)
+            {
+                var d=foeOrders[g];
+                d.Order=Stance==Stance.Press?Order.Charge:Stance==Stance.Withdraw?Order.Retreat:Order.Hold;
+                d.Shape=Stance==Stance.Regroup?Rank.Square:Rank.Line;
+                d.Forward=ahead;
+                d.Point=Field.Clamp((Group)g switch {
+                    Group.Riders=>Stance==Stance.Flank?them+right*17:stand+right*11,
+                    Group.Bows=>stand-ahead*1.5f,Group.Mystics=>stand-ahead*3,_=>stand});
+            }
+        }
+
+        string StanceName=>Stance switch {
+            Stance.Line=>"Advance in line",Stance.Hold=>"Hold and shoot",Stance.Flank=>"Ride around the flank",
+            Stance.Regroup=>"Regroup",Stance.Withdraw=>"Withdraw",_=>attackFlanks?"Pin and flank":"Attack"};
+
+        // How far soldiers can make out a target.
+        public float Sight=>Plan.weather==Weather.Fog?13:Plan.hour==Hour.Night?16:30;
+    }
+}

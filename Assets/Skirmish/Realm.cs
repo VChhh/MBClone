@@ -1,0 +1,398 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Briarwatch
+{
+    [Serializable]
+    public sealed class Lord
+    {
+        public string name;
+        public House house;
+        public int at, men, favor, held, follow, gift, deeds;
+        public Lord(string name,House house,int at,int men){this.name=name;this.house=house;this.at=at;this.men=men;}
+    }
+
+    // Lords, wars and allegiance. Everything advances once per campaign day.
+    public sealed partial class Marches
+    {
+        public const int LordBase=100;
+        public House side=House.Tide;
+        public Lord[] lords={
+            new("Maren",House.Tide,1,14),new("Osric",House.Tide,2,16),new("Wyla",House.Tide,0,12),
+            new("Garran",House.Thorn,5,18),new("Petra",House.Thorn,3,13),new("Voss",House.Thorn,4,15),
+            new("Eldrin",House.Ash,8,18),new("Sabet",House.Ash,6,13),new("Corvane",House.Ash,7,15)
+        };
+        // Truces between Tide-Thorn, Tide-Ash and Thorn-Ash while the player serves neither.
+        public int[] pacts={0,0,0};
+        public bool[] fief=new bool[9];
+        public List<string> news=new();
+        public int foe=-1, prisoner=-1, spouse=-1, quietUntil=4;
+        public bool cornered;
+        [NonSerialized] Roster aid;
+        [NonSerialized] int helper=-1;
+
+        static readonly int[] capitals={0,4,7};
+        public static bool Capital(int site)=>Array.IndexOf(capitals,site)>=0;
+        public static House Origin(int site)=>site is 0 or 1 or 2?House.Tide:site is 3 or 4 or 5?House.Thorn:House.Ash;
+
+        public bool AtWar(House a,House b)
+        {
+            if(a==b) return false;
+            if(a==side || b==side)
+            {
+                var other=a==side?b:a;
+                return other==House.Free || peaceUntil[(int)other]<=day;
+            }
+            if(a==House.Free || b==House.Free) return true;
+            return pacts[(int)a+(int)b-1]<=day;
+        }
+        public bool Hostile(House h)=>h!=side && (AtWar(side,h) || bounty[(int)h]>=100);
+        public Lord Foe=>foe>=0?lords[foe]:null;
+        public int Fiefs { get { int n=0; foreach(bool b in fief) if(b) n++; return n; } }
+        public House Rival(int site)
+        {
+            var owner=places[site].owner;
+            if(owner!=side) return owner;
+            foreach(var h in new[]{House.Thorn,House.Ash,House.Tide}) if(h!=side && AtWar(side,h)) return h;
+            return side==House.Thorn?House.Ash:House.Thorn;
+        }
+
+        int Chance(int salt)=>new System.Random(day*7919+here*613+wins*31+salt*104729).Next(100);
+        void Tell(string text)
+        {
+            news.Insert(0,$"Day {day}   {text}");
+            if(news.Count>8) news.RemoveRange(8,news.Count-8);
+        }
+
+        public IEnumerable<int> LordsAt(int site)
+        {
+            for(int i=0;i<lords.Length;i++) if(lords[i].held==0 && lords[i].men>0 && lords[i].at==site) yield return i;
+        }
+        public bool EnemyNear(int site)
+        {
+            foreach(int i in LordsAt(site)) if(Hostile(lords[i].house)) return true;
+            return false;
+        }
+        public int EnemyHere()
+        {
+            foreach(int i in LordsAt(here)) if(Hostile(lords[i].house)) return i;
+            return -1;
+        }
+
+        // Breadth-first distance along the roads.
+        static int[] Distances(int from)
+        {
+            var d=new int[9];
+            for(int i=0;i<9;i++) d[i]=99;
+            d[from]=0;
+            var open=new Queue<int>();
+            open.Enqueue(from);
+            while(open.Count>0)
+            {
+                int a=open.Dequeue();
+                for(int b=0;b<9;b++) if(Linked(a,b) && d[b]>d[a]+1){d[b]=d[a]+1;open.Enqueue(b);}
+            }
+            return d;
+        }
+
+        int Nearest(int from,Func<int,bool> suits)
+        {
+            var d=Distances(from);
+            int best=-1;
+            for(int i=0;i<9;i++) if(suits(i) && (best<0 || d[i]<d[best])) best=i;
+            return best;
+        }
+        public int Haven()
+        {
+            int site=places[0].owner==side?0:Nearest(here,i=>places[i].owner==side);
+            if(site<0) site=Nearest(here,i=>!Hostile(places[i].owner));
+            return site<0?here:site;
+        }
+
+        void MarchLords()
+        {
+            for(int i=0;i<lords.Length;i++)
+            {
+                var l=lords[i];
+                if(l.held>0)
+                {
+                    if(--l.held>0) continue;
+                    int home=Nearest(l.at,s=>places[s].owner==l.house);
+                    if(home<0){l.held=5;continue;}
+                    l.at=home;l.men=7;
+                    Tell(l.name+" is free and raising men in "+places[home].name+".");
+                    continue;
+                }
+                if(l.follow>0){l.follow--;l.at=here;continue;}
+                bool home2=places[l.at].owner==l.house;
+                if(home2 && l.men<18+day/12) l.men+=places[l.at].type==SiteType.Town?3:2;
+                if((day+i)%2==0) continue;
+                int goal=feast>=0 && places[feast].owner==l.house?feast:l.men<11?Nearest(l.at,s=>places[s].owner==l.house):i%3==2?Threatened(l):Target(l);
+                if(goal<0 || goal==l.at) continue;
+                var d=Distances(goal);
+                int step=l.at;
+                for(int s=0;s<9;s++) if(Linked(l.at,s) && d[s]<d[step]) step=s;
+                l.at=step;
+            }
+            Clash();
+            Assault();
+            // One pair of houses outside the player's own wars rests every twelve days.
+            if(day%12==0) pacts[day/12%3]=day+8;
+            if(foe<0 && day>=quietUntil)
+            {
+                int enemy=EnemyHere();
+                // A lord avoids a company that clearly outnumbers him, except when defending or besieging.
+                if(enemy>=0 && lords[enemy].men*3>Size*2){foe=enemy;cornered=false;message=lords[enemy].name+" of House "+lords[enemy].house+" has found you.";}
+            }
+        }
+
+        int Threatened(Lord l)
+        {
+            foreach(var other in lords)
+                if(other.held==0 && other.men>0 && AtWar(l.house,other.house) && places[other.at].owner==l.house) return other.at;
+            return Nearest(l.at,s=>places[s].owner==l.house && s!=l.at);
+        }
+
+        int Target(Lord l)
+        {
+            var d=Distances(l.at);
+            int best=-1,score=999;
+            for(int s=0;s<9;s++)
+            {
+                if(Capital(s) || !AtWar(l.house,places[s].owner)) continue;
+                // Friendly lords leave keeps to the player, so the campaign cannot finish by itself.
+                if(l.house==side && places[s].type==SiteType.Keep) continue;
+                int value=places[s].troops+3*d[s];
+                if(value<score){score=value;best=s;}
+            }
+            return best<0?Nearest(l.at,s=>places[s].owner==l.house):best;
+        }
+
+        void Clash()
+        {
+            for(int a=0;a<lords.Length;a++) for(int b=a+1;b<lords.Length;b++)
+            {
+                var x=lords[a];var y=lords[b];
+                if(x.held>0 || y.held>0 || x.men<=0 || y.men<=0 || x.at!=y.at || !AtWar(x.house,y.house)) continue;
+                int home=places[x.at].owner==x.house?4:places[x.at].owner==y.house?-4:0;
+                bool first=x.men+home+(day*5+a*3+b)%7-3>=y.men;
+                var winner=first?x:y;var loser=first?y:x;
+                winner.men=Mathf.Max(3,winner.men-loser.men/2);
+                string place=places[x.at].name;
+                if((day+a+b)%3==0)
+                {
+                    Take(loser);
+                    Tell($"{winner.name} captured {loser.name} near {place}.");
+                    continue;
+                }
+                // Most beaten lords escape to their nearest holding with what is left.
+                loser.men=Mathf.Max(3,loser.men/3);
+                int refuge=Nearest(loser.at,s=>places[s].owner==loser.house && s!=loser.at);
+                if(refuge>=0) loser.at=refuge;
+                Tell($"{winner.name} defeated {loser.name} near {place}.");
+            }
+        }
+
+        static void Take(Lord l){l.men=0;l.held=7;l.follow=0;}
+
+        void Assault()
+        {
+            for(int s=0;s<9;s++)
+            {
+                var place=places[s];
+                House attacker=place.owner;
+                int force=0;
+                foreach(int i in LordsAt(s))
+                    if(AtWar(lords[i].house,place.owner) && (force==0 || lords[i].house==attacker)){attacker=lords[i].house;force+=lords[i].men;}
+                if(force==0) continue;
+                // The player's presence turns an assault into an encounter instead.
+                if(s==here && place.owner==side) continue;
+                if(Capital(s) || attacker==side && place.type==SiteType.Keep || force<=place.troops*1.15f+2)
+                {
+                    place.troops=Mathf.Max(3,place.troops-1);
+                    continue;
+                }
+                int cost=place.troops/2;
+                foreach(int i in new List<int>(LordsAt(s)))
+                {
+                    if(lords[i].house!=attacker) continue;
+                    int share=Mathf.Min(cost,lords[i].men-3);
+                    if(share>0){lords[i].men-=share;cost-=share;}
+                }
+                string lost=fief[s]?" Your fief is lost.":"";
+                Change(s,attacker,6);
+                Tell($"House {attacker} took {place.name}.{lost}");
+            }
+        }
+
+        // Choices when a hostile lord stops the company.
+        public int Toll=>foe<0?0:20+4*lords[foe].men;
+        public void PayToll()
+        {
+            if(foe<0 || !Pay(Toll)) return;
+            message=lords[foe].name+" took your crowns and stood aside.";
+            foe=-1;quietUntil=day+3;
+        }
+        public int SlipChance=>Mathf.Min(90,35+(scout?15:0)+craft[3]*10);
+        public void Slip()
+        {
+            if(foe<0 || cornered) return;
+            if(Chance(foe)<SlipChance){message="You slipped away before dawn.";foe=-1;quietUntil=day+3;}
+            else{cornered=true;message=lords[foe].name+" caught your rear guard. You must fight or pay.";}
+        }
+
+        // What to do with a defeated lord.
+        public void Ransomed()
+        {
+            if(prisoner<0) return;
+            var l=lords[prisoner];crowns+=140;l.favor-=5;l.held=5;prisoner=-1;message=l.name+"'s family paid 140 crowns.";
+        }
+        public void Released()
+        {
+            if(prisoner<0) return;
+            var l=lords[prisoner];l.favor+=20;l.held=2;prisoner=-1;renown+=3;message=l.name+" will remember this.   +20 favor, +3 renown";
+        }
+
+        // Lords of one's own side who are present lend their men.
+        // Raider hunts and village raids are the company's own business, unless a lord is riding along.
+        void Muster(BattlePlan plan,bool own,bool defending)
+        {
+            aid=null;helper=-1;
+            foreach(int i in LordsAt(here))
+                if(lords[i].house==side && (!own || lords[i].follow>0)){helper=i;break;}
+            // Half the garrison joins when the settlement itself is attacked.
+            int room=49-plan.friends.Total;
+            garrison=defending?Mathf.Min(room,Site.troops/2):0;
+            int men=garrison+(helper>=0?Mathf.Min(room-garrison,lords[helper].men):0);
+            if(men<=0) return;
+            aid=Army(side,men);
+            for(int k=0;k<4;k++) plan.friends.Add(k,aid[k],aid.veterans[k],aid.elites[k]);
+        }
+        [NonSerialized] int garrison;
+        // Losses among the helpers fall on the garrison and the lord in proportion.
+        void Mourn(int dead)
+        {
+            if(aid==null || dead<=0) return;
+            int local=Mathf.RoundToInt(dead*(float)garrison/aid.Total);
+            Site.troops=Mathf.Max(1,Site.troops-local);
+            if(helper>=0) lords[helper].men=Mathf.Max(1,lords[helper].men-(dead-local));
+        }
+        public string Helper=>helper>=0?lords[helper].name:null;
+
+        // Each house favors different troops. Veterans become common as the war goes on.
+        public Roster Army(House house,int n)
+        {
+            int riders=house==House.Thorn?n/4:n/7, mages=house==House.Ash?n/5:n/9, bows=house==House.Tide?n/3:n/4;
+            var r=new Roster(n-riders-mages-bows,bows,riders,mages);
+            float veteran=Mathf.Min(.5f,.05f*(level-1)+day*.003f);
+            for(int i=0;i<4;i++)
+            {
+                r.veterans[i]=(int)(r[i]*veteran);
+                r.elites[i]=(int)(r[i]*veteran*.35f);
+            }
+            return r;
+        }
+
+        // Allegiance.
+        public bool CanSwear(House h)=>h!=side && h!=House.Free && renown>=20 && Site.owner==h && !Hostile(h);
+        public void Swear(House h)
+        {
+            if(!CanSwear(h)){message="Stand in one of their settlements, under a truce, with 20 renown.";return;}
+            var old=side;
+            for(int i=0;i<9;i++)
+            {
+                if(old==House.Free && places[i].owner==old) places[i].owner=h;
+                else {fief[i]=false;if(places[i].owner==old) Release(i);}
+            }
+            Turn(old,h);
+            message="You swore to House "+h+".";
+        }
+        public void Renounce()
+        {
+            if(side==House.Free){message="You already ride under your own banner.";return;}
+            if(renown<30){message="Earn 30 renown before raising your own banner.";return;}
+            var old=side;
+            for(int i=0;i<9;i++) if(fief[i]) places[i].owner=House.Free; else if(places[i].owner==old) Release(i);
+            for(int h=0;h<3;h++) peaceUntil[h]=Mathf.Max(peaceUntil[h],day+6);
+            Turn(old,House.Free);
+            message="You raised your own banner. House "+old+" gives you three days.";
+        }
+        // Land the player leaves behind forgets its governor.
+        void Release(int site)
+        {
+            if(governor[site]>=0) governor[site]=-1;
+            grant[site]=-1;
+        }
+        void Turn(House old,House to)
+        {
+            camp=-1;engines=0;making=0;sortie=false;
+            side=to;marshal=false;foe=-1;
+            foreach(var l in lords)
+            {
+                l.follow=0;
+                // Sworn lords follow their ruler into a new house.
+                if(old==House.Free && l.house==old) l.house=to;
+            }
+            if(old!=House.Free) peaceUntil[(int)old]=day+3;
+            for(int i=0;i<9;i++) if(places[i].owner==old) Favor(i,-10);
+            Tell("You left "+(old==House.Free?"your own banner":"House "+old)+" for "+(to==House.Free?"your own banner":"House "+to)+".");
+        }
+
+        // Holding all three keeps for anyone but Tide has its own ending.
+        void Triumph()
+        {
+            if(side==House.Tide || ending!=0 || Holds<3) return;
+            ending=side==House.Free?4:5;finale=true;
+        }
+
+        // Conversations with lords.
+        public string NameOf(int who)=>who>=LordBase?lords[who-LordBase].name:Notables.Name(who);
+        public string TitleOf(int who)
+        {
+            if(who<LordBase) return Notables.Title(who);
+            var l=lords[who-LordBase];
+            return (who-LordBase==spouse?"Your spouse   /   ":"")+(l.house==House.Free?"Sworn to you":"House "+l.house)+$"   /   {l.men} men   /   Favor {l.favor}";
+        }
+
+        Speech Parley(int id)
+        {
+            var l=lords[id];
+            var s=new Speech();
+            bool ally=l.house==side;
+            s.Line=id==spouse?"The hall is too quiet when you are away.":
+                ally?l.favor>=10?"Good. I was hoping for company worth having.":"Captain. We share a banner, if little else.":
+                "We are not enemies today. That is not the same as friends.";
+            if(ally && l.follow==0)
+                s.Add(l.favor>=10 || marshal || side==House.Free || id==spouse?"Ride with me for six days.":"Ride with me.   (needs 10 favor)",()=>
+                {
+                    if(l.favor<10 && !marshal && side!=House.Free && id!=spouse){message="Prove yourself to me first.";return;}
+                    l.follow=6;message=l.men+" of us will ride with you.";
+                });
+            var letter=contracts.Find(c=>c.kind==Errand.Letter && !c.done && c.target==id);
+            if(letter!=null) s.Add("I carry a letter for you.",()=>{Settle(letter);l.favor+=3;message="At last. "+message;});
+            // A second gift in the same week would look like a bribe.
+            if(cargo[2]>0 && day>=l.gift) s.Add("A gift of silk.   +8 favor",()=>{cargo[2]--;l.favor+=8;l.gift=day+6;message="That is well made. Thank you.";});
+            if(!ally && l.favor>=30 && (side==House.Free || marshal))
+                s.Add("Join my banner.   150 crowns",()=>
+                {
+                    if(!Pay(150)) return;
+                    var old=l.house;l.house=side;message="Then my sword is yours.";
+                    Tell(l.name+" left House "+old+" to follow you.");
+                });
+            if(spouse<0 && l.favor>=40)
+                s.Add("Marry me.   120 crowns",()=>
+                {
+                    if(l.deeds<1){message="Kind words and silk. Now do something for me, and ask again.";return;}
+                    if(!Pay(120)) return;
+                    spouse=id;renown+=20;l.favor+=20;
+                    if(l.house!=side && l.house!=House.Free) peaceUntil[(int)l.house]=Mathf.Max(peaceUntil[(int)l.house],day+30);
+                    message="Yes. I had wondered how long you would take.";
+                    Tell("You married "+l.name+".");
+                });
+            Work(LordBase+id,s);
+            if(!ally && l.house!=House.Free && s.Replies.Count<5) s.Add("I would serve House "+l.house+".",()=>Swear(l.house));
+            return s;
+        }
+    }
+}

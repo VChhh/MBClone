@@ -85,9 +85,11 @@ namespace Briarwatch
                 Root = Node(null, magic ? "Ember" : "Arrow", start),
                 Velocity = delta / flight + Vector3.up * (magic ? 0 : 4.9f * flight),
                 Magic = magic, Owner = owner, Art=art,
-                Damage=owner==battle.Player ? owner.Gear.ranged switch {Launcher.Crossbow=>70,Launcher.Javelin=>60,_=>48} :
-                    owner.Gear.ranged switch {Launcher.Crossbow=>19,Launcher.Javelin=>16,_=>12}
+                Damage=Mathf.RoundToInt(Item.Scale(owner.Gear.rangedGrade)*(owner==battle.Player ? owner.Gear.ranged switch {Launcher.Crossbow=>70,Launcher.Javelin=>60,_=>48} :
+                    owner.Gear.ranged switch {Launcher.Crossbow=>19,Launcher.Javelin=>16,_=>12}))
             };
+            // Wet bowstrings lose force. Crossbows and javelins do not mind.
+            if (battle.Plan.weather==Weather.Rain && owner.Gear.ranged==Launcher.Bow) shot.Damage=Mathf.RoundToInt(shot.Damage*.8f);
             if (magic)
             {
                 models.Part(shot.Root, art==Art.Rime?"+66DFFF":art==Art.Starbolt?"+C473FA":"+FF6B1B", Vector3.zero, Vector3.one*.53f,'g');
@@ -160,7 +162,7 @@ namespace Briarwatch
                 else if (shot.Magic)
                 {
                     float radius=shot.Art==Art.Starbolt ? 1.25f : 3.9f;
-                    int force=shot.Art==Art.Rime ? 24 : shot.Art==Art.Starbolt ? 105 : 55;
+                    int force=shot.Art==Art.Rime ? 24 : shot.Art==Art.Starbolt ? 105 : battle.Plan.weather==Weather.Rain ? 44 : 55;
                     foreach(var unit in battle.Units)
                         if(unit.Present && (unit.Chest-impact).sqrMagnitude<=radius*radius &&
                             !battle.Field.Blocked(impact,unit.Chest,.01f))
@@ -175,6 +177,7 @@ namespace Briarwatch
                         victim.Mounted && y<1.36f?Zone.Mount:y<.66f?Zone.Legs:Zone.Torso;
                     battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,Wound.Pierce,zone);
                 }
+                else if (shot.Owner==battle.Player && collided) battle.Spent(impact);
                 Object.Destroy(shot.Root.gameObject);
                 active.RemoveAt(i);
             }

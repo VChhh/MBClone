@@ -13,7 +13,29 @@ namespace Briarwatch
         {
             this.foot=foot; this.bows=bows; this.riders=riders; this.mystics=mystics;
         }
-        public Roster Copy() => (Roster)MemberwiseClone();
+        // Soldiers above the lowest rank. Recruits are the first to be lost.
+        public int[] veterans=new int[4], elites=new int[4];
+        public int Recruits(int kind)=>this[kind]-veterans[kind]-elites[kind];
+        public Roster Copy()
+        {
+            var r=(Roster)MemberwiseClone();
+            r.veterans=(int[])veterans.Clone();r.elites=(int[])elites.Clone();
+            return r;
+        }
+        public void Add(int kind,int count,int veteran,int elite)
+        {
+            this[kind]+=count;veterans[kind]+=veteran;elites[kind]+=elite;
+        }
+        // Rank of soldier i, in the order used by At.
+        public int TierAt(int i)
+        {
+            for(int kind=0;kind<4;kind++)
+            {
+                if(i<this[kind]) return i<elites[kind]?2:i<elites[kind]+veterans[kind]?1:0;
+                i-=this[kind];
+            }
+            return 0;
+        }
         public Role At(int i) => i < foot ? Role.Infantry : i < foot+bows ? Role.Archer :
             i < foot+bows+riders ? Role.Cavalry : Role.Mage;
         public int this[int index]
@@ -23,10 +45,14 @@ namespace Briarwatch
             {
                 int n = Mathf.Max(0,value);
                 switch(index){ case 0: foot=n; break; case 1: bows=n; break; case 2: riders=n; break; default: mystics=n; break; }
+                elites[index]=Mathf.Clamp(elites[index],0,n);
+                veterans[index]=Mathf.Clamp(veterans[index],0,n-elites[index]);
             }
         }
         public void Resize(int limit)
         {
+            if(veterans?.Length!=4) veterans=new int[4];
+            if(elites?.Length!=4) elites=new int[4];
             for (int i=0;i<4;i++) this[i]=this[i];
             for (int i=3;i>=0 && Total>limit;i--) this[i]-=Total-limit;
         }
@@ -47,16 +73,24 @@ namespace Briarwatch
         public bool deploy;
         public Art art;
         public Hour hour;
+        public Weather weather;
+        // Set by the campaign for one battle.
+        [NonSerialized] public System.Collections.Generic.List<(int id,Hero hero)> heroes=new();
+        [NonSerialized] public bool arena;
+        [NonSerialized] public float harm=1, gate=1;
+        [NonSerialized] public Engines engines=Engines.All;
+        // Color of soldiers who fight under the player's own banner.
+        [NonSerialized] public string livery;
+        public bool Walled=>goal is Goal.Siege or Goal.Hold;
         public int MaxSide => Mathf.Max(friends.Total + 1,enemies.Total);
         public static string Color(House house) => house switch {
-            House.Tide => Models.Guard, House.Thorn => Models.Raider, _ => "83519E"
+            House.Tide => Models.Guard, House.Thorn => Models.Raider, House.Ash => "83519E", _ => "4E8A4A"
         };
         public void Validate()
         {
-            goal=Known(goal);region=Known(region);difficulty=Known(difficulty);art=Known(art);hour=Known(hour);
+            goal=Known(goal);region=Known(region);difficulty=Known(difficulty);art=Known(art);hour=Known(hour);weather=Known(weather);
             allied=Known(allied);opposing=Known(opposing);
-            captain.weapon=Known(captain.weapon);captain.ranged=Known(captain.ranged);
-            captain.mail=Known(captain.mail);captain.calling=Known(captain.calling);captain.crest=Mathf.Clamp(captain.crest,0,2);
+            captain.Check();
             if(formation?.Length!=4 || Array.Exists(formation,f=>f==null)) formation=CompanySetup.Standard();
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
             friends.Resize(49); enemies.Resize(50);

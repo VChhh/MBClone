@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Briarwatch
 {
-    public enum Hour { Noon, Dawn, Dusk }
+    public enum Hour { Noon, Dawn, Dusk, Night }
 
     // Regional ground colors and time of day. The scene reload between battles restores the defaults.
     public sealed partial class Battlefield
@@ -15,9 +15,12 @@ namespace Briarwatch
         static readonly string[] Autumn={
             "A9A04E","B8A654","9C9548","C0A858","B58F5C","BF9A68","D9A84E","9A7A34","B08A3C","6B4A2A","A85F2C","C98438"};
 
-        public void SetClimate(Region region,Hour hour)
+        static readonly string[] White={
+            "E4EAEC","DCE4E8","D3DDE2","E9EEEF","C2C6C6","CDD0CE","B9B08C","8F9C86","98A48C","5F7F80","7F9C9A","A4B8B6"};
+
+        public void SetClimate(Region region,Hour hour,bool snow=false)
         {
-            var palette=region switch {Region.Quarry=>Dust,Region.Orchard=>Autumn,_=>null};
+            var palette=snow?White:region switch {Region.Quarry=>Dust,Region.Orchard=>Autumn,_=>null};
             if(palette!=null)
             {
                 var swap=new Dictionary<Material,Material>();
@@ -26,6 +29,7 @@ namespace Briarwatch
                     if(swap.TryGetValue(r.sharedMaterial,out var paint)) r.sharedMaterial=paint;
             }
             if(hour==Hour.Noon) return;
+            if(hour==Hour.Night){Nightfall();return;}
             bool dawn=hour==Hour.Dawn;
             foreach(var sun in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
@@ -39,5 +43,79 @@ namespace Briarwatch
             RenderSettings.ambientEquatorColor=Models.Tint(dawn?"B8ADA4":"B08C84");
             RenderSettings.ambientGroundColor=Models.Tint("5A5148");
         }
+
+        void Nightfall()
+        {
+            foreach(var sun in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if(sun.type!=LightType.Directional) continue;
+                sun.transform.rotation=Quaternion.Euler(38,-40,0);
+                sun.color=Models.Tint("9DB6E8");
+                sun.intensity=.55f;
+            }
+            RenderSettings.fogColor=Models.Tint("1C2A3E");
+            RenderSettings.ambientSkyColor=Models.Tint("3E5377");
+            RenderSettings.ambientEquatorColor=Models.Tint("33425C");
+            RenderSettings.ambientGroundColor=Models.Tint("1D2430");
+            for(int i=0;i<4;i++)
+            {
+                var at=Point(i%2==0?-7:7,i<2?-7:8);
+                m.Part(null,Models.Hide,at+Vector3.up*.8f,new(.11f,1.6f,.11f),'r');
+                m.Part(null,"+FFB347",at+Vector3.up*1.75f,new(.24f,.36f,.24f),'g');
+                var fire=Models.Node(null,"Torch",at+Vector3.up*2.1f).gameObject.AddComponent<Light>();
+                fire.type=LightType.Point;fire.range=15;fire.intensity=14;fire.color=Models.Tint("FFB060");
+            }
+        }
+
+        // Weather changes how fast people move here. Its effect on shots is in Projectiles and Skirmish.Sight.
+        Weather weather;
+        float? river;
+        const float Bank=2.4f, Bridge=2.6f;
+        public bool Wading(Vector3 p)=>river.HasValue && Mathf.Abs(p.z-Center.z-river.Value)<Bank && Mathf.Abs(p.x-Center.x)>Bridge;
+        public float Footing(Vector3 p)=>(weather==Weather.Snow?.9f:1)*(Wading(p)?.6f:1);
+
+        void Flood(float z)
+        {
+            river=z;
+            for(int i=-18;i<=18;i++)
+            {
+                m.Part(null,i%2==0?"4F93A8":"568FA0",Point(i*2.6f,z)+Vector3.up*.03f,new(2.62f,.09f,2*Bank));
+                foreach(int side in new[]{-1,1}) if(i%3==0 && Mathf.Abs(i)>1)
+                    m.Part(null,"7E877F",Point(i*2.6f,z+side*(Bank+.1f))+Vector3.up*.1f,new(.9f,.4f,.7f),'g',0,i*31);
+            }
+            for(int i=-3;i<=3;i++) m.Part(null,i%2==0?Models.Wood:"8A5533",Point(0,z+i*.8f)+Vector3.up*.1f,new(2*Bridge,.12f,.76f));
+        }
+
+        Transform fall;
+        public void SetWeather(Weather value,Hour hour,Camera view)
+        {
+            weather=value;
+            if(hour==Hour.Night || value!=Weather.Clear) view.clearFlags=CameraClearFlags.SolidColor;
+            if(hour==Hour.Night) view.backgroundColor=Models.Tint("131D2C");
+            if(value==Weather.Clear) return;
+            bool rain=value==Weather.Rain, night=hour==Hour.Night;
+            RenderSettings.fogDensity=value==Weather.Fog?.062f:.024f;
+            RenderSettings.fogColor=Models.Tint(night?"222E3C":value==Weather.Fog?"BCC5C6":rain?"8E9DA6":"CBD5DB");
+            view.backgroundColor=RenderSettings.fogColor;
+            foreach(var sun in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if(sun.type==LightType.Directional && !night) sun.intensity*=value==Weather.Snow?.8f:.55f;
+            if(value==Weather.Fog) return;
+            fall=Models.Node(null,rain?"Rain":"Snow",Center+Vector3.up*9);
+            fall.rotation=Quaternion.Euler(90,0,0);
+            var drops=fall.gameObject.AddComponent<ParticleSystem>();
+            var main=drops.main;
+            main.simulationSpace=ParticleSystemSimulationSpace.World;
+            main.startSpeed=rain?21:2.4f;main.startLifetime=rain?.7f:5.5f;main.startSize=rain?.016f:.075f;main.maxParticles=2400;
+            var emission=drops.emission;emission.rateOverTime=rain?1300:420;
+            var shape=drops.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new(34,34,1);
+            var draw=drops.GetComponent<ParticleSystemRenderer>();
+            draw.sharedMaterial=m.Paint(rain?"+B9CBD6":"+F4F8FA");
+            // Drops right in front of the camera would otherwise cover half the screen.
+            draw.maxParticleSize=rain?.05f:.012f;
+            if(rain){draw.renderMode=ParticleSystemRenderMode.Stretch;draw.lengthScale=16;}
+            drops.Simulate(rain?1:6);
+            drops.Play();
+        }
+        public void CarrySky(Vector3 eye){if(fall) fall.position=eye+Vector3.up*9;}
     }
 }

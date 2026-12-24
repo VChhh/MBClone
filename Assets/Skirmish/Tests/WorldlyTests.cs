@@ -19,12 +19,16 @@ namespace Briarwatch.Tests
             folder=Path.Combine(Application.temporaryCachePath,"briar-"+System.Guid.NewGuid());
             Directory.CreateDirectory(folder);
             Chronicle.Folder=folder;
+            Options.Profile=Options.Player+"Test"+System.Diagnostics.Process.GetCurrentProcess().Id+".";
         }
 
         [TearDown]
         public void RestoreSaves()
         {
             Chronicle.Folder=null;
+            Options.Forget();
+            Options.Profile=Options.Player;
+            Words.Choose(Options.Language);
             if(Directory.Exists(folder)) Directory.Delete(folder,true);
         }
 
@@ -117,15 +121,23 @@ namespace Briarwatch.Tests
                 Assert.AreEqual(Phase.Visiting,game.State);
                 Assert.IsTrue(game.Folk.Where((p,i)=>!p.Notable && Vector3.Distance(p.Body.Position,starts[i])>1).Any(),
                     "Nobody walks in "+game.World.Site.name);
+                var indoors=game.World.Site.type==SiteType.Keep?Room.Hall:Room.Tavern;
+                foreach(var room in new[]{Room.Street,indoors})
+                {
+                game.Enter(room);
                 var start=game.Player.Position;
-                foreach(var p in game.Folk.Where(p=>p.Notable))
+                foreach(var s in game.Spots.Where(s=>s.Place==room))
+                    Assert.IsTrue(Reach(start,s.At),$"{s.Label} is out of reach in {game.World.Site.name}");
+                foreach(var p in game.Folk.Where(p=>p.Notable && p.Place==room))
                 {
                     Assert.IsTrue(Reach(start,p.Body.Position),$"{p.Name} is out of reach in {game.World.Site.name}");
                     game.Player.transform.position=p.Body.Position+Vector3.back*1.5f;
                     Physics.SyncTransforms();
                     Tick(1);
-                    Assert.IsNotNull(game.Near,p.Name);
+                    Assert.IsTrue(game.Near!=null || game.NearSpot!=null,p.Name);
                 }
+                }
+                game.Enter(Room.Street);
                 var other=game.Folk[0].Body;
                 int health=other.Health;
                 game.Controls.Attack=true;Tick(40);
@@ -211,18 +223,30 @@ namespace Briarwatch.Tests
         {
             if(!System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-siegeProbe"))
                 Assert.Ignore("Optional balance report. Pass -siegeProbe.");
-            foreach(var (name,friends,enemies) in new[]{
-                ("small",new Roster(4,1),new Roster(4,2)),
-                ("medium",new Roster(12,5,2,1),new Roster(10,6,1,1)),
-                ("large",new Roster(24,12,6,4),new Roster(22,14,4,4))})
+            bool second=System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-second");
+            foreach(var (name,goal,friends,enemies) in second?new[]{
+                ("bare-medium",Goal.Siege,new Roster(12,5,2,1),new Roster(10,6,1,1)),
+                ("bare-strong",Goal.Siege,new Roster(24,8,3,2),new Roster(10,6,1,1)),
+                ("field-even",Goal.Rout,new Roster(12,5,2,1),new Roster(12,5,3,1)),
+                ("field-bows",Goal.Rout,new Roster(12,5,2,1),new Roster(9,9,1,2)),
+                ("field-riders",Goal.Rout,new Roster(12,5,2,1),new Roster(10,4,6,1)),
+                ("field-large",Goal.Rout,new Roster(27,12,6,4),new Roster(28,12,6,4))}:new[]{
+                ("small",Goal.Siege,new Roster(4,1),new Roster(4,2)),
+                ("medium",Goal.Siege,new Roster(12,5,2,1),new Roster(10,6,1,1)),
+                ("large",Goal.Siege,new Roster(24,12,6,4),new Roster(22,14,4,4)),
+                ("hold-small",Goal.Hold,new Roster(4,3),new Roster(9,3,0,1)),
+                ("hold-medium",Goal.Hold,new Roster(9,7,1,1),new Roster(17,7,2,2)),
+                ("hold-even",Goal.Hold,new Roster(9,7,1,1),new Roster(10,6,1,1)),
+                ("hold-large",Goal.Hold,new Roster(18,12,3,3),new Roster(30,12,4,4))})
             {
                 yield return Reload();
-                game.Plan.goal=Goal.Siege;game.Plan.friends=friends;game.Plan.enemies=enemies;
+                game.Plan.goal=goal;game.Plan.friends=friends;game.Plan.enemies=enemies;
+                if(second) game.Plan.engines=Engines.None;
                 game.Begin(false);
                 var climbed=new System.Collections.Generic.HashSet<Fighter>();
                 float gone=0,arrive=0;int soaked=0;
                 string State()=>$"{game.Elapsed:0}s gate {game.Field.GateHP} guards {game.Count(Company.Guard)} raiders {game.Count(Company.Raider)} "+
-                    $"perched {game.Units.Count(u=>u.Present && u.Perched)} fleeing {game.Units.Count(u=>u.Present && u.Brain!=null && u.Brain.Fleeing)} fled {game.Units.Count(u=>u.Alive && !u.Present)} climbed {climbed.Count} ram {game.Field.Door.z-game.Ram.Position.z:0.0}";
+                    $"perched {game.Units.Count(u=>u.Present && u.Perched)} fleeing {game.Units.Count(u=>u.Present && u.Brain!=null && u.Brain.Fleeing)} fled {game.Units.Count(u=>u.Alive && !u.Present)} climbed {climbed.Count} ram {(game.Ram==null?"none":(game.Field.Door.z-game.Ram.Position.z).ToString("0.0"))} {game.OpponentPlan}";
                 for(int i=0;i<240 && game.Playing;i++)
                 {
                     for(int k=0;k<60 && game.Playing;k++)
@@ -231,7 +255,7 @@ namespace Briarwatch.Tests
                         foreach(var u in game.Units) if(u.Climbing) climbed.Add(u);
                     }
                     if(gone==0 && game.Field.GateHP==0) gone=game.Elapsed;
-                    if(arrive==0 && game.Ram.Arrived) arrive=game.Elapsed;
+                    if(arrive==0 && game.Ram!=null && game.Ram.Arrived) arrive=game.Elapsed;
                     if(i%15==14) Debug.Log($"## {name} {State()}");
                 }
                 Debug.Log($"## {name} END {game.State} ram there {arrive:0}s gate down {gone:0}s / {State()} captain took {soaked} fled {game.Units.Count(u=>u.Alive && !u.Present && u.Team==Company.Raider)} hold {game.Units.Count(u=>u.Present && u.Team==Company.Guard && u.Brain!=null && u.Brain.Intent=="Contest")}");

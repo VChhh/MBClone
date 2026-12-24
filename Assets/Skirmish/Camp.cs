@@ -30,8 +30,8 @@ namespace Briarwatch
             Button(r,"Practice",Top,111,-406,212,()=>battle.Quick(true));
             Button(r,"Duel",Top,-111,-475,212,()=>battle.Quick(duel:true));
             Button(r,"Quit",Top,111,-475,212,()=>Application.Quit());
-            Button(r,CombatAudio.MusicOn?"Music   On":"Music   Off",Top,-111,-544,212,()=>{battle.ToggleMusic();Camp();});
-            Button(r,CombatAudio.SoundOn?"Sound   On":"Sound   Off",Top,111,-544,212,()=>{CombatAudio.SoundOn=!CombatAudio.SoundOn;Camp();});
+            Button(r,"Tutorial",Top,-111,-544,212,battle.Learn,!Options.Taught);
+            Button(r,"Options",Top,111,-544,212,()=>OptionsPage(Camp));
             Write(r,-610,"ENTER    Quick battle        /        T    Practice",15,Quiet);
         }
 
@@ -58,8 +58,9 @@ namespace Briarwatch
             if(battle.InTown)
             {
                 Write(card,-200,"Take your time. No days pass while you visit.",18,Quiet);
-                Button(card,"Resume",Top,0,-300,450,battle.TogglePause,true);
-                Button(card,"Return to the map",Top,0,-369,450,battle.Restart);
+                Button(card,"Resume",Top,0,-290,450,battle.TogglePause,true);
+                Button(card,"Options",Top,0,-359,450,()=>OptionsPage(()=>SetScreen(battle.State)));
+                Button(card,"Return to the map",Top,0,-428,450,battle.Restart);
                 return;
             }
             Write(card,-181,$"{battle.Kills} defeats    /    {battle.DamageDealt} damage    /    {battle.Elapsed:0.0} s",19);
@@ -67,7 +68,8 @@ namespace Briarwatch
             Write(card,-274,paused?battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
             if(paused) Button(card,"Resume",Top,0,-350,450,battle.TogglePause,true);
             else Button(card,battle.OnExpedition?"Return to the map":"Return to camp",Top,0,-350,450,battle.Restart,true);
-            Button(card,paused?"Leave battle":"Quit",Top,0,-419,450,()=>{if(paused)battle.Restart();else Application.Quit();});
+            if(paused) Button(card,"Options",Top,-115,-419,220,()=>OptionsPage(()=>SetScreen(battle.State)));
+            Button(card,paused?"Leave battle":"Quit",Top,paused?115:0,-419,paused?220:450,()=>{if(paused)battle.Restart();else Application.Quit();});
             Write(card,-477,paused?"ESC    Resume     /     R    Leave":"ENTER    Continue",15,Quiet);
         }
 
@@ -91,18 +93,18 @@ namespace Briarwatch
             var rules=Column(0,"BATTLEFIELD");
             void Pick(RectTransform col,int row,string text,Action change)
             {
-                Button(col,text,Top,0,-88-row*62,322,()=>{change();plan.Validate();Setup();});
+                bool tight=col==rules;
+                var b=Button(col,text,Top,0,tight?-76-row*48:-88-row*62,322,()=>{change();plan.Validate();Setup();});
+                if(tight) Slim(b,43);
             }
             Pick(rules,0,"Objective    /    "+plan.goal,()=>plan.goal=Next(plan.goal));
-            Pick(rules,1,$"Terrain    /    {plan.region}, {plan.hour}",()=>
-            {
-                plan.hour=Next(plan.hour);
-                if(plan.hour==Hour.Noon) plan.region=Next(plan.region);
-            });
-            Pick(rules,2,"Enemy skill    /    "+plan.difficulty,()=>plan.difficulty=Next(plan.difficulty));
-            Pick(rules,3,"Reserve waves    /    "+plan.waves,()=>plan.waves=(plan.waves+1)%4);
-            Pick(rules,4,"Guard    /    "+(plan.manualBlock?"Manual":"Assisted"),()=>plan.manualBlock=!plan.manualBlock);
-            Pick(rules,5,"Friendly fire    /    "+(plan.friendlyFire?"On":"Off"),()=>plan.friendlyFire=!plan.friendlyFire);
+            Pick(rules,1,"Terrain    /    "+plan.region,()=>plan.region=Next(plan.region));
+            Pick(rules,2,"Time    /    "+plan.hour,()=>plan.hour=Next(plan.hour));
+            Pick(rules,3,"Weather    /    "+plan.weather,()=>plan.weather=Next(plan.weather));
+            Pick(rules,4,"Enemy skill    /    "+plan.difficulty,()=>plan.difficulty=Next(plan.difficulty));
+            Pick(rules,5,"Reserve waves    /    "+plan.waves,()=>plan.waves=(plan.waves+1)%4);
+            Pick(rules,6,"Guard    /    "+(plan.manualBlock?"Manual":"Assisted"),()=>plan.manualBlock=!plan.manualBlock);
+            Pick(rules,7,"Friendly fire    /    "+(plan.friendlyFire?"On":"Off"),()=>plan.friendlyFire=!plan.friendlyFire);
             var forces=Column(1,"COMPANIES");
             void Troops(int row,Roster roster,bool ally)
             {
@@ -172,14 +174,15 @@ namespace Briarwatch
                 p-=battle.Field.Center;
                 dot.anchoredPosition=new Vector2(4.7f*p.x,4.7f*p.z-163);
             }
-            if(battle.Plan.goal is Goal.Siege or Goal.Control or Goal.Defend) Dot(battle.Field.Objective,Accent,19);
+            if(battle.Plan.goal is Goal.Siege or Goal.Hold or Goal.Control or Goal.Defend) Dot(battle.Field.Objective,Accent,19);
             foreach(var u in battle.Units)
                 if(u.Present) Dot(u.Position,u==battle.Player?Cream:u.Cloth,u==battle.Player?14:8);
             var d=battle.Orders(battle.Selected);
             if(d.Order is Order.Hold or Order.Advance or Order.Withdraw) Dot(d.Point,Accent,11);
             for(int i=n;i<dots.Count;i++) dots[i].gameObject.SetActive(false);
+            string K(string id)=>battle.Controls.Name(id);
             orderText.text=$"{battle.Selected}  /  {d.Order}  /  {d.Shape}  /  {d.Gap:0.0}m\n"+
-                "G  Group     V  Shape     B  Spacing\nF1  Charge    F2  Follow    F3  Hold here\nF4  Advance    F5  Back    F6  Retreat\nH  Fire control      J  Mounts\n"+
+                $"{K("Cohort")}  Group     {K("Ranks")}  Shape     {K("Gap")}  Spacing\n{K("Order0")}  Charge    {K("Order1")}  Follow    {K("Order2")}  Hold here\n{K("Order3")}  Advance    {K("Order4")}  Back    {K("Order5")}  Retreat\n{K("Volley")}  Fire control      {K("Saddle")}  Mounts\n"+
                 (d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan;
         }
     }

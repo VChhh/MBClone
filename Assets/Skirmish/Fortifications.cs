@@ -14,6 +14,7 @@ namespace Briarwatch
         GameObject gate;
         Transform standard;
         public int GateHP { get; private set; }
+        public int GateFull { get; private set; }=GateMax;
         public Vector3 Objective { get; private set; }
         public Vector3 Door => Point(0,3);
         public bool Blocked(Vector3 a,Vector3 b,float margin=.12f)
@@ -30,13 +31,14 @@ namespace Briarwatch
 
         public void Prepare(BattlePlan plan)
         {
-            SetClimate(plan.region,plan.hour);
-            Objective=Point(0,plan.goal==Goal.Siege ? 13 : plan.goal==Goal.Defend ? -10 : 0);
-            void Wall(float x,float z,float width,float depth,float height,bool door=false)
+            SetClimate(plan.region,plan.hour,plan.weather==Weather.Snow);
+            Objective=Point(0,plan.Walled ? 13 : plan.goal==Goal.Defend ? -10 : 0);
+            if(plan.arena) Arena(BattlePlan.Color(plan.allied));
+            void Wall(float x,float z,float width,float depth,float height,bool door=false,string paint=null)
             {
                 var center=Point(x,z)+Vector3.up*height*.5f;
                 var size=new Vector3(width,height,depth);
-                var t=m.Part(null,door ? Wood : plan.goal==Goal.Siege ? "637581":"757F76",center,size);
+                var t=m.Part(null,door ? Wood : paint ?? (plan.Walled ? "637581":"757F76"),center,size);
                 t.gameObject.AddComponent<BoxCollider>();
                 t.gameObject.layer=LayerMask.NameToLayer("Default");
                 t.name=door ? "Oak gate" : "Rampart";
@@ -44,11 +46,11 @@ namespace Briarwatch
                 if (door)
                 {
                     gate=t.gameObject;
-                    GateHP=GateMax;
+                    GateHP=GateFull=Mathf.RoundToInt(GateMax*plan.gate);
                     for (int i=-1;i<=1;i++)
                         m.Part(t,Ink,new(0,i*.35f,0),new(1.01f,.046f,1.1f));
                 }
-                else if(plan.goal==Goal.Siege)
+                else if(plan.Walled)
                     for (float dx=-width*.5f+.6f;dx<width*.5f;dx+=1.8f)
                         m.Part(null,Steel,center+new Vector3(dx,height*.5f,0),new(.95f,1.2f,depth));
             }
@@ -61,6 +63,16 @@ namespace Briarwatch
                     Wall(i*14,-9,3,4,1.5f);
                 }
             }
+            if (plan.region==Region.Ford) Flood(plan.Walled?-7:0);
+            if (plan.region==Region.Hamlet)
+                foreach(var (x,z) in plan.Walled?new[]{(-17f,-7f),(17f,-10f)}:new[]{(-9f,3f),(9f,-3f),(-17f,-6f),(17f,6f),(-15f,12f),(15f,-13f)})
+                {
+                    Wall(x,z,4.6f,4,2.6f,paint:"B79C78");
+                    var roof=Point(x,z)+Vector3.up*2.6f;
+                    for(int side=-1;side<=1;side+=2) m.Part(null,side<0?"7A4A33":"8A5539",roof+new Vector3(0,.7f,side*1.15f),new(5.2f,.16f,2.9f),'b',side*32);
+                    m.Part(null,Wood,Point(x,z)+new Vector3(0,.95f,-2.02f),new(.95f,1.9f,.08f));
+                    foreach(float dx in new[]{-1.5f,1.5f}) m.Part(null,plan.hour==Hour.Night?"+FFC766":Ink,Point(x,z)+new Vector3(dx,1.5f,-2.02f),new(.6f,.6f,.08f));
+                }
             if (plan.region==Region.Orchard)
             {
                 for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++)
@@ -71,7 +83,7 @@ namespace Briarwatch
                     m.Part(null,(i+j)%2==0?"747F32":"C77A35",Point(x,z)+Vector3.up*4,new(4.3f,3.8f,4.3f),'g');
                 }
             }
-            if (plan.goal==Goal.Siege)
+            if (plan.Walled)
             {
                 Wall(-16.5f,3,27,1.8f,4);
                 Wall(16.5f,3,27,1.8f,4);
@@ -80,7 +92,7 @@ namespace Briarwatch
                 RaiseLadders();
                 Wall(0,3,6,1.15f,3.2f,true);
             }
-            if(plan.goal is Goal.Siege or Goal.Defend or Goal.Control)
+            if(plan.goal is Goal.Siege or Goal.Hold or Goal.Defend or Goal.Control)
             {
                 standard=Node(null,"Capture standard",Objective);
                 m.Part(standard,Hide,new(0,2,0),new(.13f,4,.13f),'r');

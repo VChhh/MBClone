@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Briarwatch
 {
-    public enum Errand { Supply, Bounty }
+    public enum Errand { Supply, Bounty, Escort, Lair, Rescue, Letter, Rival }
 
     [Serializable]
     public sealed class Contract
@@ -59,7 +59,7 @@ namespace Briarwatch
 
         void Favor(int site,int amount)=>standing[site]=Mathf.Clamp(standing[site]+amount,-30,60);
 
-        public string StoryGoal=>chapter switch {
+        public string StoryGoal=>side!=House.Tide?ending>=4?"Your banner flies over three keeps. Roam as you please.":"Hold all three keeps for "+(side==House.Free?"your own banner.":"House "+side+"."):chapter switch {
             0=>"Speak with Marshal Ilyse in Saltmere.",
             1=>wins>mark?"Report your victory to Ilyse in Saltmere.":"Win a battle to prove the company.",
             2=>"Hear the elders:"+((heard&1)==0?"  Tam in Clover.":"")+((heard&2)==0?"  Rowena in Pinecroft.":""),
@@ -69,7 +69,7 @@ namespace Briarwatch
             6=>"Decide the valley's future with Ilyse in Saltmere.",
             _=>"The story is told. The marches are still yours to roam."
         };
-        public int StorySite=>chapter switch {
+        public int StorySite=>side!=House.Tide?-1:chapter switch {
             1=>wins>mark?0:-1, 2=>(heard&1)==0?1:6, 3=>2,
             4=>places[5].owner==House.Tide?0:5, 5=>places[8].owner==House.Tide?0:8, 0 or 6=>0, _=>-1
         };
@@ -79,12 +79,8 @@ namespace Briarwatch
             yield return here;
             for(int i=Notables.Companion;i<Notables.Count;i++)
                 if(Notables.Home(i)==here && !Has(i-Notables.Companion)) yield return i;
+            foreach(int i in LordsAt(here)) if(!Hostile(lords[i].house)) yield return LordBase+i;
         }
-
-        public string Describe(Contract c)=>c.kind==Errand.Supply
-            ? $"{places[c.giver].name}: bring {c.amount} {((TradeGood)c.item).ToString().ToLowerInvariant()} by day {c.due}   ({cargo[c.item]} held)"
-            : c.done ? $"{places[c.giver].name}: collect your bounty by day {c.due}"
-            : $"{places[c.giver].name}: win a battle at {places[c.target].name} by day {c.due}";
 
         // The same work stays on offer for three days, so leaving and returning cannot reroll it.
         public Contract Offer(int site)
@@ -96,16 +92,18 @@ namespace Briarwatch
                 int to=(site+1+i)%places.Length;
                 if(Linked(site,to) && skip--<=0){neighbour=to;break;}
             }
-            bool supply=turn%2==0;
-            int item=(site+turn)%3, amount=2+level/3;
+            var kind=(turn%6) switch {0 or 4=>Errand.Supply,1=>Errand.Bounty,2=>Errand.Escort,3=>Errand.Lair,_=>Errand.Rescue};
+            bool supply=kind==Errand.Supply;
+            int item=(site+turn)%Goods, amount=2+level/3;
             return new Contract{
-                kind=supply?Errand.Supply:Errand.Bounty,giver=site,target=supply?site:neighbour,item=item,amount=amount,
-                due=day+(supply?7:8),reward=supply?amount*(22+item*11):85+level*10
+                kind=kind,giver=site,target=supply?site:neighbour,item=item,amount=amount,due=day+(supply?7:8),
+                reward=supply?amount*(worth[item]+10):kind switch {Errand.Escort=>60,Errand.Lair=>95,Errand.Rescue=>120,_=>85}+level*10
             };
         }
 
         public Speech Converse(int who)
         {
+            if(who>=LordBase) return Parley(who-LordBase);
             var s=new Speech();
             if(who>=Notables.Companion) Hire(who-Notables.Companion,s);
             else
@@ -137,6 +135,11 @@ namespace Briarwatch
             {
                 chapter++;crowns+=crownsWon;Gain(xpWon);
                 message=text+(crownsWon>0?$"  (+{crownsWon} crowns, +{xpWon} XP)":"");
+            }
+            if(side!=House.Tide)
+            {
+                if(who==0) s.Line="You wore our colors once. Bring renown and a truce, and I may let you wear them again.";
+                return;
             }
             switch(chapter)
             {
@@ -196,6 +199,8 @@ namespace Briarwatch
         public string[] Epilogue=>ending switch {
             1=>new[]{"THE CROWN OF THE VALLEY","You were crowned at Saltmere while the paint on the banners was still wet. The roads grew safe and the taxes grew regular. In Pinecroft, Rowena kept a small bell wrapped in cloth, in case it was needed."},
             2=>new[]{"THE THREE BELLS","The bells rang together for the first time in sixty years. The council argued for nine days and agreed on a wall. Tam says it is the first one Clover has ever owned."},
+            4=>new[]{"A NEW BANNER","Nobody had a name for the green banner, so the children of Clover gave it one. Three houses sent envoys in the same week. You kept them waiting, politely, until the harvest was in."},
+            5=>new[]{"THE OTHER SIDE OF THE VALLEY","The three keeps answer to House "+side+" now. In Saltmere they still argue about the day you rode out of the gate, and whether anyone should have stopped you."},
             _=>new[]{"THE OPEN ROAD","You left before the feast. Ilyse kept your place at the table for a year. Travellers still say that when raiders gather in the pass, a teal banner is seen first."}
         };
 
@@ -210,10 +215,8 @@ namespace Briarwatch
                 return;
             }
             if(contracts.Count>=3) return;
-            var offer=Offer(who);
-            s.Add(offer.kind==Errand.Supply
-                ? $"Any work?   {offer.amount} {((TradeGood)offer.item).ToString().ToLowerInvariant()} for {offer.reward}"
-                : $"Any work?   Battle at {places[offer.target].name} for {offer.reward}",()=>
+            var offer=who>=LordBase?Task(who-LordBase):Offer(who);
+            s.Add(Pitch(offer),()=>
             {
                 contracts.Add(offer);
                 message="Agreed. "+Describe(offer)+".";
@@ -222,7 +225,9 @@ namespace Briarwatch
 
         void Settle(Contract c)
         {
-            contracts.Remove(c);crowns+=c.reward;Gain(35);Favor(c.giver,10);
+            contracts.Remove(c);crowns+=c.reward;Gain(35);
+            if(c.giver>=LordBase){lords[c.giver-LordBase].favor+=10;lords[c.giver-LordBase].deeds++;}
+            else Favor(c.giver,10);
             message=$"A pleasure doing business. (+{c.reward} crowns, +35 XP)";
         }
 
@@ -236,8 +241,9 @@ namespace Briarwatch
             for(int i=contracts.Count-1;i>=0;i--)
             {
                 if(contracts[i].due>=day) continue;
-                Favor(contracts[i].giver,-6);
-                message="A contract from "+places[contracts[i].giver].name+" expired.";
+                Slight(contracts[i].giver,6);
+                message="A contract from "+NameOrPlace(contracts[i].giver)+" expired.";
+                Tell(message);
                 contracts.RemoveAt(i);
             }
         }
@@ -245,10 +251,8 @@ namespace Briarwatch
         internal bool Sound()
         {
             if(formation?.Length!=4 || Array.Exists(formation,f=>f==null) || standing?.Length!=9) return false;
-            contracts??=new();
-            contracts.RemoveAll(c=>c==null || (uint)c.giver>8 || (uint)c.target>8 || (uint)c.item>2 || c.amount<1);
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
-            return chapter is >=0 and <=7 && ending is >=0 and <=3;
+            return chapter is >=0 and <=7 && ending is >=0 and <=5 && Stocked() && Governed() && Bound() && Known();
         }
     }
 }

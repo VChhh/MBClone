@@ -27,10 +27,14 @@ namespace Briarwatch
             var side=Box(r,Middle,340,0,436,404,"1C3944");
             Write(side,-28,"IN "+World.Site.name.ToUpperInvariant()+"    /    STANDING "+World.standing[World.here],18,Accent);
             int row=0;
-            foreach(int who in World.PeopleHere())
+            var people=new List<int>(World.PeopleHere());
+            foreach(int who in people)
             {
                 int person=who;
-                Button(side,Notables.Name(who)+"    /    "+Notables.Title(who),Top,0,-86-row++*66,396,()=>Talk(person));
+                bool lord=who>=Marches.LordBase;
+                float step=Mathf.Min(66,264f/people.Count);
+                Slim(Button(side,World.NameOf(who)+"    /    "+(lord?World.lords[who-Marches.LordBase].house+$" lord, {World.lords[who-Marches.LordBase].men} men":Notables.Title(who)),
+                    Top,0,-86-row++*step,396,()=>Talk(person)),Mathf.Min(56,step-4));
             }
             Button(side,"Walk around "+World.Site.name,Top,0,-366,396,battle.Visit,true);
         }
@@ -41,21 +45,22 @@ namespace Briarwatch
             battle.FreePointer(true);
             var card=Page("Conversation",Middle,0,0,860,560);
             var speech=World.Converse(who);
-            Write(card,-44,Notables.Name(who).ToUpperInvariant(),30);
-            Write(card,-80,Notables.Title(who),16,Quiet);
+            Write(card,-44,World.NameOf(who).ToUpperInvariant(),30);
+            Write(card,-80,World.TitleOf(who),16,Quiet);
             Wrap(card,-172,answer??speech.Line,20,Cream,780,130);
             int row=0;
             foreach(var reply in speech.Replies)
             {
                 var act=reply.act;
-                Button(card,reply.text,Top,0,-276-row++*64,740,()=>
+                float step=Mathf.Min(64,224f/Mathf.Max(1,speech.Replies.Count-1));
+                Slim(Button(card,reply.text,Top,0,-256-row++*step,740,()=>
                 {
                     act();
                     battle.SaveWorld();
                     if(World.finale){World.finale=false;Ending();}
-                    else if(who>=Notables.Companion && World.Has(who-Notables.Companion)) Leave(who);
+                    else if(who>=Notables.Companion && who<Marches.LordBase && World.Has(who-Notables.Companion)) Leave(who);
                     else Talk(who,World.message);
-                },row==1);
+                },row==1),Mathf.Min(56,step-4));
             }
             Button(card,"Farewell",Top,0,-514,300,()=>Leave(-1));
         }
@@ -83,8 +88,9 @@ namespace Briarwatch
         public void Meet(Villager who)
         {
             if(who.Person>=0){Talk(who.Person);return;}
-            tab=who.Desk==Counter.Market?3:1;
             battle.FreePointer(true);
+            if(who.Desk==Counter.Tavern){Tavern();return;}
+            tab=who.Desk==Counter.Market?3:1;
             WorldPage();
         }
 
@@ -96,11 +102,45 @@ namespace Briarwatch
             battle.FreePointer(false);
         }
 
+        // Counters inside a settlement that are not campaign pages.
+        void Desk(string title,string about,params (string text,Action act)[] choices)
+        {
+            Overlay=true;
+            battle.FreePointer(true);
+            var card=Page(title,Middle,0,0,760,500);
+            Write(card,-46,title.ToUpperInvariant(),30);
+            Write(card,-88,World.crowns+" crowns",16,Quiet);
+            Wrap(card,-140,about,18,Cream,680,64);
+            for(int i=0;i<choices.Length;i++) Button(card,choices[i].text,Top,0,-208-i*60,660,choices[i].act,i==0);
+            Button(card,"Leave",Top,0,-460,300,Dismiss);
+        }
+        void Tavern(string news=null)
+        {
+            void Do(Action act){act();battle.SaveWorld();Tavern(World.message);}
+            Desk("The common room",news??"Warm, loud and only slightly on fire.",
+                ("Drinks for the company   /   15",()=>Do(World.Drink)),
+                ("Hire a veteran mercenary   /   48",()=>Do(World.Mercenary)),
+                ("Ask for news",()=>Tavern(World.Rumor())));
+        }
+        public void Smith(string news=null)
+        {
+            void Do(int slot){World.Reforge(slot);battle.SaveWorld();Smith(World.message);}
+            Desk("The smithy",news??"Eighty crowns improves one piece by a grade, up to fine work.",
+                ("Weapon   /   "+World.Wearing(0),()=>Do(0)),("Ranged weapon   /   "+World.Wearing(1),()=>Do(1)),
+                ("Armor   /   "+World.Wearing(2),()=>Do(2)),("Horse tack   /   "+World.Wearing(3),()=>Do(3)));
+        }
+        public void Arena()
+        {
+            if(!World.Tournament){Desk("The lists","No bouts today. The town holds a tournament on most days, and you must wait four days after entering one.");return;}
+            Desk("The lists","Three rivals, one after another, on foot. Each win pays 25 crowns. The champion takes a master-made prize.",
+                ("Enter the tournament",()=>{battle.LeaveTown();battle.Depart(Operation.Bout);}));
+        }
+
         Text Wrap(Transform r,float y,string caption,int size,string color,float width,float height)
         {
             var t=Label(r,Top,0,y,width,height,size,color);
             t.horizontalOverflow=HorizontalWrapMode.Wrap;
-            t.verticalOverflow=VerticalWrapMode.Overflow;
+            t.verticalOverflow=t.resizeTextForBestFit?VerticalWrapMode.Truncate:VerticalWrapMode.Overflow;
             t.text=caption;
             return t;
         }
@@ -108,8 +148,15 @@ namespace Briarwatch
         void ShowVisit()
         {
             foreach(var part in combatOnly) part.SetActive(!battle.InTown);
-            if(battle.InTown && hints) hints.text="WASD   Walk        SHIFT   Run        Mouse   Look        E   Speak or trade        ESC   Pause or leave";
-            if(!battle.InTown || tags.Count!=0) return;
+            shown=null;
+            if(!battle.InTown)
+            {
+                foreach(var (_,tag) in tags) UnityEngine.Object.Destroy(tag.gameObject);
+                tags.Clear();
+                return;
+            }
+            RefreshHints();
+            if(tags.Count!=0) return;
             foreach(var p in battle.Folk)
                 if(p.Notable)
                 {
@@ -124,7 +171,10 @@ namespace Briarwatch
         {
             counts.text=World.Site.name.ToUpperInvariant();
             goal.text=$"{World.Site.owner} {World.Site.type}    /    {World.crowns} crowns";
-            prompt.text=Overlay || battle.Near==null?"":battle.Near.Person>=0?"E    Speak with "+battle.Near.Name:"E    "+battle.Near.Name;
+            RefreshHints();
+            string use=battle.Controls.Name("Ride")+"    ";
+            prompt.text=Overlay?"":battle.NearSpot!=null?use+battle.NearSpot.Label:battle.Near==null?"":
+                use+(battle.Near.Person>=0?"Speak with ":"")+battle.Near.Name;
             foreach(var (who,tag) in tags)
             {
                 bool here=who.Body.gameObject.activeSelf;

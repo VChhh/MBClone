@@ -11,6 +11,12 @@ namespace Briarwatch
         // Foot is outside the wall, Landing is inside it.
         public readonly List<(Vector3 foot,Vector3 landing)> Ladders=new();
         public bool Inside(Vector3 p)=>p.z-Center.z>3.2f;
+        // Keep a walker on one side of the gatehouse and off the ends of the wall.
+        public float RampartStep(float x,float step)
+        {
+            float side=x>=Center.x?1:-1, along=Mathf.Clamp(Mathf.Abs(x-Center.x)+step*side,5.6f,27);
+            return Center.x+side*along;
+        }
 
         void RaiseLadders()
         {
@@ -117,37 +123,46 @@ namespace Briarwatch
         readonly float[] ladderFree=new float[2];
         int salvo;
 
+        // Siege: the captain's company storms the wall. Hold: the enemy does.
+        public Company Stormers=>Plan.goal==Goal.Hold?Company.Raider:Company.Guard;
+
         void PrepareSiege()
         {
-            if(Plan.goal!=Goal.Siege) return;
-            Ram=new Ram(models,Field);
-            Engine=new Mangonel(models,Field);
+            if(!Plan.Walled) return;
+            if((Plan.engines&Engines.Ram)!=0) Ram=new Ram(models,Field);
+            if((Plan.engines&Engines.Mangonel)!=0) Engine=new Mangonel(models,Field);
         }
 
         void UpdateSiege(float dt)
         {
-            if(Ram==null) return;
+            if(!Plan.Walled) return;
+            Unbar(dt);
             ladderFree[0]-=dt;ladderFree[1]-=dt;
             int crew=0;
-            foreach(var u in units)
-                if(u.Present && u.Team==Company.Guard && !u.Mounted && !u.Climbing && (u.Position-Ram.Position).sqrMagnitude<11) crew++;
-            if(Ram.Tick(crew,dt)) HitGate(55);
+            if(Ram!=null) foreach(var u in units)
+                if(u.Present && u.Team==Stormers && !u.Mounted && !u.Climbing && (u.Position-Ram.Position).sqrMagnitude<11) crew++;
+            if(Ram!=null && Ram.Tick(crew,dt)) HitGate(55);
+            if(Engine==null) return;
             Engine.Tick(dt);
             if(Engine.Reload>0) return;
             // Aim at the archers on the wall while any remain, then at the gate.
             Fighter mark=null;
             int skip=salvo%3;
             foreach(var u in units)
-                if(u.Present && u.Perched && (mark==null || skip-->0)) mark=u;
+                if(u.Present && u.Perched && u.Team!=Stormers && (mark==null || skip-->0)) mark=u;
             if(mark || Field.GateHP>0) LooseEngine(mark?mark.Chest:Field.Door+Vector3.up*1.6f);
         }
 
         void LooseEngine(Vector3 target)
         {
+            // Shots need an owner on the storming side to deal damage.
+            Fighter crew=Stormers==Company.Guard?Player:null;
+            if(!crew) foreach(var u in units) if(u.Present && u.Team==Stormers){crew=u;break;}
+            if(!crew) return;
             salvo++;
             Engine.Loose();
-            projectiles.Lob(Player,Engine.Cup,target);
-            cues.Play("Engine",Vector3.Distance(Engine.Position,Player.Position));
+            projectiles.Lob(crew,Engine.Cup,target);
+            cues.Play("Engine",Engine.Position);
         }
 
         public void HitGate(int power)
@@ -155,8 +170,27 @@ namespace Briarwatch
             if(Field.GateHP<=0) return;
             Field.Batter(power);
             projectiles.Burst(Field.Door+Vector3.up*1.4f,1);
-            cues.Play("Gate",Vector3.Distance(Field.Door,Player.Position)*.5f);
+            cues.Play("Gate",Field.Door,.8f);
             if(Field.GateHP==0) Announce("The gate is down");
+        }
+
+        // Two attackers inside who hold the gate for four seconds can open it.
+        float unbar;
+        public bool Unbarring=>unbar>0;
+        void Unbar(float dt)
+        {
+            if(Field.GateHP<=0){unbar=0;return;}
+            int storm=0,guard=0;
+            foreach(var u in units)
+            {
+                if(!u.Present || u.Climbing || u.Perched || !Field.Inside(u.Position) || (u.Position-Field.Door).sqrMagnitude>30) continue;
+                if(u.Team==Stormers) storm++; else guard++;
+            }
+            unbar=storm>=2 && storm>guard?unbar+dt:0;
+            if(unbar<4) return;
+            Field.Batter(Field.GateHP);
+            cues.Play("Gate",Field.Door);
+            Announce("The gate was opened from inside");
         }
 
         int FreeLadder(Vector3 from)
@@ -183,37 +217,57 @@ namespace Briarwatch
                 return false;
             }
             // Climb once the gate is failing, so both assaults arrive together.
-            if(u.Job==Role.Infantry && u.Slot%4==2 && Field.GateHP<Battlefield.GateMax*.4f)
+            if(u.Job==Role.Infantry && (Ram==null?u.Slot%4!=3:u.Slot%4==2 && Field.GateHP<Field.GateFull*.4f))
             {
-                int side=u.Slot/4%2;
+                int side=Ram==null?u.Slot%2:u.Slot/4%2;
                 destination=Field.Ladders[side].foot;intent="Escalade";
                 if(FreeLadder(u.Position)!=side) return false;
                 Scale(u,side);
                 return true;
             }
-            if(u.Job==Role.Infantry && u.Slot<5){destination=Ram.Station(u.Slot);intent="Ram";return false;}
+            if(Ram!=null && u.Job==Role.Infantry && u.Slot<5){destination=Ram.Station(u.Slot);intent="Ram";return false;}
             destination=Field.Door+new Vector3((u.Slot%5-2)*.86f,0,-1.6f);intent="Breach";
             return false;
         }
 
-        // The E key prefers whatever is within reach over the horse.
-        string Reachable()
+        string SiegeReach()
         {
             if(Player.Mounted || Player.Climbing) return null;
+            if(Plan.goal==Goal.Hold) return Player.Perched?"Leave the wall":Stairs()>=0?"Man the wall":null;
             if(FreeLadder(Player.Position)>=0) return "Climb";
             if(Engine!=null && (Engine.Position-Player.Position).sqrMagnitude<9)
                 return Engine.Reload>0?$"Mangonel   {Engine.Reload:0} s":"Loose the mangonel";
             return null;
         }
 
-        bool UseNearby()
+        bool SiegeUse()
         {
             if(Player.Mounted || Player.Climbing) return false;
+            if(Plan.goal==Goal.Hold)
+            {
+                if(Player.Perched)
+                {
+                    Player.Descend(Field.Ladders[Player.Position.x<Field.Center.x?0:1].landing+Vector3.forward);
+                    Physics.SyncTransforms();
+                    return true;
+                }
+                int stair=Stairs();
+                if(stair<0) return false;
+                Player.Station(Field.Point(stair==0?-10.2f:10.2f,2.65f),Battlefield.WallTop);
+                return true;
+            }
             int ladder=FreeLadder(Player.Position);
             if(ladder>=0){Scale(Player,ladder);return true;}
             if(Engine==null || (Engine.Position-Player.Position).sqrMagnitude>=9) return false;
             if(Engine.Reload<=0) LooseEngine(projectiles.AimPoint(Player,chase.Aim));
             return true;
+        }
+
+        int Stairs()
+        {
+            for(int i=0;i<Field.Ladders.Count;i++)
+                if(Vector3.ProjectOnPlane(Field.Ladders[i].landing-Player.Position,Vector3.up).sqrMagnitude<6) return i;
+            return -1;
         }
 
         public string Handy {get;private set;}

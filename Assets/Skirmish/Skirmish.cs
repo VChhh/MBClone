@@ -53,13 +53,15 @@ namespace Briarwatch
             Arsenal=Resources.Load<Armory>("BriarwatchArmory");
             if(!Arsenal) { Arsenal=ScriptableObject.CreateInstance<Armory>(); ownsArmory=true; }
             ResetPlan();
+            Options.Apply();
             models = new Models(lit, unlit);
             Field = new Battlefield(ground, models);
             Controls = new BattleInput();
-            cues=new CombatAudio(gameObject);
+            cues=new CombatAudio(gameObject,worldCamera.transform);
             projectiles = new Projectiles(models, this);
             chase = new ChaseCamera(worldCamera, Field);
             Player = Spawn(Company.Guard, Role.Captain, 0, -12);
+            cues.Ear = Player.transform;
             Horse = new Steed(models, Field.Point(2.45f, -11.5f));
             Horse.Root.gameObject.SetActive(false);
             Ammo = 18;
@@ -70,7 +72,7 @@ namespace Briarwatch
             chase.Frame(Player, true, false, 0);
         }
 
-        Fighter Spawn(Company team, Role role, float x, float z)
+        Fighter Spawn(Company team, Role role, float x, float z, Loadout kit=null, int tier=0)
         {
             var go = new GameObject(team + " " + role);
             go.transform.SetPositionAndRotation(Field.Point(x,z) + Vector3.up*.04f,
@@ -82,11 +84,25 @@ namespace Briarwatch
             if (role==Role.Infantry && units.Count%4==0) gear.weapon=Weapon.Pike;
             if(team==Company.Guard && Plan.deploy && role!=Role.Captain)
                 gear=Plan.formation[CompanySetup.Index(role)].Outfit();
-            unit.Setup(team,role,models,gear,Arsenal,team==Company.Guard?Plan.allied:Plan.opposing);
+            var house=team==Company.Guard?Plan.allied:Plan.opposing;
+            if(kit!=null) gear=kit.Copy();
+            else if(tier>0)
+            {
+                // Rank brings skill and better armor. Houses differ from veteran rank up.
+                gear.power+=2*tier+(house==House.Thorn?tier:0);
+                gear.skill+=3*tier;
+                gear.focus+=house==House.Ash?2*tier:tier;
+                gear.weaponGrade=gear.rangedGrade=tier==2?Grade.Fine:Grade.Plain;
+                if(role==Role.Infantry && gear.mail==Mail.Leather) gear.mail=tier==2?Mail.Plate:Mail.Chain;
+                if(role==Role.Cavalry && tier==2) gear.breed=Breed.Destrier;
+            }
+            unit.Tier=tier;
+            unit.Setup(team,role,models,gear,Arsenal,house,Livery(house));
+            if(tier>0) unit.Train(12*tier+(house==House.Tide?5*tier:0));
             unit.Brain=new SoldierBrain(units.Count);
             if (role==Role.Cavalry)
             {
-                unit.Ride=new Steed(models,unit.Position);
+                unit.Ride=new Steed(models,unit.Position,gear.breed);
                 unit.Mount(true);
             }
             units.Add(unit);
@@ -131,7 +147,6 @@ namespace Briarwatch
         }
 
         public void Click()=>cues.Play("Click");
-        public void ToggleMusic(){CombatAudio.MusicOn=!CombatAudio.MusicOn;cues.Score(Tune);}
         string Tune=>State switch {
             Phase.Fighting or Phase.Practice=>"Battle", Phase.Visiting=>"Town", Phase.Ready=>"Camp",
             Phase.Paused=>beforePause==Phase.Visiting?"Town":"Battle", _=>null
@@ -149,27 +164,48 @@ namespace Briarwatch
         {
             if (State != Phase.Ready) return;
             Plan.Validate();
-            Player.Equip(Plan.captain,Arsenal,Plan.allied);
+            Player.Equip(Plan.captain,Arsenal,Plan.allied,Livery(Plan.allied));
             Player.ManualGuard=Plan.manualBlock;
+            var mount=Plan.captain;
+            if(mount.breed!=Breed.Cob || mount.breedGrade!=Grade.Plain)
+            {
+                Destroy(Horse.Root.gameObject);
+                Horse=new Steed(models,Field.Point(2.45f,-11.5f),mount.breed,mount.breedGrade);
+            }
             Player.Ride=Horse;
+            if(Plan.goal==Goal.Hold && !practice)
+            {
+                Player.transform.SetPositionAndRotation(Field.Point(0,9)+Vector3.up*.04f,Quaternion.Euler(0,180,0));
+                Horse.Root.position=Field.Point(3,12);
+                chase.Face(180);
+            }
+            if(Plan.arena && !practice) Player.Teleport(Field.Point(0,-7),0);
             Ammo=Plan.captain.ranged switch {Launcher.Crossbow=>12,Launcher.Javelin=>8,_=>18};
             if(Plan.captain.calling==Calling.Hunter) Ammo+=6;
+            quiver=Ammo;
             Horse.Root.gameObject.SetActive(Plan.goal!=Goal.Duel || practice);
             if (practice)
                 Dummy = Spawn(Company.Target, Role.Dummy, 0, -7);
             else
             {
                 Field.Prepare(Plan);
+                Field.SetWeather(Plan.weather,Plan.hour,worldCamera);
                 PrepareSiege();
                 if(Plan.goal==Goal.Duel)
                 {
-                    var duelist=Spawn(Company.Raider,Role.Infantry,0,-5);
-                    duelist.Train(65);
-                    duelist.ManualGuard=true;
+                    reserves=Plan.waves;
+                    if(Plan.arena) NextRival();
+                    else
+                    {
+                        var duelist=Spawn(Company.Raider,Role.Infantry,0,-5);
+                        duelist.Train(65);
+                        duelist.ManualGuard=true;
+                    }
                 }
                 else
                 {
                     Deploy(Company.Guard, Plan.friends);
+                    DeployHeroes();
                     Deploy(Company.Raider, Plan.enemies);
                     reserves=Plan.waves;
                 }
@@ -187,6 +223,22 @@ namespace Briarwatch
                 beforePause = State;
                 SetPhase(Phase.Paused);
             }
+        }
+
+        // Clear the settlement away so that a tournament can be fought on the same ground.
+        public void LeaveTown()
+        {
+            if(!InTown) return;
+            Enter(Room.Street);
+            foreach(var p in folk) Destroy(p.Body.gameObject);
+            folk.Clear();spots.Clear();
+            Near=null;NearSpot=null;
+            Field.Raze();
+            InTown=false;
+            Player.Sheathed=false;
+            Player.Teleport(Field.Point(0,-12),0);
+            chase.Face(0);
+            State=Phase.Ready;
         }
 
         public void Restart()
@@ -252,6 +304,7 @@ namespace Briarwatch
             UpdateSiege(dt);
             UpdateCommand(dt);
             DrivePlayer(dt);
+            if(Learning) Teach(dt);
             IndexSoldiers();
             foreach (var unit in units)
             {

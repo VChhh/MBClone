@@ -1,73 +1,217 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Briarwatch
 {
-    public sealed class BattleInput : System.IDisposable
+    // One keyboard or mouse binding the player can change.
+    public sealed class Bind
     {
+        public string Id, Label, Pad;
+        public InputAction Action;
+        public int Index;
+        public string Path=>Action.bindings[Index].effectivePath;
+        public string Name=>Path switch {
+            "<Mouse>/leftButton"=>"Left mouse", "<Mouse>/rightButton"=>"Right mouse", "<Mouse>/middleButton"=>"Middle mouse",
+            _=>InputControlPath.ToHumanReadableString(Path,InputControlPath.HumanReadableStringOptions.OmitDevice)
+        };
+    }
+
+    public sealed class BattleInput : IDisposable
+    {
+        static string Saved=>Options.Profile+"Keys";
         readonly InputActionMap map;
+        readonly List<Bind> binds=new();
+        InputActionRebindingExtensions.RebindingOperation rebinding;
+        public IReadOnlyList<Bind> Binds=>binds;
         public Vector2 Move, Stick, Pointer;
         public bool Attack, Aim, Sprint, Mount, Order, Sword, Bow, Fire, Heavy, Start, Pause, Restart, Train;
         public bool Held, Dodge, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, FireOrder, RideOrder;
         public int Command=-1;
         public bool Touch = Application.isMobilePlatform;
+        // Pad: the last look or move came from a gamepad. Commanding: its left shoulder is held.
+        public bool Pad, Commanding;
 
         public BattleInput()
         {
             map = InputSystem.actions.FindActionMap("Player", true).Clone();
-            map["Move"].performed += c => Move = c.ReadValue<Vector2>();
+            map["Move"].performed += c => { Pad=c.control.device is Gamepad; Move = c.ReadValue<Vector2>(); };
             map["Move"].canceled += _ => Move = Vector2.zero;
             map["Look"].performed += c =>
             {
-                if (c.control.device is Gamepad) Stick = c.ReadValue<Vector2>();
+                Pad=c.control.device is Gamepad;
+                if (Pad) Stick = c.ReadValue<Vector2>();
                 else if (!Touch) Pointer = c.ReadValue<Vector2>();
             };
             map["Look"].canceled += _ => Stick = Vector2.zero;
-            map["Sprint"].performed += _ => Sprint = true;
+            map["Sprint"].performed += c => { if(!Ordered(c)) Sprint = true; };
             map["Sprint"].canceled += _ => Sprint = false;
             map["Attack"].performed += c =>
             {
+                if (Ordered(c)) return;
                 if (!(c.control.device is Touchscreen) && !(Touch && c.control.device is Mouse))
                     Attack = Held = true;
             };
             map["Attack"].canceled += _ => Held=false;
-            map["Interact"].started += _ => Mount = true;
-            map["Previous"].performed += _ => Sword = true;
-            map["Next"].performed += _ => Bow = true;
-            map["Jump"].performed += _ => Order = true;
+            map["Interact"].started += c => { if(!Ordered(c)) Mount = true; };
+            map["Previous"].performed += c => { if(!Ordered(c)) Sword = true; };
+            map["Next"].performed += c => { if(!Ordered(c)) Bow = true; };
+            map["Jump"].performed += c => { if(!Ordered(c)) Order = true; };
 
-            InputAction Button(string name, string path, string pad)
+            foreach(var (part,label) in new[]{("Up","Forward"),("Down","Back"),("Left","Left"),("Right","Right")})
+                Track(part,label,"Move","Left stick",part.ToLowerInvariant());
+            Track("Sprint","Run","Sprint","L3");
+            Track("Attack","Strike or shoot","Attack","X");
+
+            InputAction Button(string name, string path, string pad, Action press)
             {
                 var action = map.AddAction(name, InputActionType.Button, path);
-                action.AddBinding("<Gamepad>/" + pad);
+                if (pad!=null) action.AddBinding("<Gamepad>/" + pad);
+                action.performed += c => { if(!Ordered(c)) press(); };
                 return action;
             }
-            var aim = Button("Guard", "<Mouse>/rightButton", "leftTrigger");
-            aim.performed += _ => Aim = true;
-            aim.canceled += _ => Aim = false;
-            Button("Fireball","<Keyboard>/q","rightShoulder").performed += _ => Fire = true;
-            Button("Strong","<Keyboard>/f","rightTrigger").performed += _ => Heavy = true;
-            Button("StartBattle","<Keyboard>/enter","buttonSouth").performed += _ => Start = true;
-            Button("Training","<Keyboard>/t","buttonEast").performed += _ => Train = true;
-            Button("Pause","<Keyboard>/escape","start").performed += _ => Pause = true;
-            Button("Restart","<Keyboard>/r","select").performed += _ => Restart = true;
-            Button("Roll","<Keyboard>/leftCtrl","rightStickPress").performed += _ => Dodge=true;
-            Button("Arts","<Keyboard>/tab","dpad/up").performed += _ => CycleArt=true;
-            Button("Map","<Keyboard>/m","dpad/down").performed += _ => Tactics=true;
-            void Key(string name,string key,System.Action press) =>
-                map.AddAction(name,InputActionType.Button,"<Keyboard>/"+key).performed += _ => press();
+            Button("Guard", "<Mouse>/rightButton", "leftTrigger", () => Aim = true).canceled += _ => Aim = false;
+            Button("Strong","<Keyboard>/f","rightTrigger",() => Heavy = true);
+            Button("Fireball","<Keyboard>/q","rightShoulder",() => Fire = true);
+            Button("StartBattle","<Keyboard>/enter","buttonSouth",() => Start = true);
+            Button("Training","<Keyboard>/t","buttonEast",() => Train = true);
+            Button("Pause","<Keyboard>/escape","start",() => Pause = true);
+            Button("Restart","<Keyboard>/r","select",() => Restart = true);
+            Button("Roll","<Keyboard>/leftCtrl","rightStickPress",() => Dodge=true);
+            Button("Arts","<Keyboard>/tab","dpad/up",() => CycleArt=true);
+            Button("Map","<Keyboard>/m","dpad/down",() => Tactics=true);
+            Track("Guard","Guard or aim","Guard","LT");
+            Track("Heavy","Heavy blow","Strong","RT");
+            Track("Dodge","Dodge","Roll","R3");
+            Track("Melee","Melee weapon","Previous","D-pad left");
+            Track("Ranged","Ranged weapon","Next","D-pad right");
+            Track("Spell","Cast spell","Fireball","RB");
+            Track("Art","Next spell","Arts","D-pad up");
+            Track("Ride","Use or ride","Interact","Y");
+            Track("Map","Orders map","Map","D-pad down");
+            Track("Rally","Rally or charge","Jump","A");
             for(int i=0;i<6;i++)
             {
                 int n=i;
-                Key("Order"+i,"f"+(i+1),()=>Command=n);
+                Button("Order"+i,"<Keyboard>/f"+(i+1),null,()=>Command=n);
+                Track("Order"+i,new[]{"Charge","Follow","Hold here","Advance","Fall back","Retreat"}[i],"Order"+i,null);
             }
-            Key("Cohort","g",()=>GroupNext=true);
-            Key("Ranks","v",()=>Formation=true);
-            Key("Gap","b",()=>Spacing=true);
-            Key("Volley","h",()=>FireOrder=true);
-            Key("Saddle","j",()=>RideOrder=true);
-            Key("Point","z",()=>Focus=true);
+            foreach(var (id,label,key,press) in new (string,string,string,Action)[]{
+                ("Cohort","Next division","g",()=>GroupNext=true),("Ranks","Division shape","v",()=>Formation=true),
+                ("Gap","Division spacing","b",()=>Spacing=true),("Volley","Fire control","h",()=>FireOrder=true),
+                ("Saddle","Riders dismount","j",()=>RideOrder=true),("Point","Hold where aimed","z",()=>Focus=true)})
+            {
+                Button(id,"<Keyboard>/"+key,null,press);
+                Track(id,label,id,null);
+            }
+            var command=map.AddAction("Command",InputActionType.Button,"<Gamepad>/leftShoulder");
+            command.performed += _ => Commanding=Pad=true;
+            command.canceled += _ => Commanding=false;
+            Load();
             map.Enable();
+        }
+
+        // While the left shoulder is held, the rest of the pad gives orders to the troops.
+        bool Ordered(InputAction.CallbackContext c)
+        {
+            if(c.control.device is not Gamepad pad || !pad.leftShoulder.isPressed) return false;
+            return Give(c.control.name);
+        }
+
+        public bool Give(string control)
+        {
+            switch(control)
+            {
+                case "buttonWest": Command=0; break;
+                case "buttonSouth": Command=1; break;
+                case "buttonEast": Command=2; break;
+                case "buttonNorth": Command=3; break;
+                case "rightShoulder": Command=4; break;
+                case "rightTrigger": Command=5; break;
+                case "left": GroupNext=true; break;
+                case "right": Formation=true; break;
+                case "up": Spacing=true; break;
+                case "down": FireOrder=true; break;
+                case "leftStickPress": RideOrder=true; break;
+                case "rightStickPress": Focus=true; break;
+                default: return false;
+            }
+            return true;
+        }
+
+        void Track(string id,string label,string action,string pad,string part=null)
+        {
+            var a=map[action];
+            for(int i=0;i<a.bindings.Count;i++)
+            {
+                var b=a.bindings[i];
+                if(part==null ? b.isComposite || b.isPartOfComposite : b.name!=part) continue;
+                if(b.path.StartsWith("<Keyboard>") || b.path.StartsWith("<Mouse>"))
+                {
+                    binds.Add(new Bind{Id=id,Label=label,Pad=pad,Action=a,Index=i});
+                    return;
+                }
+            }
+        }
+
+        // The name of a control on the device in use.
+        public string Name(string id)
+        {
+            var bind=binds.Find(b=>b.Id==id);
+            if(Touch && !Pad)
+                return id switch {"Attack"=>"Strike","Ranged"=>"Weapon","Spell"=>"Fire","Guard"=>"Guard / Aim","Map"=>"Orders, then Map",_=>id};
+            return Pad && bind.Pad!=null?bind.Pad:bind.Name;
+        }
+
+        public void Rebind(Bind bind,Action done)
+        {
+            rebinding?.Cancel();
+            map.Disable();
+            string old=bind.Path;
+            void Finish(bool changed)
+            {
+                rebinding?.Dispose();
+                rebinding=null;
+                if(changed) Assign(bind,bind.Path,old);
+                ClearPresses();
+                map.Enable();
+                done();
+            }
+            rebinding=bind.Action.PerformInteractiveRebinding(bind.Index)
+                .WithControlsExcluding("<Gamepad>").WithControlsExcluding("<Touchscreen>")
+                .WithControlsExcluding("<Pointer>/position").WithControlsExcluding("<Pointer>/delta")
+                .WithControlsExcluding("<Keyboard>/anyKey").WithControlsExcluding("<Pointer>/press")
+                .WithCancelingThrough("<Keyboard>/escape")
+                .OnComplete(_=>Finish(true)).OnCancel(_=>Finish(false)).Start();
+        }
+
+        // Two controls never share a key: the other one takes the key this one had.
+        public void Assign(Bind bind,string path,string old=null)
+        {
+            old??=bind.Path;
+            foreach(var other in binds)
+                if(other!=bind && other.Path==path) other.Action.ApplyBindingOverride(other.Index,old);
+            bind.Action.ApplyBindingOverride(bind.Index,path);
+            var parts=new List<string>();
+            foreach(var b in binds) if(b.Path!=b.Action.bindings[b.Index].path) parts.Add(b.Id+"="+b.Path);
+            PlayerPrefs.SetString(Saved,string.Join("|",parts));
+        }
+
+        void Load()
+        {
+            foreach(string part in PlayerPrefs.GetString(Saved,"").Split('|'))
+            {
+                int at=part.IndexOf('=');
+                var bind=at<0?null:binds.Find(b=>b.Id==part.Substring(0,at));
+                bind?.Action.ApplyBindingOverride(bind.Index,part.Substring(at+1));
+            }
+        }
+
+        public void ResetBinds()
+        {
+            foreach(var b in binds) b.Action.RemoveBindingOverride(b.Index);
+            PlayerPrefs.DeleteKey(Saved);
         }
 
         public void ClearPresses()
@@ -80,6 +224,8 @@ namespace Briarwatch
 
         public void Dispose()
         {
+            rebinding?.Dispose();
+            rebinding=null;
             map.Disable();
             map.Dispose();
         }

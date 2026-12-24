@@ -24,6 +24,8 @@ namespace Briarwatch
             rig.Lens.FarClipPlane = 220;
         }
 
+        public void Face(float degrees) => yaw = degrees;
+
         public void Turn(Vector2 delta)
         {
             yaw += delta.x;
@@ -42,8 +44,10 @@ namespace Briarwatch
             if (!ready) distance = field.Clearance(focus, angle * Vector3.back, distance);
             Vector3 position = focus - (angle * Vector3.forward) * distance;
             position.y = Mathf.Max(position.y, field.Ground(position).y + .28f);
-            rig.Lens.FieldOfView = ready ? 42 : Mathf.Lerp(56,39,zoom);
+            position.y = Mathf.Min(position.y, field.Ceiling - .35f);
+            rig.Lens.FieldOfView = ready ? 42 : Mathf.Lerp(Options.View,39,zoom);
             rig.transform.SetPositionAndRotation(position, angle);
+            field.CarrySky(position);
             if (output.isActiveAndEnabled) brain.ManualUpdate();
         }
     }

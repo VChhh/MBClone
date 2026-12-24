@@ -27,6 +27,7 @@ namespace Briarwatch
         {
             this.battle = battle;
             this.camera = camera;
+            Words.Choose(Options.Language);
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var canvas = new GameObject("Briarwatch HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var view = canvas.GetComponent<Canvas>();
@@ -49,6 +50,7 @@ namespace Briarwatch
             mana = Bar(stats,0,-25,286,8,"75C4FF");
             var belt = Box(play,new(1,0),-183,97,318,104,Panel);
             status = Label(belt,Middle,0,0,288,94,16,Cream,TextAnchor.MiddleLeft);
+            status.lineSpacing=1.2f;
             crosshair = Label(play,Middle,0,0,70,70,28,Cream);
             crosshair.gameObject.AddComponent<Shadow>().effectDistance = new(1,-1);
             prompt = Label(play,Bottom,0,67,490,58,18,Cream);
@@ -60,8 +62,6 @@ namespace Briarwatch
             {
                 var row = Box(play,Bottom,0,15,1160,30,Panel);
                 hints = Label(row,Middle,0,0,1150,29,14,Cream);
-                hints.text =
-                    "WASD   Move    CTRL   Dodge    Mouse   Strike / Guard    F   Heavy    1 / 2   Gear    TAB   Art    Q   Cast    E   Ride    M   Orders    ESC   Pause";
             }
         }
 
@@ -110,9 +110,16 @@ namespace Briarwatch
         Text Label(Transform p,Vector2 a,float x,float y,float w,float h,int size,string color,
             TextAnchor align = TextAnchor.MiddleCenter)
         {
-            var t = At(p,"Label",a,x,y,w,h).gameObject.AddComponent<Text>();
+            var t = At(p,"Label",a,x,y,w,h).gameObject.AddComponent<Caption>();
             t.font = font;
             t.fontSize = size;
+            // Larger text and translations grow only as far as their box allows.
+            if (Options.Text > 1 || Words.On)
+            {
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = Mathf.Min(size,9);
+                t.resizeTextMaxSize = Mathf.RoundToInt(size*Options.Text);
+            }
             t.fontStyle = FontStyle.Bold;
             t.alignment = align;
             t.color = Tint(color);
@@ -140,6 +147,7 @@ namespace Briarwatch
         {
             Overlay=false;
             play.gameObject.SetActive(battle.Playing);
+            shown=null;
             if (menu)
             {
                 menu.gameObject.SetActive(false);
@@ -188,10 +196,33 @@ namespace Briarwatch
                 else c.Bow=true;
             });
             Button(play,"Art",bottomRight,-231,310,126,()=>c.CycleArt=true);
+            Button(play,"Dodge",bottomRight,-92,376,126,()=>c.Dodge=true);
             Button(play,"Ride",bottomLeft,96,368,128,()=>c.Mount=true);
-            Button(play,"Orders",bottomLeft,96,434,128,()=>c.Order=true);
+            var orders=Box(play,new(0,.5f),350,40,356,404,Panel);
+            string[] names={"Charge","Follow","Hold","Advance","Back","Retreat","Division","Shape","Spacing","Fire control","Mounts","Map"};
+            Action[] acts={()=>c.Command=0,()=>c.Command=1,()=>c.Command=2,()=>c.Command=3,()=>c.Command=4,()=>c.Command=5,
+                ()=>c.GroupNext=true,()=>c.Formation=true,()=>c.Spacing=true,()=>c.FireOrder=true,()=>c.RideOrder=true,()=>c.Tactics=true};
+            for(int i=0;i<12;i++) Button(orders,names[i],Top,i%2==0?-87:87,-38-i/2*65,166,acts[i],i<6);
+            orders.gameObject.SetActive(false);
+            Button(play,"Orders",bottomLeft,96,434,128,()=>orders.gameObject.SetActive(!orders.gameObject.activeSelf));
             Button(play,"Sprint",bottomLeft,96,500,128,()=>c.Sprint=!c.Sprint);
             Button(play,"Pause",Vector2.one,-90,-48,128,battle.TogglePause);
+        }
+
+        // The control strip names the keys in use, or the pad's orders while its shoulder is held.
+        string shown;
+        void RefreshHints()
+        {
+            if(!hints) return;
+            var c=battle.Controls;
+            string key=(c.Pad?"p":"k")+c.Commanding+battle.InTown;
+            if(key==shown) return;
+            shown=key;
+            string K(string id,string text)=>c.Name(id)+"   "+text+"        ";
+            hints.text=battle.InTown?(c.Pad?"Left stick   Walk        ":"")+K("Sprint","Run")+K("Ride","Speak, trade or enter")+(c.Pad?"START":"ESC")+"   Pause or leave":
+                c.Commanding?"X  Charge     A  Follow     B  Hold     Y  Advance     RB  Back     RT  Retreat     D-pad  Division, shape, spacing, fire     L3  Mounts     R3  Hold there":
+                (K("Dodge","Dodge")+K("Attack","Strike")+K("Guard","Guard")+K("Heavy","Heavy")+K("Ranged","Ranged")+K("Art","Spell")+K("Spell","Cast")+K("Ride","Ride")+
+                    (c.Pad?"LB   Orders        ":K("Map","Orders"))+(c.Pad?"START":"ESC")+"   Pause").Replace("        ","     ");
         }
 
         public void Refresh()
@@ -207,12 +238,13 @@ namespace Briarwatch
             if (battle.InTown) { RefreshVisit(); return; }
             var player = battle.Player;
             hurt.color = new Color(.92f,.17f,.05f,player.Flash*1.8f);
-            hp.text = $"CAPTAIN    {player.Health} / {player.MaxHealth} HP       {battle.Mana:0} MP";
+            hp.text = $"{(battle.OnExpedition?World.captain:"CAPTAIN")}    {player.Health} / {player.MaxHealth} HP       {battle.Mana:0} MP";
             health.rectTransform.localScale = new((float)player.Health/player.MaxHealth,1,1);
             mana.rectTransform.localScale = new(battle.Mana/100,1,1);
             counts.text = battle.Dummy ? $"PRACTICE    /    TARGET   {battle.Dummy.Health} HP" :
                 $"{battle.Plan.allied.ToString().ToUpperInvariant()}    {battle.Count(Company.Guard)}        /        {battle.Count(Company.Raider)}    {battle.Plan.opposing.ToString().ToUpperInvariant()}";
-            goal.text=battle.Mission;
+            goal.text=battle.Learning?$"Lesson {battle.LessonNumber} of {Skirmish.LessonCount}":battle.Mission;
+            RefreshHints();
             string stance=player.Blocking ? "Guard  "+player.GuardLine : player.Preparing ? "Ready  "+player.ReadyLine :
                 player.Bow ? player.Gear.ranged.ToString() : player.Tool.name;
             string spell=battle.CastTime>0 ? $"Focus {battle.CastTime:0.0}s" : battle.SpellDelay>0 ?
@@ -223,9 +255,10 @@ namespace Briarwatch
             RefreshMap();
             crosshair.text = battle.HitMarker > 0 ? "X" : "+";
             crosshair.color = Tint(battle.HitMarker > 0 ? Accent : Cream);
-            prompt.text = battle.NoticeLeft>0 ? battle.Notice : player.Preparing ?
-                $"Release   /   {battle.ReadyPower:P0}       RMB   Cancel" : player.Mounted ? "E    Dismount" :
-                battle.Handy != null ? "E    " + battle.Handy : battle.CanRide && battle.Horse.Root.gameObject.activeSelf ? "E    Mount Rowan" :
+            string use=battle.Controls.Name("Ride");
+            prompt.text = battle.Learning ? battle.Lesson : battle.NoticeLeft>0 ? battle.Notice : player.Preparing ?
+                $"Release   /   {battle.ReadyPower:P0}       {battle.Controls.Name("Guard")}   Cancel" : player.Mounted ? use+"    Dismount" :
+                battle.Handy != null ? use+"    " + battle.Handy : battle.CanRide && battle.Horse.Root.gameObject.activeSelf ? use+"    Mount Rowan" :
                 battle.Dummy ? "Approach and strike, or aim with the bow" : "";
             occupied.Clear();
             foreach (var pair in markers)

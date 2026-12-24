@@ -46,6 +46,9 @@ namespace Briarwatch
         public SoldierBrain Brain;
         public int Slot;
         public string Dress;
+        // 0 recruit, 1 veteran, 2 elite. Companions carry their number and a name.
+        public int Tier, Champion=-1;
+        public string Title;
         public bool Sheathed;
         public bool Perched { get; private set; }
         public bool Climbing => climb>0;
@@ -57,6 +60,28 @@ namespace Briarwatch
         {
             Perched=true;
             transform.position+=Vector3.up*height;
+        }
+
+        // The captain can take a place on the wall and walk along it.
+        public void Station(Vector3 spot, float height)
+        {
+            body.enabled=false;
+            transform.position=spot+Vector3.up*height;
+            velocity=Vector3.zero;
+            Perched=true;
+        }
+        public void Teleport(Vector3 spot, float yaw)
+        {
+            body.enabled=false;
+            transform.SetPositionAndRotation(spot+Vector3.up*.04f,Quaternion.Euler(0,yaw,0));
+            velocity=Vector3.zero;
+            body.enabled=true;
+        }
+        public void Descend(Vector3 ground)
+        {
+            Perched=false;
+            transform.position=ground+Vector3.up*.04f;
+            body.enabled=true;
         }
 
         public void StartClimb(Vector3 foot, Vector3 landing)
@@ -86,11 +111,14 @@ namespace Briarwatch
         public bool Braced => Gear.weapon == Weapon.Pike && !Mounted && (Blocking || WindingUp);
         public bool Couched => Gear.weapon == Weapon.Pike && Mounted && Speed>7 && !Bow;
 
-        public void Equip(Loadout kit, Armory armory, House house)
+        public void Equip(Loadout kit, Armory armory, House house, string livery=null)
         {
             Gear=kit.Copy();
-            Tool=armory.weapons[(int)Gear.weapon];
-            Cloth=Dress ?? BattlePlan.Color(house);
+            var tool=armory.weapons[(int)Gear.weapon];
+            tool.light=Mathf.RoundToInt(tool.light*Item.Scale(Gear.weaponGrade));
+            tool.heavy=Mathf.RoundToInt(tool.heavy*Item.Scale(Gear.weaponGrade));
+            Tool=tool;
+            Cloth=Dress ?? livery ?? BattlePlan.Color(house);
             if (view!=null)
             {
                 view.Remove();
@@ -152,10 +180,10 @@ namespace Briarwatch
         float comboWindow;
         Vector3 velocity;
 
-        public void Setup(Company team, Role job, Models models, Loadout kit, Armory armory, House house)
+        public void Setup(Company team, Role job, Models models, Loadout kit, Armory armory, House house, string livery=null)
         {
             Team = team;
-            Equip(kit,armory,house);
+            Equip(kit,armory,house,livery);
             Job = job;
             if (job is Role.Archer or Role.Mage or Role.Villager) Shield=0;
             MaxHealth = Health = job switch {
@@ -189,8 +217,17 @@ namespace Briarwatch
                 transform.rotation = Quaternion.RotateTowards(transform.rotation,
                     Quaternion.LookRotation(facing), dt * (Mounted ? 138 : 720));
 
-            if (Perched) return;
+            if (Perched)
+            {
+                Speed=0;
+                if (Job!=Role.Captain || Stagger>0) return;
+                float x=field.RampartStep(Position.x,desired.x*dt*.6f);
+                Speed=Mathf.Abs(x-Position.x)/Mathf.Max(.001f,dt);
+                transform.position=new Vector3(x,transform.position.y,transform.position.z);
+                return;
+            }
             desired *= (Chill>0 ? .54f : 1) * (Haste>0 ? 1.2f : 1) * (!Mounted && Gear.mail==Mail.Plate ? .85f : 1);
+            desired *= field.Footing(Position);
             if (DodgeTime>1.2f) desired=velocity;
             if (Stagger > 0) desired = Vector3.zero;
             if (Mounted) desired *= field.SpeedFactor(Position,desired);

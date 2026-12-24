@@ -7,11 +7,12 @@ namespace Briarwatch
     sealed class FighterView
     {
         readonly Fighter unit;
-        readonly Transform root, torso, swordArm, bow, sword, shield, left, right;
+        readonly Transform root, torso, swordArm, bow, sword, shield, left, right, head, offArm, leftKnee, rightKnee, cape;
+        readonly float lookOut, topple;
         readonly Renderer[] plates;
         readonly Material[] originals;
         readonly Material hit;
-        float stride;
+        float stride, age;
         bool flashing;
         readonly TrailRenderer blade;
         static readonly string[] Skins = { "E0B08C", "C99673", "A8744F", "7C5238", "D9A47E" };
@@ -19,6 +20,9 @@ namespace Briarwatch
         public FighterView(Fighter unit, Models m)
         {
             this.unit = unit;
+            int seed = (unit.GetInstanceID() & 0x7fffffff) / 2;
+            lookOut = seed % 97;
+            topple = new[] { 0f, 55, -60, 170 }[seed % 4];
             root = Node(unit.transform, "Figure", Vector3.zero);
             torso = Node(root, "Chest", Vector3.up * .94f);
             if (unit.Job == Role.Dummy)
@@ -37,60 +41,96 @@ namespace Briarwatch
             {
                 string cloth = unit.Cloth;
                 bool civil = unit.Job == Role.Villager;
-                string skin = Skins[(unit.GetInstanceID() & 0x7fffffff) % Skins.Length];
-                bool hero = unit.Job == Role.Captain;
-                string trim = hero ? Gold : civil ? Hide : unit.Job==Role.Mage ? Bone : Steel;
+                int look = unit.Gear.skin;
+                string skin = Skins[look >= 0 ? look : seed % Skins.Length];
+                string hair = new[] { Hide, "3B2C26", "A8713A", "6B6157" }[unit.Gear.hair >= 0 ? unit.Gear.hair : seed / 5 % 4];
+                bool bare = unit.Job == Role.Captain && !unit.Gear.helm, beard = unit.Gear.beard >= 0 ? unit.Gear.beard == 1 : seed % 3 == 0;
+                string mantle = unit.Gear.cloak > 0 ? Marches.Banners[unit.Gear.cloak - 1] : cloth;
+                bool noble = hero(unit) || unit.Champion >= 0 || unit.Dress != null && !civil;
+                static bool hero(Fighter f) => f.Job == Role.Captain;
+                head = Node(torso, "Head", Vector3.zero);
+                string trim = noble || unit.Tier == 2 ? Gold : civil ? Hide : unit.Job==Role.Mage ? Bone : Steel;
                 string steel = unit.Gear.mail switch { Mail.Plate=>"B6CBD1", Mail.Rune=>"8064B7", Mail.Chain=>"657C8D", _=>Steel };
                 m.Part(torso, cloth, new(0,.24f,0), new(.66f,.65f,.44f),'r');
                 m.Part(torso, Ink, new(0,.02f,0), new(.62f,.11f,.49f),'r');
                 m.Part(torso, trim, new(0,.02f,.24f), new(.13f,.09f,.04f));
                 m.Part(torso, cloth, new(0,-.13f,0), new(.72f,.23f,.54f),'g');
-                m.Part(torso, skin, new(0,.74f,0), new(.4f,.39f,.41f),'r');
-                foreach (int eye in new[] { -1, 1 }) m.Part(torso, Ink, new(.085f*eye,.75f,.2f), new(.05f,.06f,.03f));
+                m.Part(head, skin, new(0,.74f,0), new(.4f,.39f,.41f),'r');
+                foreach (int eye in new[] { -1, 1 }) m.Part(head, Ink, new(.085f*eye,.75f,.2f), new(.05f,.06f,.03f));
                 if (civil)
                 {
                     m.Part(torso, cloth, new(0,-.42f,0), new(.66f,.62f,.52f),'r');
-                    m.Part(torso, Ink, new(0,.63f,.195f), new(.11f,.025f,.03f));
-                    if (unit.Gear.helm) { m.Part(torso, "D0AC52", new(0,.95f,0), new(.78f,.05f,.78f),'r'); m.Part(torso, "D0AC52", new(0,1.05f,0), new(.42f,.22f,.42f),'g'); }
-                    else m.Part(torso, Hide, new(0,.93f,-.03f), new(.46f,.2f,.46f),'g');
+                    m.Part(head, Ink, new(0,.63f,.195f), new(.11f,.025f,.03f));
+                    if (unit.Gear.helm) { m.Part(head, "D0AC52", new(0,.95f,0), new(.78f,.05f,.78f),'r'); m.Part(head, "D0AC52", new(0,1.05f,0), new(.42f,.22f,.42f),'g'); }
+                    else m.Part(head, hair, new(0,.93f,-.03f), new(.46f,.2f,.46f),'g');
+                }
+                else if (bare)
+                {
+                    m.Part(head, hair, new(0,.92f,-.03f), new(.46f,.24f,.47f),'g');
+                    m.Part(head, hair, new(0,.74f,-.17f), new(.42f,.34f,.16f),'g');
                 }
                 else
                 {
-                m.Part(torso, unit.Gear.helm ? steel : Hide, new(0,.86f,0), new(.46f,.2f,.47f),'r');
-                m.Part(torso, trim, new(0,.79f,0), new(.5f,.055f,.51f),'r');
-                m.Part(torso, unit.Job==Role.Mage ? cloth : steel, new(0,.98f,0), new(.44f,.11f,.44f),'g');
-                m.Part(torso, trim, new(0,.76f,.21f), new(.05f,.16f,.055f));
+                m.Part(head, unit.Gear.helm ? steel : hair, new(0,.86f,0), new(.46f,.2f,.47f),'r');
+                m.Part(head, trim, new(0,.79f,0), new(.5f,.055f,.51f),'r');
+                m.Part(head, unit.Job==Role.Mage ? cloth : steel, new(0,.98f,0), new(.44f,.11f,.44f),'g');
+                m.Part(head, trim, new(0,.76f,.21f), new(.05f,.16f,.055f));
                 }
                 m.Part(torso, cloth, new(0,.57f,0), new(.49f,.12f,.5f),'r');
-                if (hero)
+                if (beard) m.Part(head, hair, new(0,.61f,.13f), new(.27f,.2f,.2f),'g');
+                m.Part(head, skin, new(0,.71f,.21f), new(.07f,.1f,.07f));
+                if (!civil && unit.Gear.mail != Mail.Leather)
                 {
-                    m.Part(torso, Gold, new(0,1.11f,-.04f), new(.11f,.28f,.32f),'g',-30);
-                    m.Part(torso, Gold, new(0,1.14f,-.23f), new(.09f,.17f,.34f),'g',32);
-                    m.Part(torso, cloth, new(0,.07f,-.32f), new(.69f,.99f,.09f),'b',12);
-                    m.Part(torso, Gold, new(0,-.38f,-.426f), new(.7f,.038f,.1f),'b',12);
+                    // Chain skirts and plate make armor readable at a distance.
+                    m.Part(torso, steel, new(0,-.14f,0), new(.75f,.2f,.57f),'r');
+                    if (unit.Gear.mail == Mail.Plate) m.Part(torso, steel, new(0,.3f,.05f), new(.6f,.5f,.42f),'g');
+                }
+                if (unit.Tier > 0)
+                    foreach (int s in new[] { -1, 1 })
+                        m.Part(torso, unit.Tier == 2 ? Gold : steel, new(.36f*s,.54f,0), new(.36f,.13f,.46f),'g',0,-14*s);
+                if (unit.Tier == 2 && unit.Gear.helm)
+                    m.Part(head, cloth, new(0,1.16f,-.06f), new(.09f,.34f,.4f),'g',-20);
+                if (noble)
+                {
+                    cape = Node(torso, "Cape", new(0,.52f,-.24f));
+                    m.Part(cape, mantle, new(0,-.48f,-.03f), new(.69f,.96f,.07f));
+                    m.Part(cape, Gold, new(0,-.94f,-.03f), new(.7f,.04f,.08f));
+                }
+                if (hero(unit))
+                {
+                    if (!bare)
+                    {
+                        m.Part(head, Gold, new(0,1.11f,-.04f), new(.11f,.28f,.32f),'g',-30);
+                        m.Part(head, Gold, new(0,1.14f,-.23f), new(.09f,.17f,.34f),'g',32);
+                    }
                     if (unit.Gear.crest!=0)
                         for(int k=-1;k<=1;k+=2)
-                            m.Part(torso,unit.Gear.crest==1?Bone:Ink,new(.2f*k,.06f,-.39f),new(.06f,.8f,.04f),'b',12);
-                    m.Part(torso, Gold, new(0,.18f,-.365f), new(.18f,.18f,.03f),'b',12,45);
+                            m.Part(cape,unit.Gear.crest==1?Bone:Ink,new(.2f*k,-.46f,-.07f),new(.06f,.8f,.04f));
+                    m.Part(cape, Gold, new(0,-.36f,-.08f), new(.18f,.18f,.03f),'b',0,45);
                 }
-                Transform Leg(float x)
+                Transform Leg(float x, out Transform knee)
                 {
                     var leg = Node(root, "Leg", new(x,.85f,0));
-                    m.Part(leg, Ink, new(0,-.26f,0), new(.23f,.52f,.25f),'r');
-                    m.Part(leg, unit.Gear.boots ? Hide : Ink, new(0,-.6f,0), new(.24f,.39f,.26f),'r');
-                    m.Part(leg, Ink, new(0,-.77f,.05f), new(.25f,.16f,.37f));
-                    m.Part(leg, Steel, new(0,-.44f,.085f), new(.25f,.16f,.15f),'g');
+                    m.Part(leg, civil ? Hide : Ink, new(0,-.2f,0), new(.24f,.44f,.26f),'r');
+                    knee = Node(leg, "Knee", new(0,-.41f,0));
+                    m.Part(knee, unit.Gear.boots ? Hide : Ink, new(0,-.17f,0), new(.21f,.4f,.23f),'r');
+                    m.Part(knee, Ink, new(0,-.36f,.05f), new(.22f,.14f,.37f));
+                    if (!civil) m.Part(knee, Steel, new(0,-.02f,.09f), new(.24f,.17f,.15f),'g');
                     return leg;
                 }
-                left = Leg(-.17f);
-                right = Leg(.17f);
+                left = Leg(-.17f, out leftKnee);
+                right = Leg(.17f, out rightKnee);
+                offArm = Node(torso, "Off arm", new(-.4f,.17f,.03f));
+                m.Part(offArm, civil ? cloth : Hide, new(0,-.15f,0), new(.16f,.32f,.18f),'r');
+                m.Part(offArm, skin, new(0,-.33f,0), new(.13f,.13f,.14f),'g');
                 foreach (int sign in new[] { -1, 1 })
                 {
                     m.Part(torso, civil ? cloth : trim, new(.34f*sign,.46f,0), new(.31f,.2f,.44f),'g');
                     m.Part(torso, Ink, new(.36f*sign,.28f,0), new(.17f,.29f,.23f),'r');
                 }
                 swordArm = Node(torso, "Grip", new(.41f,.27f,.05f));
-                m.Part(swordArm, Hide, new(0,-.06f,.16f), new(.16f,.19f,.38f),'b',15);
+                m.Part(swordArm, civil ? cloth : Hide, new(0,-.06f,.14f), new(.17f,.18f,.36f),'r',90);
+                m.Part(swordArm, skin, new(0,-.1f,.33f), new(.13f,.13f,.14f),'g');
                 sword = Node(swordArm, "Blade", new(0,-.12f,.33f));
                 bool pike=unit.Gear.weapon==Weapon.Pike;
                 float len=pike?2.28f:1.16f;
@@ -101,6 +141,8 @@ namespace Briarwatch
                     m.Part(sword,unit.Job==Role.Mage?"+BD8FFF":Steel,new(0,.56f,.92f),
                         new(.24f,.32f,.34f),unit.Gear.weapon==Weapon.Maul?'b':'g',60);
                 else m.Part(sword, Steel, new(0,len*.55f,len*.95f), new(.11f,.26f,.09f),'c',60);
+                if(unit.Gear.weaponGrade>=Grade.Fine)
+                    m.Part(sword,unit.Gear.weaponGrade==Grade.Master?"+BFE9FF":Gold,new(0,len*.29f,len*.5f),new(.03f,len*.86f,.07f),'b',60);
                 blade = Node(sword, "Edge", new(0,len*.5f,len*.9f)).gameObject.AddComponent<TrailRenderer>();
                 blade.sharedMaterial = m.Paint("+FFF6DC");
                 blade.startWidth = .16f; blade.endWidth = 0; blade.time = .1f; blade.emitting = false;
@@ -146,12 +188,22 @@ namespace Briarwatch
                     plates[i].sharedMaterial = flashing ? hit : originals[i];
             }
             stride += dt * unit.Speed * 2.6f;
-            float step = Mathf.Sin(stride) * Mathf.Clamp01(unit.Speed * .4f);
-            root.localPosition = Vector3.up * ((unit.Mounted ? .82f : 0) + .045f * Mathf.Abs(step));
-            root.localRotation = Quaternion.Euler(-88 * Mathf.Max(unit.Fall,Mathf.Min(1,unit.Fallen*3)) - 50 * unit.Flash, 0, 0);
+            float pace = Mathf.Clamp01(unit.Speed * .4f), step = Mathf.Sin(stride) * pace, lift2 = Mathf.Cos(stride) * pace;
+            float clock = lookOut + stride * .3f + (age += dt), breath = Mathf.Sin(clock * 1.7f);
+            root.localPosition = new(0, (unit.Mounted ? .82f : 0) + .045f * Mathf.Abs(step), Mathf.Sin(Mathf.PI * Mathf.Clamp01(unit.Swing)) * .13f);
+            // Bodies fall forward, backward or to a side.
+            var fall = Quaternion.Euler(0, topple, 0);
+            root.localRotation = fall * Quaternion.Euler(-88 * Mathf.Max(unit.Fall,Mathf.Min(1,unit.Fallen*3)), 0, 0) * Quaternion.Inverse(fall) *
+                Quaternion.Euler(-50 * unit.Flash, 0, 0);
             if (unit.Job == Role.Dummy) return;
-            left.localRotation = unit.Mounted ? Quaternion.Euler(-32,0,-28) : Quaternion.Euler(step * 36,0,0);
-            right.localRotation = unit.Mounted ? Quaternion.Euler(-32,0,28) : Quaternion.Euler(-step * 36,0,0);
+            left.localRotation = unit.Mounted ? Quaternion.Euler(-52,0,-28) : Quaternion.Euler(step * 38 - 4,0,0);
+            right.localRotation = unit.Mounted ? Quaternion.Euler(-52,0,28) : Quaternion.Euler(-step * 38 - 4,0,0);
+            float buckle = 70 * Mathf.Sin(Mathf.PI * Mathf.Clamp01(unit.Fall));
+            leftKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : 8 + 58 * Mathf.Max(0,-lift2) + buckle,0,0);
+            rightKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : 8 + 58 * Mathf.Max(0,lift2) + buckle,0,0);
+            float lean = unit.Mounted ? 0 : Mathf.Min(11, unit.Speed * 1.5f);
+            torso.localPosition = Vector3.up * (.94f + .008f * breath);
+            if (cape) cape.localRotation = Quaternion.Euler(7 + Mathf.Min(44, unit.Speed * 5.5f) + 3 * breath + 4 * Mathf.Abs(step), 0, 3 * step);
             bool unarmed = unit.Sheathed || unit.Job == Role.Villager;
             sword.gameObject.SetActive(!unit.Bow && !unarmed);
             bow.gameObject.SetActive(unit.Bow && !unarmed);
@@ -164,11 +216,21 @@ namespace Briarwatch
             if (unit.Preparing) cut=.85f;
             if (side==Line.Left) cut*=-1;
             if (side is Line.High or Line.Thrust) cut=0;
-            torso.localRotation = Quaternion.Euler(0, cut * 27, 0);
+            torso.localRotation = Quaternion.Euler(lean + (unit.Heavy ? 14 : 6) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)), cut * 27 + step * 6, 0);
+            // The head keeps facing forward, and wanders a little at rest.
+            head.localRotation = Quaternion.Euler(-lean * .5f, -cut * 20 - step * 6 + (pace < .1f && t <= 0 ? 14 * Mathf.Sin(clock * .37f) * Mathf.Sin(clock * .23f) : 0), 0);
+            offArm.localRotation = unarmed ? Quaternion.Euler(-10 - step * 34, 0, 0) :
+                unit.Bow ? Quaternion.Euler(-84, 10, 0) : unit.ShieldUp ? Quaternion.Euler(unit.Blocking ? -96 : -62, unit.Blocking ? 34 : 0, 0) :
+                unit.Mounted ? Quaternion.Euler(-58, 20, 0) : Quaternion.Euler(-34 - step * 24, 14, 0);
             float draw = Mathf.Clamp01(unit.Cooldown * 2);
             bow.localRotation = Quaternion.Euler(0,0,unit.Gear.ranged==Launcher.Crossbow ? 90 : -15 * draw);
             float lift=unit.Preparing ? 1 : t>0 ? 1-Mathf.Clamp01(t*2.4f) : 0;
-            if(!unit.Bow && (unit.Couched || side==Line.Thrust))
+            if(unarmed)
+            {
+                swordArm.localPosition=new(.41f,.2f,.03f);
+                swordArm.localRotation=Quaternion.Euler(76+step*30,0,0);
+            }
+            else if(!unit.Bow && (unit.Couched || side==Line.Thrust))
             {
                 swordArm.localRotation=Quaternion.Euler(30,0,0);
                 swordArm.localPosition=new(.3f,.27f,.05f-lift*.36f+Mathf.Sin(Mathf.PI*t)*.46f);

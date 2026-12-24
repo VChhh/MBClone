@@ -1,0 +1,276 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Briarwatch
+{
+    public enum Law { None, Levy, Markets, Justice }
+    [Flags] public enum Works { None=0, Market=1, Granary=2, Barracks=4, Walls=8 }
+    public enum Shop { None, Smithy, Weavery, Winery }
+
+    // A trading party the player owns. It walks between friendly towns and pays on arrival.
+    [Serializable]
+    public sealed class Convoy
+    {
+        public int at, to, road;
+    }
+
+    // Ruling and trade: buildings, governors, land grants, laws, feasts, rebellion, workshops and caravans.
+    public sealed partial class Marches
+    {
+        static int[] Nobody()=>new[]{-1,-1,-1,-1,-1,-1,-1,-1,-1};
+        public int[] grant=Nobody(), governor=Nobody();
+        public int[] works=new int[9], rising=new int[9], ready=new int[9];
+        public Law law;
+        public int lawDay, hostDay, feast=-1, feastEnds, feasted=-1;
+        public int[] glut=new int[54];
+        public int[] pleas={0,0,0};
+        public int[] shops=new int[9];
+        public List<Convoy> convoys=new();
+
+        public bool Ruler=>side==House.Free || marshal;
+        public bool Rules(int site)=>places[site].owner==side && (Ruler || fief[site]);
+        public bool Built(int site,Works w)=>(works[site]&(int)w)!=0;
+        // Garrison the settlement grows to by itself, and the most it can hold.
+        public int Quarters(int site)=>(places[site].type switch {SiteType.Village=>11,SiteType.Town=>16,_=>22})+
+            (Built(site,Works.Barracks)?6:0)+(law==Law.Levy && places[site].owner==side?4:0);
+        public int Wealth(int site)=>Built(site,Works.Market)?6:4;
+
+        public int Yield(int site)
+        {
+            var p=places[site];
+            if(p.owner!=side) return 0;
+            int n=p.prosperity*(tax+(fief[site]?2:0))+(Built(site,Works.Granary)?3:0)+(governor[site]>=0?2+heroes[governor[site]].level/3:0);
+            if(grant[site]>=0) n/=2;
+            return law==Law.Justice?n*4/5:n;
+        }
+        public int Income
+        {
+            get
+            {
+                int n=0;
+                for(int i=0;i<9;i++) n+=Yield(i)+Takings(i);
+                return n;
+            }
+        }
+
+        // Every change of owner goes through here, so grants and governors never outlive it.
+        void Change(int site,House to,int men)
+        {
+            var p=places[site];
+            bool kept=p.owner==to;
+            p.owner=to;p.troops=men;
+            if(kept) return;
+            fief[site]=false;grant[site]=-1;rising[site]=0;
+            if(governor[site]>=0){heroes[governor[site]].rest=2;governor[site]=-1;}
+        }
+
+        public static int WorkCost(Works w)=>w switch {Works.Market=>120,Works.Granary=>90,Works.Barracks=>110,_=>150};
+        public static string WorkUse(Works w)=>w switch {
+            Works.Market=>"more prosperity",Works.Granary=>"+3 crowns a day",Works.Barracks=>"six more defenders",_=>"a stronger gate"};
+        public bool Fits(int site,Works w)=>w!=Works.Walls || places[site].type==SiteType.Keep;
+        public void Build(int site,Works w)
+        {
+            if(!Rules(site)){message="Only a ruler or the holder of a fief can build here.";return;}
+            if(rising[site]!=0){message=$"The builders are busy until day {ready[site]}.";return;}
+            if(Built(site,w) || !Fits(site,w)){message="There is nothing more to build there.";return;}
+            if(!Pay(WorkCost(w))) return;
+            rising[site]=(int)w;ready[site]=day+5;
+            message=$"{w}: work has begun in {places[site].name}. Ready on day {ready[site]}.";
+        }
+
+        // A governing companion stays behind instead of marching with the company.
+        public void Appoint(int site)
+        {
+            if(!Rules(site)){message="Only a ruler or the holder of a fief can appoint a governor.";return;}
+            int next=governor[site]+1;
+            while(next<4 && !(Has(next) && Array.IndexOf(governor,next)<0)) next++;
+            governor[site]=next<4?next:-1;
+            message=next<4?Notables.Name(Notables.Companion+next)+" now governs "+places[site].name+".":"Nobody governs "+places[site].name+".";
+        }
+
+        public void Grant(int site,int lord)
+        {
+            if(!Ruler){message="Only a ruler can grant land.";return;}
+            if((uint)lord>=lords.Length || lords[lord].house!=side || places[site].owner!=side || grant[site]>=0 || Capital(site)){message="That land cannot be granted.";return;}
+            grant[site]=lord;fief[site]=false;
+            foreach(var l in lords) if(l.house==side && l!=lords[lord]) l.favor-=3;
+            lords[lord].favor+=25;
+            message=$"{places[site].name} now belongs to {lords[lord].name}.   +25 favor";
+            Tell(lords[lord].name+" was granted "+places[site].name+".");
+        }
+
+        public static string LawUse(Law l)=>l switch {
+            Law.Levy=>"larger garrisons, less goodwill",Law.Markets=>"cheaper goods at home",Law.Justice=>"growing goodwill, a fifth less income",_=>"no special law"};
+        public void Decree()
+        {
+            if(!Ruler){message="Only a ruler can set the law.";return;}
+            if(day<lawDay){message=$"The council will not change the law again before day {lawDay}.";return;}
+            law=(Law)(((int)law+1)%4);lawDay=day+8;
+            message="New law: "+law+", "+LawUse(law)+".";
+        }
+
+        public void Host()
+        {
+            if(!Rules(here) || Site.type==SiteType.Village){message="Hold a feast in a town or keep that you rule.";return;}
+            if(day<hostDay){message=$"Everyone is still full. Wait until day {hostDay}.";return;}
+            if(cargo[(int)TradeGood.Wine]<2){message="A feast needs two loads of wine.";return;}
+            if(!Pay(100)) return;
+            cargo[(int)TradeGood.Wine]-=2;hostDay=day+15;renown+=4;morale=Mathf.Min(100,morale+15);
+            foreach(var l in lords) if(l.house==side && l.held==0) l.favor+=8;
+            Tell("You held a feast in "+Site.name+".");
+            Advance();
+            message="The feast lasted until morning.   +8 favor with your lords, +4 renown";
+        }
+        public bool Feasting=>feast==here && day<=feastEnds && feasted!=feastEnds && Safe;
+        public void Attend()
+        {
+            if(!Feasting) return;
+            feasted=feastEnds;renown++;morale=Mathf.Min(100,morale+8);
+            var host=Site.owner;
+            foreach(var l in lords) if(l.house==host && l.held==0) l.favor+=5;
+            Advance();
+            message="You were seen, fed and argued with.   +5 favor with the lords of House "+host;
+        }
+
+        void Reign()
+        {
+            for(int i=0;i<9;i++)
+            {
+                if(rising[i]!=0 && day>=ready[i])
+                {
+                    works[i]|=rising[i];
+                    if((Works)rising[i]==Works.Market) places[i].prosperity=Mathf.Min(Wealth(i),places[i].prosperity+1);
+                    Tell($"{(Works)rising[i]} finished in {places[i].name}.");
+                    rising[i]=0;
+                }
+                if((day+i)%9==0) places[i].prosperity=Mathf.Clamp(places[i].prosperity+1,1,Mathf.Max(places[i].prosperity,Wealth(i)));
+                if(day%4==0 && places[i].owner==side && law==Law.Justice) Favor(i,1);
+                if(day%4==0 && places[i].owner==side && law==Law.Levy) Favor(i,-1);
+            }
+            for(int i=0;i<glut.Length;i++) glut[i]-=Math.Sign(glut[i]);
+            if(day%12==0) for(int i=0;i<3;i++) pleas[i]=Mathf.Max(0,pleas[i]-1);
+            if(day>feastEnds) feast=-1;
+            if(day%15==0)
+            {
+                int host=day/15%3;
+                if(places[capitals[host]].owner!=House.Free)
+                {
+                    feast=capitals[host];feastEnds=day+4;
+                    Tell("House "+places[feast].owner+" holds a feast in "+places[feast].name+" until day "+feastEnds+".");
+                }
+            }
+            if(Ruler && day%6==0) Loyalty();
+            Trading();
+        }
+
+        // Lords without land grow restless under a ruler. The unhappiest leave, with any land they hold.
+        void Loyalty()
+        {
+            for(int i=0;i<lords.Length;i++)
+            {
+                var l=lords[i];
+                if(l.house!=side || i==spouse) continue;
+                if(Array.IndexOf(grant,i)<0) l.favor--;
+                if(l.favor==-9) Tell(l.name+" is restless and speaks against you.");
+                if(l.favor>-12) continue;
+                var to=side!=House.Thorn && AtWar(side,House.Thorn)?House.Thorn:side==House.Ash?House.Tide:House.Ash;
+                l.house=to;l.favor=-20;l.follow=0;
+                string land="";
+                for(int s=0;s<9;s++) if(grant[s]==i){Change(s,to,places[s].troops);land=" with "+places[s].name;}
+                Tell($"{l.name} rebelled and joined House {to}{land}.");
+            }
+        }
+
+        // Trade.
+        static readonly int[] worth={12,23,34,17,20,40};
+        public static readonly int Goods=worth.Length;
+        public static bool Exports(int site,SiteType type,int item)=>item<3?(int)type==(item+1)%3:
+            item==3?site is 2 or 6:item==4?site is 0 or 4:site is 5 or 7;
+        public int Load { get { int n=0; foreach(int c in cargo) n+=c; return n; } }
+        public int Wagons=>24+Size/2+craft[1]*4;
+
+        public int Takings(int site)
+        {
+            if(shops[site]==0 || Hostile(places[site].owner)) return 0;
+            bool suited=(Shop)shops[site]==(site switch {0=>Shop.Weavery,4=>Shop.Smithy,_=>Shop.Winery});
+            return 6+places[site].prosperity+(suited?4:0);
+        }
+        public const int ShopCost=260, ConvoyCost=220;
+        public void OpenShop(Shop kind)
+        {
+            if(Site.type!=SiteType.Town || !Safe){message="Buy a workshop in a friendly town.";return;}
+            if(shops[here]!=0){crowns+=ShopCost/2;shops[here]=0;message="You sold the workshop for "+ShopCost/2+" crowns.";return;}
+            if(!Pay(ShopCost)) return;
+            shops[here]=(int)kind;message=$"The {kind.ToString().ToLowerInvariant()} is yours. It earns about {Takings(here)} crowns a day.";
+        }
+        int NextTown(int from)
+        {
+            for(int k=1;k<=2;k++)
+            {
+                int to=capitals[(Array.IndexOf(capitals,from)+k+3)%3];
+                if(to!=from && !Hostile(places[to].owner)) return to;
+            }
+            return -1;
+        }
+        public void Outfit()
+        {
+            if(Site.type!=SiteType.Town || !Safe){message="Caravans set out from friendly towns.";return;}
+            if(convoys.Count>=2){message="Two caravans are as many as you can manage.";return;}
+            int to=NextTown(here);
+            if(to<0){message="There is no second friendly town to trade with. Buy a truce first.";return;}
+            if(!Pay(ConvoyCost)) return;
+            convoys.Add(new Convoy{at=here,to=to});
+            message="Your caravan left for "+places[to].name+".";
+        }
+        void Trading()
+        {
+            for(int i=convoys.Count-1;i>=0;i--)
+            {
+                var c=convoys[i];
+                if(c.at==c.to || Hostile(places[c.to].owner))
+                {
+                    int next=Capital(c.at)?NextTown(c.at):Nearest(c.at,s=>Capital(s) && !Hostile(places[s].owner));
+                    if(next<0) continue;
+                    c.to=next;c.road=0;
+                }
+                var d=Distances(c.to);
+                for(int s=0;s<9;s++) if(Linked(c.at,s) && d[s]<d[c.at]){c.at=s;break;}
+                c.road++;
+                if(EnemyNear(c.at) && Chance(200+i)<14){Tell("Raiders took your caravan near "+places[c.at].name+".");convoys.RemoveAt(i);continue;}
+                if(c.at!=c.to) continue;
+                int gain=22+c.road*9+places[c.at].prosperity*3+craft[1]*3;
+                crowns+=gain;Tell($"Your caravan reached {places[c.at].name} and earned {gain} crowns.");
+            }
+        }
+
+        // Captured soldiers can join the company, one a day at first and more with leadership.
+        public int enlistDay, enlisted;
+        public void Enlist()
+        {
+            if(captives==0){message="You hold no prisoners.";return;}
+            if(Size>=50){message="The company is full.";return;}
+            if(enlistDay!=day){enlistDay=day;enlisted=0;}
+            if(enlisted>craft[0]){message="No more of them are willing today.";return;}
+            if(!Pay(6)) return;
+            captives--;enlisted++;troops[0]++;morale=Mathf.Max(0,morale-3);
+            message="A prisoner took your colors. The others are not pleased.   -3 morale";
+        }
+
+        bool Governed()
+        {
+            foreach(var a in new[]{grant,governor,works,rising,ready,shops}) if(a?.Length!=9) return false;
+            if(pleas?.Length!=3 || !Enum.IsDefined(typeof(Law),law)) return false;
+            if(cargo.Length<Goods) Array.Resize(ref cargo,Goods);
+            if(glut?.Length!=54) glut=new int[54];
+            for(int i=0;i<9;i++)
+            {
+                if(grant[i]>=lords.Length || governor[i]>3 || (uint)shops[i]>3) return false;
+                if(governor[i]>=0 && !Has(governor[i])) governor[i]=-1;
+            }
+            convoys??=new();
+            convoys.RemoveAll(c=>c==null || (uint)c.at>8 || (uint)c.to>8);
+            return feast<9;
+        }
+    }
+}

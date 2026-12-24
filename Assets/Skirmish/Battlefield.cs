@@ -12,6 +12,7 @@ namespace Briarwatch
         readonly System.Random rng = new(421);
         public Vector3 Center { get; }
         public const float Radius = 29;
+        float bound = Radius;
         float Range(float min, float max) => Mathf.Lerp(min, max, (float)rng.NextDouble());
 
         public Battlefield(Terrain terrain, Models models)
@@ -135,6 +136,7 @@ namespace Briarwatch
         public Vector3 Point(float x, float z) => Ground(Center + new Vector3(x,0,z));
         public Vector3 Ground(Vector3 p)
         {
+            if (indoors) { p.y = floorLevel; return p; }
             p.y = terrain.SampleHeight(p) + terrain.transform.position.y;
             return p;
         }
@@ -149,7 +151,7 @@ namespace Briarwatch
         {
             Vector3 d = p - Center;
             d.y = 0;
-            return Ground(Center + Vector3.ClampMagnitude(d, Radius));
+            return Ground(Center + Vector3.ClampMagnitude(d, bound));
         }
     }
 }

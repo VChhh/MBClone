@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Briarwatch
 {
     public enum SiteType { Town, Village, Keep }
-    public enum TradeGood { Grain, Iron, Silk }
-    public enum Operation { Patrol, Claim, Guard }
+    public enum TradeGood { Grain, Iron, Silk, Timber, Salt, Wine }
+    public enum Operation { Patrol, Claim, Guard, Meet, Bout, Raid, Ambush, Lair, Rescue, Sally, Sortie }
     [Serializable]
     public sealed class Settlement
     {
@@ -23,11 +23,11 @@ namespace Briarwatch
     public sealed partial class Marches
     {
         public int version=1, day=1, here, crowns=240, renown, xp, level=1, talents, drill, captives;
-        public int courier=-1, due, tax=1, merchant, opposition=5, morale=85, wins;
+        public int courier=-1, due, tax=1, merchant, morale=85, wins;
         public bool scout, healer, marshal;
         public string message="Serve the Tide. Recover the three keeps and unite the valley.";
         public int[] peaceUntil={0,0,0};
-        public int[] cargo={6,0,0};
+        public int[] cargo={6,0,0,0,0,0};
         public int[] purchased={1,1,1};
         public Art art;
         public Loadout gear=new();
@@ -40,18 +40,20 @@ namespace Briarwatch
             new("Starfall",SiteType.Keep,House.Ash,16)
         };
         public Settlement Site=>places[here];
-        public Region Country=>(Region)(here%3);
+        public Region Country=>here==3?Region.Ford:(Region)(here%3);
+        // Weather lasts two days. The high keep at Starfall gets snow instead of rain.
+        public Weather Sky=>((day/2*5+here*3)%9) switch {1 or 6=>here==8?Weather.Snow:Weather.Rain,4=>Weather.Fog,_=>Weather.Clear};
         public Hour Clock=>(Hour)(day%3);
         public int Size=>troops.Total+1;
         public int Wages=>Mathf.Max(1,troops.Total/2+troops.riders+troops.mystics);
-        public bool Home=>Site.owner==House.Tide;
-        public bool Safe=>Home || peaceUntil[(int)Site.owner]>day;
+        public bool Home=>Site.owner==side;
+        public bool Safe=>!Hostile(Site.owner);
         public int Holds
         {
             get
             {
                 int n=0;
-                foreach(var s in places) if(s.owner==House.Tide && s.type==SiteType.Keep)n++;
+                foreach(var s in places) if(s.owner==side && s.type==SiteType.Keep)n++;
                 return n;
             }
         }
@@ -67,62 +69,60 @@ namespace Briarwatch
             return false;
         }
 
-        void Advance()
+        bool away;
+
+        void Upkeep()
         {
-            day++;
             int required=(Size+11)/12;
             bool fed=cargo[0]>=required;
             cargo[0]=Mathf.Max(0,cargo[0]-required);
-            morale=Mathf.Clamp(morale+(fed?4:-12),0,100);
+            morale=Mathf.Clamp(morale+(fed?4+craft[0]:-12),0,100);
             if(!fed) message="Short rations. Buy grain at the market to restore morale.";
             if(morale<24)
             {
                 for(int i=0;i<4;i++) if(troops[i]>0){troops[i]--;break;}
                 message="Low morale. A soldier left to find food.";
             }
-            int income=0;
-            foreach(var p in places)
-            {
-                p.stock=Mathf.Min(12,p.stock+1);
-                if(p.owner==House.Tide) income+=p.prosperity*tax;
-                else if(day%4==0) p.troops=Mathf.Min(30,p.troops+1);
-            }
-            crowns+=income-Wages;
+            crowns+=Income-Wages;
             if(crowns<0)
             {
                 crowns=0;
                 for(int i=0;i<4;i++) if(troops[i]>0){troops[i]--;break;}
                 message="Insufficient wages. A soldier deserted.";
             }
-            merchant=(merchant+1)%places.Length;
-            opposition=(opposition+places.Length-1)%places.Length;
-            if(day%5==0 && places[opposition].owner==House.Tide && opposition!=0 && peaceUntil[1]<=day)
+        }
+
+        void Advance()
+        {
+            day++;
+            if(!away) Upkeep();
+            foreach(var p in places)
             {
-                var fort=places[opposition];
-                fort.troops-=Mathf.Max(1,4+tax);
-                if(fort.troops<=0)
-                {
-                    fort.owner=House.Thorn;
-                    fort.troops=6;
-                    message=fort.name+" has fallen. Retake it.";
-                }
-                else message=fort.name+" repelled a raid.";
+                p.stock=Mathf.Min(12,p.stock+1);
             }
+            if(day%4==0) for(int i=0;i<9;i++)
+                if(i!=camp) places[i].troops=Mathf.Max(places[i].troops,Mathf.Min(Quarters(i),places[i].troops+(governor[i]>=0?2:1)));
+            for(int i=0;i<4;i++) if(heroes[i].rest>0) heroes[i].rest--;
+            merchant=(merchant+1)%places.Length;
+            Reign();
+            MarchLords();
+            Blockade();
             Expire();
             if(courier>=0 && day>due){courier=-1; message="The dispatch expired.";}
         }
 
         public void Travel(int to)
         {
+            if(foe>=0){message=lords[foe].name+" blocks your way. Fight, pay or slip past.";return;}
+            if(ambush>0 || sortie){message="Deal with the attackers first.";return;}
+            if(prisoner>=0){message="First decide what to do with "+lords[prisoner].name+".";return;}
             if(to==here){message="Rested for a day.";Advance();return;}
             if(!Linked(here,to)){message="Choose a location connected by a road.";return;}
-            here=to;
+            here=to;camp=-1;engines=0;making=0;
             message="Arrived at "+Site.name+".";
             Advance();
-            if(here==courier)
-            {
-                courier=-1;crowns+=90;Gain(55);message="Dispatch delivered. Earned 90 crowns and 55 XP.";
-            }
+            Road();
+            if(ambush==0) Arrive();
         }
 
         public void Dispatch()
@@ -134,9 +134,9 @@ namespace Briarwatch
 
         public int Price(int item)
         {
-            int basePrice=12+item*11;
-            if((int)Site.type==(item+1)%3)basePrice-=7;
-            return Mathf.Max(3,basePrice+(day+here*5+item*3)%7-(merchant==here?3:0)-Mathf.Clamp(standing[here]/10,0,3));
+            int basePrice=worth[item]-glut[here*6+item]-(law==Law.Markets && Home?3:0);
+            if(Exports(here,Site.type,item))basePrice-=7;
+            return Mathf.Max(3,basePrice+(day+here*5+item*3)%7-(merchant==here?3:0)-Mathf.Clamp(standing[here]/10,0,3)-Mathf.Min(3,craft[1]));
         }
 
         bool Pay(int cost)
@@ -151,13 +151,17 @@ namespace Briarwatch
             if(buy)
             {
                 if(Site.stock<1){message="The market needs a day to restock.";return;}
+                if(Load>=Wagons){message="Your wagons are full.";return;}
                 if(!Pay(price))return;
+                glut[here*6+item]=Mathf.Max(-8,glut[here*6+item]-1);
                 cargo[item]++;Site.stock--;message="Purchased "+(TradeGood)item+".";
             }
             else
             {
                 if(cargo[item]<1){message="None in inventory.";return;}
-                cargo[item]--;crowns+=Mathf.Max(1,price-2);message="Sold "+(TradeGood)item+".";
+                cargo[item]--;crowns+=Mathf.Max(1,price-2);
+                glut[here*6+item]=Mathf.Min(16,glut[here*6+item]+1);
+                message="Sold "+(TradeGood)item+".";
             }
         }
 
@@ -192,27 +196,33 @@ namespace Briarwatch
         public void Diplomacy(House house)
         {
             int i=(int)house;
+            if(house==side || house==House.Free) return;
             if(peaceUntil[i]>day){peaceUntil[i]=0;message="Hostilities resumed.";return;}
-            if(!Pay(70))return;
-            peaceUntil[i]=day+8;message="Truce with "+house+" for eight days.";
+            if(!Pay(TruceCost(house)))return;
+            pleas[i]++;peaceUntil[i]=day+8;message="Truce with "+house+" for eight days.";
         }
+
+        // Each truce bought recently makes the next one dearer.
+        public int TruceCost(House house)=>70+45*pleas[(int)house];
 
         public void Govern()
         {
             if(!marshal)
             {
                 if(renown<30){message="Earn 30 renown in battle to become marshal.";return;}
-                marshal=true;message="You now govern the Tide holdings.";return;
+                marshal=true;message="You now govern your house's holdings.";return;
             }
             tax=tax%3+1;
-            message="Tax rate "+tax+". Higher taxes draw larger raids.";
+            if(tax>1) for(int i=0;i<9;i++) if(places[i].owner==side) Favor(i,-2);
+            message="Tax rate "+tax+". Higher taxes raise income but cost 2 standing everywhere.";
         }
 
         public void Fortify()
         {
-            if(!Home){message="Only Tide settlements can be improved.";return;}
-            if(!Pay(65))return;
-            Site.troops+=4;Site.prosperity++;message="Added four defenders and one prosperity.";
+            if(!Home){message="Only settlements of your own side can be improved.";return;}
+            if(Site.troops>=Quarters(here)+8){message="There is no room for more defenders here.";return;}
+            if(!Pay(45))return;
+            Site.troops+=4;message="Added four defenders.";
         }
 
         public void Ransom()
@@ -226,9 +236,8 @@ namespace Briarwatch
             int flag=1<<index;
             if((purchased[slot]&flag)==0 && !Pay(25+index*15))return;
             purchased[slot]|=flag;
-            if(slot==0)gear.weapon=(Weapon)index;
-            else if(slot==1)gear.ranged=(Launcher)index;
-            else gear.mail=(Mail)index;
+            Unload(gear,slot,true);
+            Wear(gear,new Item(slot,index,Grade.Plain));
             message="Equipment changed.";
         }
 
@@ -242,60 +251,155 @@ namespace Briarwatch
         {
             if(talents<=0){message="Gain a level to earn a talent.";return;}
             talents--;
-            switch(stat){case 0: gear.power++;break;case 1:gear.skill++;break;case 2:gear.focus++;break;default:gear.riding++;break;}
+            switch(stat){case 0: gear.power++;break;case 1:gear.skill++;break;case 2:gear.focus++;break;case 3:gear.riding++;break;default:craft[stat-4]++;break;}
             message="Talent learned.";
         }
 
         public bool Plan(Operation op,BattlePlan plan)
         {
+            if(prisoner>=0){message="First decide what to do with "+lords[prisoner].name+".";return false;}
+            if(ambush>0 && op!=Operation.Ambush || sortie && op!=Operation.Sortie){message="Deal with the attackers first.";return false;}
+            if(op==Operation.Ambush && ambush<=0 || op==Operation.Sortie && !sortie){message="Nobody is attacking you.";return false;}
+            if(op==Operation.Lair && Job(Errand.Lair)==null || op==Operation.Rescue && Job(Errand.Rescue)==null){message="You have no such work here.";return false;}
+            if(op==Operation.Sally && (foe<0 || !Home || Site.type!=SiteType.Keep)){message="Nobody is before your walls.";return false;}
+            if(foe>=0 && op is not (Operation.Meet or Operation.Sally)){message=lords[foe].name+" blocks your way.";return false;}
+            if(op==Operation.Meet && foe<0) foe=EnemyHere();
+            if(op==Operation.Meet && foe<0){message="No hostile lord is here.";return false;}
             if(op==Operation.Claim && Safe){message="Choose hostile territory without a truce.";return false;}
-            if(op==Operation.Guard && !Home){message="Defend a Tide settlement.";return false;}
-            plan.goal=op==Operation.Guard?Goal.Defend:op==Operation.Claim?
-                Site.type==SiteType.Keep?Goal.Siege:Goal.Control:Goal.Rout;
-            plan.deploy=drilled;plan.formation=formation;plan.friendlyFire=false;plan.manualBlock=false;
+            if(op==Operation.Guard && !Home){message="Defend a settlement of your own side.";return false;}
+            if(op==Operation.Raid && (Home || Site.type!=SiteType.Village)){message="Only another house's village can be raided.";return false;}
+            if(op==Operation.Bout && !Tournament){message="No tournament is being held here today.";return false;}
+            bool meeting=op is Operation.Meet or Operation.Sally, small=op is Operation.Lair or Operation.Rescue;
+            // A lord who attacks a friendly keep has to storm its walls.
+            plan.goal=op==Operation.Bout?Goal.Duel:op==Operation.Guard || op==Operation.Meet && Home?
+                Site.type==SiteType.Keep?Goal.Hold:meeting?Goal.Rout:Goal.Defend:
+                op==Operation.Claim?Site.type==SiteType.Keep?Goal.Siege:Goal.Control:Goal.Rout;
+            plan.deploy=drilled && op!=Operation.Bout;plan.formation=formation;plan.friendlyFire=false;plan.manualBlock=false;
+            plan.arena=op==Operation.Bout;
             plan.captain=gear.Copy();
             if(scout){plan.captain.skill+=2;plan.captain.riding+=2;}
             if(sage)plan.captain.focus+=3;
-            plan.friends=troops.Copy();
-            plan.region=Country;
-            plan.hour=Clock;
-            plan.allied=House.Tide;
-            plan.opposing=Home?House.Thorn:Site.owner;
-            int n=op==Operation.Claim?Site.troops:Mathf.Clamp(4+level+day/5,5,32);
-            int riders=n/6, archers=n/4, mages=n/8;
-            plan.enemies=new Roster(n-riders-archers-mages,archers,riders,mages);
-            plan.waves=op==Operation.Guard?1:0;
-            plan.difficulty=level>=5?Temper.Elite:Temper.Veteran;
+            plan.friends=op==Operation.Lair?Detachment(8,false):op==Operation.Rescue?Detachment(4,false):troops.Copy();
+            bool streets=op==Operation.Rescue || Site.type!=SiteType.Keep && op is Operation.Claim or Operation.Guard or Operation.Raid;
+            plan.region=streets?Region.Hamlet:Country;
+            plan.hour=small || op==Operation.Sortie?Hour.Night:Clock;
+            plan.weather=Sky;
+            plan.harm=Harm;
+            plan.engines=op==Operation.Claim?Siegeworks:Engines.All;
+            plan.gate=Built(here,Works.Walls)?1.3f:1;
+            plan.livery=Shade(House.Free);
+            plan.captain.cloak=banner+1;
+            plan.allied=side;
+            plan.opposing=meeting?lords[foe].house:Rival(here);
+            int n=op==Operation.Sally?lords[foe].men*6/7:meeting?lords[foe].men:op==Operation.Ambush?ambush:op==Operation.Sortie?Site.troops/2+1:
+                op==Operation.Lair?Mathf.Clamp(6+level,7,16):op==Operation.Rescue?Mathf.Clamp(4+level/2,5,9):op==Operation.Claim?Site.troops:op==Operation.Raid?Mathf.Max(4,Site.troops):Mathf.Clamp(4+level+day/5,5,32);
+            // Storming walls takes numbers.
+            if(op==Operation.Guard && plan.goal==Goal.Hold) n+=n/4;
+            // Lords of the owner's side help to hold a settlement.
+            if(op==Operation.Claim) foreach(int i in LordsAt(here)) if(lords[i].house==Site.owner) n+=lords[i].men/2;
+            plan.enemies=Army(plan.opposing,Mathf.Clamp(Odds(n),3,50));
+            plan.waves=op==Operation.Bout?2:op==Operation.Guard && plan.goal==Goal.Defend?1:0;
+            plan.difficulty=trial==Temper.Recruit?Temper.Recruit:trial==Temper.Elite || level>=6?Temper.Elite:Temper.Veteran;
+            plan.heroes.Clear();
+            aid=null;helper=-1;garrison=0;
+            if(op!=Operation.Bout)
+            {
+                for(int i=0;i<4;i++) if(Fit(i)) plan.heroes.Add((i,heroes[i]));
+                if(!small) Muster(plan,op is Operation.Patrol or Operation.Raid or Operation.Ambush,op==Operation.Guard || meeting && Home);
+            }
             return true;
         }
 
-        public void Finish(Operation op,bool won,int kills,int prisoners,Roster losses)
+        // fell: the captain was struck down, rather than leaving the field.
+        public void Finish(Operation op,bool won,int kills,int prisoners,Roster losses,bool fell=false)
         {
+            if(op==Operation.Bout){Medal(won,Mathf.Min(3,kills));return;}
             morale=Mathf.Clamp(morale+(won?12:-15),0,100);
-            int rescued=healer?1:0;
+            int rescued=(healer?1:0)+craft[2],others=0;
             for(int i=0;i<4;i++)
             {
                 int dead=losses[i];
-                if(rescued>0 && dead>0){rescued--;dead--;}
+                if(aid!=null && aid[i]>0)
+                {
+                    int mine=Mathf.RoundToInt(dead*(float)troops[i]/(troops[i]+aid[i]));
+                    others+=dead-mine;
+                    dead=mine;
+                }
+                int saved=Mathf.Min(rescued,dead);
+                rescued-=saved;dead-=saved;
                 troops[i]=Mathf.Max(0,troops[i]-dead);
             }
+            Mourn(others);
+            int beaten=foe;
             if(won)
             {
-                int bounty=55+10*kills;
-                crowns+=bounty;captives+=prisoners;wins++;renown+=10;
-                Gain(45+12*kills);drill+=warden?3:2;Fought();Favor(here,3);
-                if(op==Operation.Claim){Site.owner=House.Tide;Site.troops=5;}
+                int purse=55+10*kills;
+                crowns+=purse;captives+=prisoners;wins++;renown+=10;
+                Gain(45+12*kills);drill+=warden?3:2;Fought();Schooling(kills);
+                if(op is Operation.Patrol or Operation.Guard or Operation.Lair) Favor(here,3);
+                if(helper>=0){lords[helper].favor+=6;lords[helper].deeds++;}
+                foreach(var c in contracts)
+                    if(c.target==here && (c.kind==Errand.Lair && op==Operation.Lair || c.kind==Errand.Rescue && op==Operation.Rescue)) c.done=true;
+                string found=Spoils(kills+4,op==Operation.Meet);
+                message=$"Victory   /   +{purse} crowns   +10 renown   +{(warden?3:2)} training   /   {found}";
+                if(op==Operation.Claim)
+                {
+                    Conquer();
+                    if(fief[here]) message+="   /   Granted to you as a fief";
+                }
                 if(op==Operation.Guard) Site.troops+=2;
-                message=$"Victory   /   +{bounty} crowns   +10 renown   +{(warden?3:2)} training";
+                if(op==Operation.Raid) Pillage();
+                if(op==Operation.Sortie){Site.troops=Mathf.Max(2,Site.troops-Site.troops/2);sortie=false;}
+                if(op==Operation.Rescue) bounty[(int)Site.owner]+=30;
+                if(op is Operation.Meet or Operation.Sally && beaten>=0)
+                {
+                    foreach(var c in contracts) if(c.kind==Errand.Rival && c.target==beaten) c.done=true;
+                    Take(lords[beaten]);lords[beaten].at=here;prisoner=beaten;foe=-1;quietUntil=day+3;
+                    Tell("You defeated "+lords[beaten].name+" near "+Site.name+".");
+                }
             }
             else
             {
                 crowns=Mathf.Max(0,crowns-40);
-                if(op==Operation.Guard && here!=0)Site.owner=House.Thorn;
-                here=0;message="Defeated. The survivors regrouped in Saltmere.";
+                if(op==Operation.Guard && !Capital(here)) Change(here,Rival(here),6);
+                if(op==Operation.Ambush) LoseWagon();
+                ambush=0;sortie=false;camp=-1;engines=0;making=0;
+                foe=-1;quietUntil=day+4;
+                if(fell && op!=Operation.Patrol) Captured(beaten);
+                else {here=Haven();message="Defeated. The survivors regrouped in "+Site.name+".";}
             }
+            bool arrived=won && op==Operation.Ambush;
+            if(arrived) ambush=0;
+            string outcome=message;
             Advance();
+            if(foe<0 && !sortie) message=outcome;
+            if(arrived) Arrive();
+            Triumph();
             if(Holds==3 && marshal)message="The three keeps are united. Your reign continues.";
+        }
+
+        // Prison costs three days, a third of the purse and one good piece of gear.
+        void Captured(int by)
+        {
+            int ransom=crowns/3;
+            crowns-=ransom;
+            string taken="";
+            var prize=pack.FindIndex(i=>i.grade>=Grade.Fine);
+            if(prize>=0){taken=pack[prize].Name;pack.RemoveAt(prize);}
+            else for(int slot=0;slot<4;slot++)
+            {
+                var item=Worn(gear,slot);
+                if(item.grade<Grade.Fine) continue;
+                taken=item.Name;
+                Wear(gear,new Item(slot,slot==3?0:item.index,Grade.Plain));
+                break;
+            }
+            string captor=by>=0?lords[by].name:"Your enemies";
+            away=true;
+            try{for(int i=0;i<3;i++) Advance();} finally{away=false;}
+            here=Haven();foe=-1;quietUntil=day+4;
+            message=$"{captor} held you for three days and took {ransom} crowns{(taken==""?"":" and your "+taken)}.";
+            Tell(captor+" captured you.");
         }
     }
 
@@ -325,10 +429,10 @@ namespace Briarwatch
                 throw new InvalidDataException("Unrecognized campaign format.");
             var state=record.world;
             if(state==null || state.version!=1 || state.places?.Length!=9 || state.troops==null ||
-               state.gear==null || state.here<0 || state.here>=9 || state.cargo?.Length!=3 ||
+               state.gear==null || state.here<0 || state.here>=9 || !(state.cargo?.Length>=3) ||
                state.purchased?.Length!=3 || state.peaceUntil?.Length!=3 || state.troops.Total>49 || state.level<1 || state.day<1 || (uint)state.gear.weapon>3 ||
                (uint)state.gear.mail>3 || (uint)state.gear.ranged>2 || (uint)state.art>4 ||
-               Array.Exists(state.places,p=>p==null || (uint)p.owner>2) || state.courier>=9 || !state.Sound())
+               Array.Exists(state.places,p=>p==null || (uint)p.owner>3) || state.courier>=9 || !state.Sound())
                 throw new InvalidDataException("Invalid campaign file.");
             return state;
         }

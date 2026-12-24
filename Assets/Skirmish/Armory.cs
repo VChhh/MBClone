@@ -13,9 +13,10 @@ namespace Briarwatch
     public enum Order { Charge, Follow, Hold, Advance, Withdraw, Retreat }
     public enum Rank { Line, Column, Wedge, Square }
     public enum Group { All, Foot, Bows, Riders, Mystics }
-    public enum Goal { Rout, Control, Defend, Siege, Duel }
-    public enum Region { Pass, Quarry, Orchard }
-    public enum House { Tide, Thorn, Ash }
+    public enum Goal { Rout, Control, Defend, Siege, Duel, Hold }
+    public enum Region { Pass, Quarry, Orchard, Ford, Hamlet }
+    public enum Weather { Clear, Rain, Snow, Fog }
+    public enum House { Tide, Thorn, Ash, Free }
     public enum Calling { Warden, Hunter, Seer, Lancer }
     public enum Temper { Recruit, Veteran, Elite }
 
@@ -29,6 +30,18 @@ namespace Briarwatch
         public int skill, power, riding, focus, crest;
         public bool helm = true;
         public bool boots = true;
+        public Breed breed;
+        // Looks: -1 leaves it to chance. Cloak 0 is the house color, otherwise a banner color.
+        public int skin=-1, hair=-1, beard=-1, cloak;
+        public Grade weaponGrade=Grade.Plain, rangedGrade=Grade.Plain, mailGrade=Grade.Plain, breedGrade=Grade.Plain;
+        public void Check()
+        {
+            weapon=BattlePlan.Known(weapon);ranged=BattlePlan.Known(ranged);mail=BattlePlan.Known(mail);
+            calling=BattlePlan.Known(calling);breed=BattlePlan.Known(breed);crest=Mathf.Clamp(crest,0,2);
+            skin=Mathf.Clamp(skin,-1,4);hair=Mathf.Clamp(hair,-1,3);beard=Mathf.Clamp(beard,-1,1);cloak=Mathf.Clamp(cloak,0,Marches.Banners.Length);
+            weaponGrade=BattlePlan.Known(weaponGrade);rangedGrade=BattlePlan.Known(rangedGrade);
+            mailGrade=BattlePlan.Known(mailGrade);breedGrade=BattlePlan.Known(breedGrade);
+        }
         public Loadout Copy() => (Loadout)MemberwiseClone();
         public void Choose(Calling value)
         {
@@ -72,6 +85,7 @@ namespace Briarwatch
             if (zone == Zone.Head) return gear.helm ? 6 : 0;
             if (zone == Zone.Legs) return gear.boots ? 4 : 0;
             int armor = gear.mail switch { Mail.Chain => 9, Mail.Plate => 16, Mail.Rune => 3, _ => 0 };
+            armor = Mathf.Max(0,armor+((int)gear.mailGrade-1)*2);
             return hit == Wound.Cut ? armor : hit == Wound.Pierce ? armor/2 : armor/4;
         }
 
