@@ -11,7 +11,7 @@ namespace Briarwatch
             public Fighter Owner;
             public Transform Root;
             public Vector3 Velocity;
-            public bool Magic;
+            public bool Magic, Stone;
             public Art Art;
             public int Damage;
             public float Life = 3;
@@ -106,6 +106,18 @@ namespace Briarwatch
             active.Add(shot);
         }
 
+        // A high arc from a siege engine. The stone bursts where it lands.
+        public void Lob(Fighter owner, Vector3 from, Vector3 target)
+        {
+            float flight = Mathf.Clamp((target-from).magnitude/15, .7f, 2.4f);
+            var shot = new Shot {
+                Root = Node(null, "Stone", from), Stone = true, Owner = owner, Life = 5,
+                Velocity = (target-from)/flight - Physics.gravity*(.5f*flight)
+            };
+            models.Part(shot.Root, "6C7470", Vector3.zero, Vector3.one*.7f, 'g');
+            active.Add(shot);
+        }
+
         public void Tick(float dt)
         {
             for (int i = effects.Count - 1; i >= 0; i--)
@@ -130,11 +142,22 @@ namespace Briarwatch
                 Vector3 step = shot.Velocity * dt;
                 if (!shot.Magic) shot.Velocity += Physics.gravity * dt;
                 bool collided = Trace(shot.Owner, new Ray(from,step), step.magnitude,
-                    shot.Magic ? .28f : .12f, out var victim, out var impact);
+                    shot.Magic || shot.Stone ? .28f : .12f, out var victim, out var impact);
                 shot.Root.SetPositionAndRotation(from + step, Quaternion.LookRotation(shot.Velocity));
                 shot.Life -= dt;
                 if (!collided && shot.Life > 0) continue;
-                if (shot.Magic)
+                if (shot.Stone)
+                {
+                    // A standing wall shields everyone on its far side from the blast.
+                    bool walled = battle.Field.GateHP>0, inside = battle.Field.Inside(impact);
+                    foreach (var unit in battle.Units)
+                        if (unit.Present && (unit.Chest-impact).sqrMagnitude<=6 &&
+                            (!walled || unit.Perched || battle.Field.Inside(unit.Position)==inside))
+                            battle.Damage(shot.Owner, unit, 60, Wound.Blunt);
+                    if ((impact-battle.Field.Door).sqrMagnitude<14) battle.HitGate(60);
+                    Burst(impact, 3, "+C9BCA0");
+                }
+                else if (shot.Magic)
                 {
                     float radius=shot.Art==Art.Starbolt ? 1.25f : 3.9f;
                     int force=shot.Art==Art.Rime ? 24 : shot.Art==Art.Starbolt ? 105 : 55;

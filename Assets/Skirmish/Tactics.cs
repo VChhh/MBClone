@@ -62,6 +62,9 @@ namespace Briarwatch
                 if(!other.Present || unit.Team==other.Team) continue;
                 float distance=(other.Position-unit.Position).sqrMagnitude;
                 if(unit.Mounted && other.Job is Role.Archer or Role.Mage) distance*=.56f;
+                if(other.Perched && unit.Job is not (Role.Archer or Role.Mage)) continue;
+                // While the gate stands, prefer enemies on the same side of the wall.
+                if(game.Field.GateHP>0 && !unit.Perched && game.Field.Inside(unit.Position)!=game.Field.Inside(other.Position)) distance*=9;
                 if(distance>=best) continue;
                 best=distance;
                 unit.Target=other;

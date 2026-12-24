@@ -54,11 +54,13 @@ namespace Briarwatch
             prompt = Label(play,Bottom,0,67,490,58,18,Cream);
             prompt.gameObject.AddComponent<Outline>().effectColor = Tint("11252EE6");
             BuildTacticalMap();
+            combatOnly = new[] { stats.gameObject, belt.gameObject, crosshair.gameObject };
             if (battle.Controls.Touch) TouchButtons();
             else
             {
                 var row = Box(play,Bottom,0,15,1160,30,Panel);
-                Label(row,Middle,0,0,1150,29,14,Cream).text =
+                hints = Label(row,Middle,0,0,1150,29,14,Cream);
+                hints.text =
                     "WASD   Move    CTRL   Dodge    Mouse   Strike / Guard    F   Heavy    1 / 2   Gear    TAB   Art    Q   Cast    E   Ride    M   Orders    ESC   Pause";
             }
         }
@@ -129,7 +131,7 @@ namespace Briarwatch
             colors.highlightedColor = new Color(.85f,.93f,1);
             colors.pressedColor = new Color(.63f,.75f,.84f);
             b.colors = colors;
-            b.onClick.AddListener(() => action());
+            b.onClick.AddListener(() => { battle.Click(); action(); });
             Label(r,Middle,0,0,w-6,52,17,primary ? Ink : Cream).text = caption;
             return r;
         }
@@ -146,6 +148,7 @@ namespace Briarwatch
             if(phase==Phase.Ready) { Camp(); return; }
             if (battle.Playing)
             {
+                ShowVisit();
                 foreach (var unit in battle.Units)
                 {
                     if (unit == battle.Player || markers.ContainsKey(unit)) continue;
@@ -201,6 +204,7 @@ namespace Briarwatch
                 safe.anchorMax = safeArea.max / size;
             }
             if (!battle.Playing) return;
+            if (battle.InTown) { RefreshVisit(); return; }
             var player = battle.Player;
             hurt.color = new Color(.92f,.17f,.05f,player.Flash*1.8f);
             hp.text = $"CAPTAIN    {player.Health} / {player.MaxHealth} HP       {battle.Mana:0} MP";
@@ -221,7 +225,7 @@ namespace Briarwatch
             crosshair.color = Tint(battle.HitMarker > 0 ? Accent : Cream);
             prompt.text = battle.NoticeLeft>0 ? battle.Notice : player.Preparing ?
                 $"Release   /   {battle.ReadyPower:P0}       RMB   Cancel" : player.Mounted ? "E    Dismount" :
-                battle.CanRide && battle.Horse.Root.gameObject.activeSelf ? "E    Mount Rowan" :
+                battle.Handy != null ? "E    " + battle.Handy : battle.CanRide && battle.Horse.Root.gameObject.activeSelf ? "E    Mount Rowan" :
                 battle.Dummy ? "Approach and strike, or aim with the bow" : "";
             occupied.Clear();
             foreach (var pair in markers)

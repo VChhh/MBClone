@@ -20,7 +20,7 @@ namespace Briarwatch
 
     // One travel step or rest advances the same economic clock as a battle.
     [Serializable]
-    public sealed class Marches
+    public sealed partial class Marches
     {
         public int version=1, day=1, here, crowns=240, renown, xp, level=1, talents, drill, captives;
         public int courier=-1, due, tax=1, merchant, opposition=5, morale=85, wins;
@@ -40,6 +40,8 @@ namespace Briarwatch
             new("Starfall",SiteType.Keep,House.Ash,16)
         };
         public Settlement Site=>places[here];
+        public Region Country=>(Region)(here%3);
+        public Hour Clock=>(Hour)(day%3);
         public int Size=>troops.Total+1;
         public int Wages=>Mathf.Max(1,troops.Total/2+troops.riders+troops.mystics);
         public bool Home=>Site.owner==House.Tide;
@@ -106,6 +108,7 @@ namespace Briarwatch
                 }
                 else message=fort.name+" repelled a raid.";
             }
+            Expire();
             if(courier>=0 && day>due){courier=-1; message="The dispatch expired.";}
         }
 
@@ -133,7 +136,7 @@ namespace Briarwatch
         {
             int basePrice=12+item*11;
             if((int)Site.type==(item+1)%3)basePrice-=7;
-            return basePrice+(day+here*5+item*3)%7-(merchant==here?3:0);
+            return Mathf.Max(3,basePrice+(day+here*5+item*3)%7-(merchant==here?3:0)-Mathf.Clamp(standing[here]/10,0,3));
         }
 
         bool Pay(int cost)
@@ -175,12 +178,15 @@ namespace Briarwatch
             drill--;troops[from]--;troops[kind]++;message="Promotion complete.";
         }
 
-        public void Companion(bool medic)
+        public void Companion(int id)
         {
-            if(medic?healer:scout){message="Already travelling with you.";return;}
-            if(!Pay(85))return;
-            if(medic) healer=true;else scout=true;
-            message=medic?"Sela will rescue one casualty per battle.":"Orin improves mounted control and marksmanship.";
+            if(Has(id)){message="Already travelling with you.";return;}
+            if(standing[Notables.Home(id+Notables.Companion)]<20 && !Pay(85))return;
+            switch(id){case 0:healer=true;break;case 1:scout=true;break;case 2:warden=true;break;default:sage=true;break;}
+            message=id switch {
+                0=>"Sela will rescue one casualty per battle.",1=>"Orin improves mounted control and marksmanship.",
+                2=>"Bram adds a training point after each victory.",_=>"Vey strengthens your spells."
+            };
         }
 
         public void Diplomacy(House house)
@@ -246,11 +252,13 @@ namespace Briarwatch
             if(op==Operation.Guard && !Home){message="Defend a Tide settlement.";return false;}
             plan.goal=op==Operation.Guard?Goal.Defend:op==Operation.Claim?
                 Site.type==SiteType.Keep?Goal.Siege:Goal.Control:Goal.Rout;
-            plan.deploy=false;plan.friendlyFire=false;plan.manualBlock=false;
+            plan.deploy=drilled;plan.formation=formation;plan.friendlyFire=false;plan.manualBlock=false;
             plan.captain=gear.Copy();
             if(scout){plan.captain.skill+=2;plan.captain.riding+=2;}
+            if(sage)plan.captain.focus+=3;
             plan.friends=troops.Copy();
-            plan.region=(Region)(here%3);
+            plan.region=Country;
+            plan.hour=Clock;
             plan.allied=House.Tide;
             plan.opposing=Home?House.Thorn:Site.owner;
             int n=op==Operation.Claim?Site.troops:Mathf.Clamp(4+level+day/5,5,32);
@@ -275,10 +283,10 @@ namespace Briarwatch
             {
                 int bounty=55+10*kills;
                 crowns+=bounty;captives+=prisoners;wins++;renown+=10;
-                Gain(45+12*kills);drill+=2;
+                Gain(45+12*kills);drill+=warden?3:2;Fought();Favor(here,3);
                 if(op==Operation.Claim){Site.owner=House.Tide;Site.troops=5;}
                 if(op==Operation.Guard) Site.troops+=2;
-                message=$"Victory   /   +{bounty} crowns   +10 renown   +2 training";
+                message=$"Victory   /   +{bounty} crowns   +10 renown   +{(warden?3:2)} training";
             }
             else
             {
@@ -320,7 +328,7 @@ namespace Briarwatch
                state.gear==null || state.here<0 || state.here>=9 || state.cargo?.Length!=3 ||
                state.purchased?.Length!=3 || state.peaceUntil?.Length!=3 || state.troops.Total>49 || state.level<1 || state.day<1 || (uint)state.gear.weapon>3 ||
                (uint)state.gear.mail>3 || (uint)state.gear.ranged>2 || (uint)state.art>4 ||
-               Array.Exists(state.places,p=>p==null || (uint)p.owner>2) || state.courier>=9)
+               Array.Exists(state.places,p=>p==null || (uint)p.owner>2) || state.courier>=9 || !state.Sound())
                 throw new InvalidDataException("Invalid campaign file.");
             return state;
         }

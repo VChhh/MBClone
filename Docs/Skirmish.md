@@ -26,6 +26,10 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 | [Command](../Assets/Skirmish/Command.cs) | Deployment, troop orders, soldier decisions and spacing between soldiers. |
 | [Campaign](../Assets/Skirmish/Campaign.cs) | Links battles to the campaign and draws its screens. |
 | [Marches](../Assets/Skirmish/Marches.cs) | Campaign rules and save files. Plain C#, tested without a scene. |
+| [Tales](../Assets/Skirmish/Tales.cs) | Characters, story chapters, contracts and standing. Part of `Marches`. |
+| [Visit](../Assets/Skirmish/Visit.cs), [People](../Assets/Skirmish/People.cs) | Walking around a settlement, its buildings and villagers; the journal, conversation and ending screens. |
+| [Siege](../Assets/Skirmish/Siege.cs) | The ram, mangonel, ladders and the soldiers who use them. |
+| [Climate](../Assets/Skirmish/Climate.cs) | Ground colors for each region, and dawn, noon and dusk light. |
 | [Fighter](../Assets/Skirmish/Fighter.cs) | Health, movement, guarding, shields, attack timing, staggering and death. |
 | [Armory](../Assets/Skirmish/Armory.cs) | Weapons, armor, hit zones, melee contact and damage. Weapon values live in [BriarwatchArmory](../Assets/Skirmish/Resources/BriarwatchArmory.asset), which overrides the defaults in the script. |
 | [BattlePlan](../Assets/Skirmish/BattlePlan.cs), [Deployment](../Assets/Skirmish/Deployment.cs) | The settings for one battle, and starting formations. |
@@ -35,7 +39,7 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 | [BattleInput](../Assets/Skirmish/BattleInput.cs) | Clones the existing Player action map for each encounter, extends it locally and disposes it on exit. |
 | [ChaseCamera](../Assets/Skirmish/ChaseCamera.cs) | Manually drives a Cinemachine shoulder camera after movement. Zoom with the bow for precision. |
 | [BattleHud](../Assets/Skirmish/BattleHud.cs) | Creates the combat HUD. [Camp](../Assets/Skirmish/Camp.cs) adds the menus, results and tactical map. |
-| [CombatAudio](../Assets/Skirmish/CombatAudio.cs) | Plays three sounds: shield impact, spell charge and shot. |
+| [CombatAudio](../Assets/Skirmish/CombatAudio.cs) | Plays sounds and music. [make_audio.py](../Tools/make_audio.py) generates all of them except `Shield`, `Focus` and `Snap`. |
 | [Battlefield](../Assets/Skirmish/Battlefield.cs), [Models](../Assets/Skirmish/Models.cs), [FighterView](../Assets/Skirmish/FighterView.cs) and [Steed](../Assets/Skirmish/Steed.cs) | Build and animate the temporary scenery, weapons, uniforms and horse. |
 
 ## Rules and tuning
@@ -78,17 +82,33 @@ Damage from enemy and allied mages is halved.
 | Rout | Defeat every enemy, including reserve waves | The captain dies |
 | Control | Hold the ring for 15 s | The captain dies |
 | Defend | Survive 75 s, or defeat every enemy | Enemies hold the banner for 12 s, or the captain dies |
-| Siege | Break the gate (320 HP), then hold the keep for 10 s | The captain dies |
+| Siege | Get past the wall, then hold the keep for 10 s | The captain dies |
 | Duel | Defeat the challenger | The captain dies |
 
 If the captain dies on the same step as a win, the battle is lost.
 
+### Sieges
+
+* **Gate:** 1,200 HP. The ram deals 55 every 2.4 s, a mangonel stone 60, the captain 16 or 34 (heavy), and other soldiers 2 per swing.
+* **Ram:** soldiers push it to the gate. It moves faster with up to four beside it, and stops when nobody is.
+* **Mangonel:** fires every 9 s at archers on the wall, then at the gate. The captain can stand beside it and press E to aim a shot. Stones deal 60 blunt damage within about 2.4 m. A standing wall shields people on its far side.
+* **Ladders:** two, each taking 2.9 s to climb. A quarter of the infantry climbs once the gate falls below 40%.
+* **Defenders:** up to 16 archers stand on the wall, where they take half damage and melee cannot reach them. The rest wait behind the gate.
+
+### Morale
+
+A death costs nearby comrades up to 14 courage. In an army of more than eight, the cost shrinks in proportion to its size. Soldiers flee below 18.
+
 ### Campaign
 
-* **Goal:** hold all three keeps and become marshal, which takes 30 renown.
+* **Story:** seven steps, starting with Ilyse in Saltmere and ending with a choice of three endings. It needs one victory, three loads of iron, and the keeps at Red Arch and Starfall. Play can continue afterwards. A side goal is to become marshal, which takes 30 renown and all three keeps.
+* **People:** one notable in each settlement, and four companions who cost 85 crowns, or nothing at 20 standing in their home. Sela rescues a casualty per battle, Orin improves riding and aim, Bram adds a training point per victory, and Vey adds 3 focus.
+* **Contracts:** deliver goods or win a battle at a neighboring settlement, with up to three at once. Finishing one gives 10 standing and 35 experience. Letting one expire costs 6 standing. Offers change every three days. Every 10 standing lowers prices by 1 crown, up to 3.
+* **Visits:** walking around a settlement takes no time, and nobody can be hurt there.
+* **Formation:** set on the Company page. Each companion can lead one division. Troops can use their standard kit and any equipment type the captain has bought.
 * **Each day** costs wages and grain. Running short of either loses soldiers. Travel, rest and battles each take a day.
 * **Winning** gives crowns, 10 renown, experience and training points. **Losing**, or leaving a battle, costs 40 crowns and returns the company to Saltmere. Dead soldiers stay dead, except one that the surgeon rescues per battle.
-* **Saves:** three slots, `Briarwatch-1.json` to `Briarwatch-3.json`, in Unity's persistent data folder, each with a `.bak` of the previous save. The game saves after every campaign action and before each battle.
+* **Saves:** custom battle settings are in `Briarwatch-setup.json`. Campaigns have three slots, `Briarwatch-1.json` to `Briarwatch-3.json`, in Unity's persistent data folder, each with a `.bak` of the previous save. The game saves after every campaign action and before each battle.
 
 ## Scope
 

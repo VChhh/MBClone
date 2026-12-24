@@ -39,6 +39,7 @@ namespace Briarwatch
             if (ready) focus += angle * Vector3.left * 1.25f;
             else focus += angle * Vector3.right * .64f;
             float distance = ready ? 4.8f : Mathf.Lerp(hero.Mounted ? 5.5f : 4.15f, 2.15f, zoom);
+            if (!ready) distance = field.Clearance(focus, angle * Vector3.back, distance);
             Vector3 position = focus - (angle * Vector3.forward) * distance;
             position.y = Mathf.Max(position.y, field.Ground(position).y + .28f);
             rig.Lens.FieldOfView = ready ? 42 : Mathf.Lerp(56,39,zoom);

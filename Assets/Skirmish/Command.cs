@@ -13,6 +13,9 @@ namespace Briarwatch
         bool attackFlanks;
         float planTimer;
 
+        const int RampartSpots=16;
+        int perches;
+
         void Deploy(Company team,Roster roster)
         {
             var slots=new int[5];
@@ -36,6 +39,17 @@ namespace Briarwatch
                 if(role==Role.Archer || role==Role.Mage) z+=3.6f;
                 if(role==Role.Cavalry) x+=(i%span>=width*.5f ? 4 : -4);
                 if(ally && Mathf.Abs(x)<1.35f && Mathf.Abs(z-12)<2) x-=1.75f;
+                if(!ally && role==Role.Archer && Plan.goal==Goal.Siege && Field.GateHP>0 && perches<RampartSpots)
+                {
+                    // Skip the stretch above each ladder.
+                    int k=perches++/2;
+                    float side=perches%2==0?-1:1, along=6+k*2.2f+(k>=2?2.4f:0);
+                    var archer=Spawn(team,role,side*along,2.65f);
+                    archer.Perch(Battlefield.WallTop);
+                    archer.Slot=slots[(int)archer.Division]++;
+                    if(Plan.difficulty==Temper.Elite) archer.Train(15);
+                    continue;
+                }
                 int kind=CompanySetup.Index(role);
                 var setup=Plan.formation[kind];
                 Vector3 origin=Field.Point(x,ally?-z:z);
@@ -84,6 +98,7 @@ namespace Briarwatch
             }
             Regroup=Orders(Group.All).Order==Order.Follow;
             Announce(group+"   /   "+instruction);
+            cues.Play("Horn",0,.3f);
         }
 
         void UpdateCommand(float dt)
@@ -136,6 +151,8 @@ namespace Briarwatch
             var ai=u.Brain;
             ai.ThinkAbout(u,this,dt);
             var enemy=u.Target;
+            if(u.Climbing){u.Move(Vector3.zero,Vector3.zero,dt,Field);return;}
+            if(u.Perched){HoldRampart(u,enemy,dt);return;}
             bool allied=u.Team==Company.Guard;
             var order=Orders(u.Division);
             if(allied && u.Ride!=null && u.Ride.Alive && order.OnFoot==u.Mounted)
@@ -177,12 +194,13 @@ namespace Briarwatch
                 ordered=true;
                 intent="Form";
             }
-            else if(Field.GateHP>0)
+            else if(Field.GateHP>0 && (allied ? !Field.Inside(u.Position) : !enemy || behindWall || distance>14))
             {
-                destination=Field.Door+new Vector3((u.Slot%5-2)*.86f,0,allied?-1.6f:2.4f);
-                intent=allied?"Breach":"Hold gate";
+                destination=Field.Door+new Vector3((u.Slot%9-4)*1.2f,0,6.5f-Mathf.Abs(u.Slot%9-4)*.6f+u.Slot/9*1.4f);
+                intent="Hold gate";
                 ordered=true;
-                if(allied && (u.Position-Field.Door).sqrMagnitude<13)
+                if(allied && SiegeDuty(u,out destination,out intent)) return;
+                if(allied && intent!="Cover" && (u.Position-Field.Door).sqrMagnitude<13)
                 {
                     face=Vector3.forward;
                     u.Bow=false;
@@ -190,7 +208,7 @@ namespace Briarwatch
                 }
             }
             else if((Plan.goal is Goal.Control or Goal.Siege or Goal.Defend) && !engage &&
-                (!shouldShoot || !enemy || distance>19) && (u.Slot%2==0 || !enemy))
+                (!shouldShoot || !enemy || distance>19) && (allied || Plan.goal!=Goal.Siege || distance>9) && (u.Slot%2==0 || !enemy))
             {
                 destination=Field.Objective+Vector3.right*(u.Slot%5-2);
                 intent="Contest";
@@ -242,6 +260,7 @@ namespace Briarwatch
             {
                 if(u.Job==Role.Mage) return;
                 projectiles.Launch(u,enemy.Chest+enemy.Motion*(distance/40),false);
+                cues.Play("Bow",Vector3.Distance(u.Position,Player.Position),.35f);
                 u.Shoot(u.Gear.ranged switch {Launcher.Crossbow=>3.15f,Launcher.Javelin=>2.65f,_=>2.35f});
             }
             else if(u.InArc(enemy))
@@ -250,6 +269,18 @@ namespace Briarwatch
                 u.LowStrike=enemy.Mounted;
                 u.StartSwing(skilled && ai.StrikeIndex%4==0,side);
             }
+        }
+
+        void HoldRampart(Fighter u,Fighter enemy,float dt)
+        {
+            if(!enemy) return;
+            var toward=enemy.Position-u.Position;toward.y=0;
+            u.Bow=true;
+            u.Move(Vector3.zero,toward,dt,Field);
+            if(!u.CanAttack || toward.sqrMagnitude>26*26 || Field.Blocked(u.Chest,enemy.Chest)) return;
+            projectiles.Launch(u,enemy.Chest+enemy.Motion*(toward.magnitude/40),false);
+            cues.Play("Bow",Vector3.Distance(u.Position,Player.Position),.35f);
+            u.Shoot(2.35f);
         }
 
         // Reuse the bins for this bounded arena. A cell is wider than a separation

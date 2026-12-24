@@ -16,7 +16,7 @@ namespace Briarwatch
         public void Camp()
         {
             Overlay=false;
-            var r=Page("Camp",new(0,.5f),324,0,520,588);
+            var r=Page("Camp",new(0,.5f),324,0,520,650);
             Box(r,Top,0,-2,520,4,Accent);
             Box(r,Top,0,-43,18,18,Accent).localRotation=Quaternion.Euler(0,0,45);
             Box(r,Top,-75,-43,96,2,"E5B361");
@@ -25,12 +25,14 @@ namespace Briarwatch
             Write(r,-139,"BRIARWATCH",52,Cream,75);
             Write(r,-203,"Choose your company. Take the field.",18,Quiet);
             Button(r,"Campaign",Top,0,-268,434,OpenWorld,true);
-            Button(r,"Custom battle",Top,0,-337,434,Setup);
+            Button(r,"Custom battle",Top,0,-337,434,()=>{battle.RecallPlan();Setup();});
             Button(r,"Quick battle",Top,-111,-406,212,()=>battle.Quick());
             Button(r,"Practice",Top,111,-406,212,()=>battle.Quick(true));
             Button(r,"Duel",Top,-111,-475,212,()=>battle.Quick(duel:true));
             Button(r,"Quit",Top,111,-475,212,()=>Application.Quit());
-            Write(r,-545,"ENTER    Quick battle        /        T    Practice",15,Quiet);
+            Button(r,CombatAudio.MusicOn?"Music   On":"Music   Off",Top,-111,-544,212,()=>{battle.ToggleMusic();Camp();});
+            Button(r,CombatAudio.SoundOn?"Sound   On":"Sound   Off",Top,111,-544,212,()=>{CombatAudio.SoundOn=!CombatAudio.SoundOn;Camp();});
+            Write(r,-610,"ENTER    Quick battle        /        T    Practice",15,Quiet);
         }
 
         RectTransform Page(string title,Vector2 anchor,float x,float y,int width,int height)
@@ -53,6 +55,13 @@ namespace Briarwatch
             Box(card,Top,0,-2,610,4,Accent);
             Write(card,-48,"B R I A R W A T C H",16,Accent);
             Write(card,-107,paused?"PAUSED":state==Phase.Lost?"DEFEAT":battle.Dummy?"TARGET DOWN":"VICTORY",46,Cream,70);
+            if(battle.InTown)
+            {
+                Write(card,-200,"Take your time. No days pass while you visit.",18,Quiet);
+                Button(card,"Resume",Top,0,-300,450,battle.TogglePause,true);
+                Button(card,"Return to the map",Top,0,-369,450,battle.Restart);
+                return;
+            }
             Write(card,-181,$"{battle.Kills} defeats    /    {battle.DamageDealt} damage    /    {battle.Elapsed:0.0} s",19);
             Write(card,-222,$"Allied losses   {battle.LostGuard}       Enemy losses   {battle.RaiderLoss}",17,Quiet);
             Write(card,-274,paused?battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
@@ -85,7 +94,11 @@ namespace Briarwatch
                 Button(col,text,Top,0,-88-row*62,322,()=>{change();plan.Validate();Setup();});
             }
             Pick(rules,0,"Objective    /    "+plan.goal,()=>plan.goal=Next(plan.goal));
-            Pick(rules,1,"Terrain    /    "+plan.region,()=>plan.region=Next(plan.region));
+            Pick(rules,1,$"Terrain    /    {plan.region}, {plan.hour}",()=>
+            {
+                plan.hour=Next(plan.hour);
+                if(plan.hour==Hour.Noon) plan.region=Next(plan.region);
+            });
             Pick(rules,2,"Enemy skill    /    "+plan.difficulty,()=>plan.difficulty=Next(plan.difficulty));
             Pick(rules,3,"Reserve waves    /    "+plan.waves,()=>plan.waves=(plan.waves+1)%4);
             Pick(rules,4,"Guard    /    "+(plan.manualBlock?"Manual":"Assisted"),()=>plan.manualBlock=!plan.manualBlock);
@@ -120,12 +133,12 @@ namespace Briarwatch
             Pick(kit,2,"Ranged    /    "+hero.ranged,()=>hero.ranged=Next(hero.ranged));
             Pick(kit,3,"Armor    /    "+hero.mail,()=>hero.mail=Next(hero.mail));
             Pick(kit,4,"Crest    /    "+new[]{"Sun","Ivory","Night"}[hero.crest],()=>hero.crest=(hero.crest+1)%3);
-            Pick(kit,5,"Opening art    /    "+battle.Spell,()=>battle.SelectArt(Next(battle.Spell)));
-            Button(panel,"Camp",Top,-498,-612,130,Camp);
+            Pick(kit,5,"Opening art    /    "+battle.Spell,()=>{battle.SelectArt(Next(battle.Spell));plan.art=battle.Spell;});
+            Button(panel,"Camp",Top,-498,-612,130,()=>{plan.Store();Camp();});
             Button(panel,"12 vs 12",Top,-352,-612,142,()=>Preset(6,3,1,1));
             Button(panel,"50 vs 50",Top,-194,-612,142,()=>Preset(27,12,6,4));
             Button(panel,plan.deploy?"Edit deployment":"Set formation",Top,8,-612,225,()=>FormationPage());
-            Button(panel,plan.goal==Goal.Duel?"Start duel":$"Deploy   {plan.friends.Total+1} vs {plan.enemies.Total}",Top,346,-612,408,()=>battle.Begin(false),true);
+            Button(panel,plan.goal==Goal.Duel?"Start duel":$"Deploy   {plan.friends.Total+1} vs {plan.enemies.Total}",Top,346,-612,408,()=>{plan.Store();battle.Begin(false);},true);
             void Preset(int foot,int bows,int cavalry,int mages)
             {
                 plan.friends=new Roster(foot,bows,cavalry,mages);

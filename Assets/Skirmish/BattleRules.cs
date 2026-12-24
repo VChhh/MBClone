@@ -26,7 +26,7 @@ namespace Briarwatch
         public string Mission => State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
             Goal.Control => $"Control the ring   {Progress:0} / 15 s",
             Goal.Defend => $"Protect the banner   {Mathf.Max(0,75-Elapsed):0}s   |   Breach {Progress:0} / 12",
-            Goal.Siege => Field.GateHP>0 ? $"Break the gate   {Field.GateHP} HP" : $"Secure the keep   {Progress:0} / 10",
+            Goal.Siege => Field.GateHP>0 ? $"Break the gate   {Mathf.CeilToInt(100f*Field.GateHP/Battlefield.GateMax)}%" : $"Secure the keep   {Progress:0} / 10",
             Goal.Duel => "Defeat the challenger", _ => reserves>0 ? $"Break their ranks   Wave {Wave} / {Plan.waves+1}" : "Defeat the raiders and survive"
         };
 
@@ -42,7 +42,9 @@ namespace Briarwatch
         {
             var c=Controls;
             if(!Player.Preparing) ReadyPower=0;
-            if(c.Mount && !Dummy && Plan.goal==Goal.Duel) Announce("Duel on foot");
+            Handy=Reachable();
+            if(c.Mount && UseNearby()) {}
+            else if(c.Mount && !Dummy && Plan.goal==Goal.Duel) Announce("Duel on foot");
             else if(c.Mount) ToggleMount();
             if(c.CycleArt) {SelectArt((Art)(((int)Spell+1)%5)); Announce(Spell.ToString());}
             if(Player.Cooldown<=0 && !Player.Preparing && CastTime<=0)
@@ -110,7 +112,7 @@ namespace Briarwatch
             {
                 if(Ammo<=0){Announce("Out of ammunition");return;}
                 Ammo--;
-                cues.Report();
+                cues.Play("Bow");
                 var aim=projectiles.AimPoint(Player,chase.Aim);
                 if(Player.Mounted) aim+=chase.Heading*Vector3.right*(Mathf.Sin(Elapsed*19)*Player.Speed*.066f/(1+Player.Gear.riding));
                 projectiles.Launch(Player,aim,false);
@@ -136,6 +138,7 @@ namespace Briarwatch
                 cues.Stop(); cues.Report();
                 SpellDelay=art==Art.Starbolt ? 5 : 3;
             }
+            cues.Play(art is Art.Mend or Art.Rally?"Heal":"Fire",Vector3.Distance(caster.Position,Player.Position));
             caster.Shoot(caster==Player?.68f:1.4f);
             if(art is Art.Mend or Art.Rally)
             {
@@ -153,15 +156,15 @@ namespace Briarwatch
 
         void Strike(Fighter unit)
         {
+            cues.Play("Swing",Vector3.Distance(unit.Position,Player.Position),unit==Player?.5f:.3f);
             Fighter closest=null;
             float best=float.PositiveInfinity;
             Zone zone=Zone.Torso;
             bool sweep=unit==Player && (unit.Mounted || unit.Heavy);
             if(Field.GateHP>0 && unit.Team==Company.Guard &&
-                (unit.Position-Field.Door).sqrMagnitude<15 && unit.transform.forward.z>.25f)
+                !Field.Inside(unit.Position) && (unit.Position-Field.Door).sqrMagnitude<15 && unit.transform.forward.z>.25f)
             {
-                Field.Batter(unit==Player?unit.Heavy?80:40:16);
-                projectiles.Burst(Field.Door+Vector3.up,1);
+                HitGate(unit==Player?unit.Heavy?34:16:2);
                 return;
             }
             foreach(var other in units)
@@ -187,7 +190,7 @@ namespace Briarwatch
         public void Damage(Fighter attacker,Fighter target,int amount,Wound kind=Wound.Cut,
             Zone zone=Zone.Torso,Line? incoming=null)
         {
-            if(!Playing || !target.Present || attacker==target ||
+            if(!Playing || InTown || !target.Present || attacker==target ||
                 (target.Team==attacker.Team && !Plan.friendlyFire)) return;
             if(zone==Zone.Mount && target.Mounted)
             {
@@ -201,9 +204,11 @@ namespace Briarwatch
                 projectiles.Burst(target.Position+Vector3.up,.8f);
                 return;
             }
-            cues.Impact(Elapsed,Vector3.Distance(target.Position,Player.Position),target.Blocking);
+            // Battlements cover the archers who stand on them.
+            if(target.Perched) amount=(amount+1)/2;
             int shield=target.Shield;
             int taken=target.Hit(amount,attacker.Position,kind,zone,incoming);
+            cues.Impact(Vector3.Distance(target.Position,Player.Position),taken<=0 || shield>target.Shield,!target.Alive);
             if(shield>0 && target.Shield==0 && (target==Player || attacker==Player)) Announce("Shield broken");
             if(taken<=0)
             {
@@ -231,9 +236,11 @@ namespace Briarwatch
             {
                 if(target.Team==Company.Guard) LostGuard++;
                 if(target.Team==Company.Raider) RaiderLoss++;
+                // One death matters less to a larger army.
+                float shock=14*Mathf.Min(1,8f/Mathf.Max(1,Count(target.Team)));
                 foreach(var other in units)
                     if(other.Present && other.Team==target.Team && (other.Position-target.Position).sqrMagnitude<100)
-                        other.Courage-=14;
+                        other.Courage-=shock;
             }
             projectiles.Burst(target.Chest,.6f);
         }
@@ -241,6 +248,7 @@ namespace Briarwatch
         void RideContact(Fighter rider,float dt)
         {
             rider.Ride.Follow(rider,dt);
+            if(rider.Speed>2.5f && rider.Ride.Strode) cues.Play("Hoof",Vector3.Distance(rider.Position,Player.Position),.45f);
             if(rider.Speed<6 || rider.CollisionDelay>0) return;
             foreach(var victim in units)
             {
@@ -280,13 +288,14 @@ namespace Briarwatch
                     Deploy(Company.Raider,Plan.enemies);
                     hud.SetScreen(State);
                     Announce("Reinforcements");
+                    cues.Play("Horn");
                 }
                 else if(Plan.goal is not (Goal.Control or Goal.Siege)) {End(true);return;}
             }
-            if(Plan.goal is Goal.Rout or Goal.Duel || Field.GateHP>0) return;
+            if(Plan.goal is Goal.Rout or Goal.Duel) return;
             int balance=0;
             foreach(var u in units)
-                if(u.Present && (u.Position-Field.Objective).sqrMagnitude<=16)
+                if(u.Present && !u.Climbing && (u.Position-Field.Objective).sqrMagnitude<=16)
                     balance+=u.Team==Company.Guard ? 1 : -1;
             int direction=Plan.goal==Goal.Defend ? -1 : 1;
             Progress=Mathf.Clamp(Progress+Mathf.Sign(balance)*direction*(balance==0?0:dt),0,16);

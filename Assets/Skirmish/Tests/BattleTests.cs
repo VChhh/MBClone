@@ -322,6 +322,42 @@ namespace Briarwatch.Tests
             yield return null;
             Capture("combat");
             yield return null;
+            yield return Reload();
+            game.ChooseSlot(3);
+            game.World.chapter=2;
+            game.World.contracts.Add(game.World.Offer(0));
+            Press("Campaign");Press("People");
+            yield return null;
+            Capture("people");
+            Press("Ilyse");
+            yield return null;
+            Capture("talk");
+            Press("Farewell");Press("Company");Press("Formation");
+            yield return null;
+            Capture("drill");
+            foreach(var (site,name) in new[]{(0,"town"),(1,"village"),(2,"keep")})
+            {
+                yield return Reload();
+                game.ChooseSlot(3);
+                game.World.here=site;
+                game.World.day=site+1;
+                game.Visit();
+                Tick(90);
+                yield return null;
+                Capture(name);
+            }
+            yield return Reload();
+            game.Plan.region=Region.Quarry;game.Plan.hour=Hour.Dusk;
+            game.Plan.goal=Goal.Siege;game.Plan.friends=new Roster(12,5,2,1);game.Plan.enemies=new Roster(10,8,1,1);
+            game.Begin(false);
+            Tick(500);
+            yield return null;
+            Capture("siege");
+            game.Player.transform.position=game.Field.Point(-8,-4);
+            for(int i=0;i<30 && !game.Units.Any(u=>u.Climbing);i++){Tick(60);game.Player.Heal(200);}
+            Tick(40);
+            yield return null;
+            Capture("escalade");
             QualitySettings.SetQualityLevel(0);
             yield return null;
             Assert.AreEqual(0,QualitySettings.GetQualityLevel());

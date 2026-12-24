@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace Briarwatch
 {
-    public enum Phase { Ready, Practice, Fighting, Paused, Won, Lost }
+    public enum Phase { Ready, Practice, Fighting, Paused, Won, Lost, Visiting }
 
     // TerrainLoader runs first. This scene owns the complete lifetime of one encounter.
     [DefaultExecutionOrder(100)]
@@ -28,7 +28,7 @@ namespace Briarwatch
         public float Mana { get; private set; }
         public float SpellDelay { get; private set; }
         public bool Regroup { get; private set; }
-        public bool Playing => State == Phase.Fighting || State == Phase.Practice;
+        public bool Playing => State is Phase.Fighting or Phase.Practice or Phase.Visiting;
         public bool CanRide => Horse.Alive && (Horse.Root.position - Player.Position).sqrMagnitude <= 9;
         public float HitMarker { get; private set; }
         public float Elapsed { get; private set; }
@@ -104,7 +104,8 @@ namespace Briarwatch
         {
             State = state;
             cues.Pause(state==Phase.Paused);
-            if(Finished)cues.Stop();
+            if(Finished){cues.Stop();cues.Play(state==Phase.Won?"Victory":"Defeat");}
+            cues.Score(Tune);
             Cursor.lockState = Playing && !Controls.Touch ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !Playing;
             Controls.ClearPresses();
@@ -119,6 +120,22 @@ namespace Briarwatch
             };
             SelectArt(Art.Ember);
         }
+
+        // Bring back the last custom battle. Quick play never sees these choices.
+        public void RecallPlan()
+        {
+            var saved=BattlePlan.Recall();
+            if(saved==null) return;
+            Plan=saved;
+            SelectArt(Plan.art);
+        }
+
+        public void Click()=>cues.Play("Click");
+        public void ToggleMusic(){CombatAudio.MusicOn=!CombatAudio.MusicOn;cues.Score(Tune);}
+        string Tune=>State switch {
+            Phase.Fighting or Phase.Practice=>"Battle", Phase.Visiting=>"Town", Phase.Ready=>"Camp",
+            Phase.Paused=>beforePause==Phase.Visiting?"Town":"Battle", _=>null
+        };
 
         public void Quick(bool practice=false,bool duel=false)
         {
@@ -143,6 +160,7 @@ namespace Briarwatch
             else
             {
                 Field.Prepare(Plan);
+                PrepareSiege();
                 if(Plan.goal==Goal.Duel)
                 {
                     var duelist=Spawn(Company.Raider,Role.Infantry,0,-5);
@@ -175,6 +193,7 @@ namespace Briarwatch
         {
             if (reloading) return;
             reloading = true;
+            if(InTown) returnSlot=Slot;
             if(OnExpedition)
             {
                 if(!Finished) Conclude(false);
@@ -204,6 +223,7 @@ namespace Briarwatch
             if (reloading) return;
             var c = Controls;
             if(hud.Overlay && State==Phase.Ready){if(c.Pause)hud.Camp();c.ClearPresses();return;}
+            if(hud.Overlay && State==Phase.Visiting){if(c.Pause)hud.Dismiss();c.ClearPresses();return;}
             // Leaving an expedition costs a defeat, so the first press only opens the pause screen.
             if (c.Restart && OnExpedition && Playing) TogglePause();
             else if (c.Restart && State != Phase.Ready) Restart();
@@ -228,6 +248,8 @@ namespace Briarwatch
             HitMarker = Mathf.Max(0,HitMarker-dt);
             SpellDelay = Mathf.Max(0,SpellDelay-dt);
             Mana = Mathf.Min(100, Mana + dt*6);
+            if (InTown) { SimulateVisit(dt); return; }
+            UpdateSiege(dt);
             UpdateCommand(dt);
             DrivePlayer(dt);
             IndexSoldiers();

@@ -8,6 +8,7 @@ namespace Briarwatch
         readonly Transform body;
         readonly Transform[] legs = new Transform[4];
         float phase;
+        public bool Strode { get; private set; }
         public int Health { get; private set; }=110;
         public bool Alive => Health>0;
 
@@ -50,7 +51,9 @@ namespace Briarwatch
         public void Follow(Fighter rider, float dt)
         {
             Root.SetPositionAndRotation(rider.Position, rider.transform.rotation);
+            float before=Mathf.Sin(phase);
             phase += dt * rider.Speed * 1.32f;
+            Strode=before>0!=Mathf.Sin(phase)>0;
             float step = Mathf.Sin(phase) * Mathf.Clamp01(rider.Speed / 3);
             for (int i = 0; i < legs.Length; i++)
                 legs[i].localRotation = Quaternion.Euler(step * (i == 0 || i == 3 ? 32 : -32),0,0);

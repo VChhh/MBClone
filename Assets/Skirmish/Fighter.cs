@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Briarwatch
 {
     public enum Company { Guard, Raider, Target }
-    public enum Role { Captain, Infantry, Archer, Dummy, Cavalry, Mage }
+    public enum Role { Captain, Infantry, Archer, Dummy, Cavalry, Mage, Villager }
 
     // The simulation owns the clock so pausing, training and tests use identical timing.
     public sealed class Fighter : MonoBehaviour
@@ -45,6 +45,44 @@ namespace Briarwatch
         public Steed Ride;
         public SoldierBrain Brain;
         public int Slot;
+        public string Dress;
+        public bool Sheathed;
+        public bool Perched { get; private set; }
+        public bool Climbing => climb>0;
+        float climb;
+        Vector3 climbFoot, climbLanding;
+
+        // Stand on a rampart. Perched soldiers turn and shoot but do not walk.
+        public void Perch(float height)
+        {
+            Perched=true;
+            transform.position+=Vector3.up*height;
+        }
+
+        public void StartClimb(Vector3 foot, Vector3 landing)
+        {
+            climbFoot=foot; climbLanding=landing;
+            climb=.001f;
+            velocity=Vector3.zero;
+            Blocking=Preparing=impactPending=false;
+            Swing=0;
+            body.enabled=false;
+        }
+
+        void Scale(float dt)
+        {
+            climb+=dt/2.9f;
+            float top=Battlefield.WallTop+.15f;
+            Vector3 p=Vector3.Lerp(climbFoot,climbLanding,Mathf.Clamp01((climb-.5f)/.25f));
+            p.y=climb<.5f ? climbFoot.y+top*climb*2 : climb<.75f ? climbFoot.y+top :
+                Mathf.Lerp(climbFoot.y+top,climbLanding.y+.04f,(climb-.75f)*4);
+            Speed=2;
+            if (climb>=1) { climb=0; p=climbLanding+Vector3.up*.04f; }
+            transform.position=p;
+            transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(climbLanding-climbFoot,Vector3.up));
+            if (climb<=0) body.enabled=true;
+        }
+
         public bool Braced => Gear.weapon == Weapon.Pike && !Mounted && (Blocking || WindingUp);
         public bool Couched => Gear.weapon == Weapon.Pike && Mounted && Speed>7 && !Bow;
 
@@ -52,7 +90,7 @@ namespace Briarwatch
         {
             Gear=kit.Copy();
             Tool=armory.weapons[(int)Gear.weapon];
-            Cloth=BattlePlan.Color(house);
+            Cloth=Dress ?? BattlePlan.Color(house);
             if (view!=null)
             {
                 view.Remove();
@@ -103,7 +141,7 @@ namespace Briarwatch
             DodgeTime=1.4f;
         }
         public bool WindingUp => impactPending;
-        public bool CanAttack => Present && !Blocking && Cooldown <= 0 && Stagger <= 0 && DodgeTime<=1.2f;
+        public bool CanAttack => Present && !Climbing && !Sheathed && !Blocking && Cooldown <= 0 && Stagger <= 0 && DodgeTime<=1.2f;
         public Fighter Target { get; set; }
 
         CharacterController body;
@@ -119,7 +157,7 @@ namespace Briarwatch
             Team = team;
             Equip(kit,armory,house);
             Job = job;
-            if (job is Role.Archer or Role.Mage) Shield=0;
+            if (job is Role.Archer or Role.Mage or Role.Villager) Shield=0;
             MaxHealth = Health = job switch {
                 Role.Captain => 180, Role.Dummy => 100, Role.Archer => 55, Role.Mage => 60, Role.Cavalry => 105, _ => 80
             };
@@ -146,10 +184,12 @@ namespace Briarwatch
         public void Move(Vector3 desired, Vector3 facing, float dt, Battlefield field)
         {
             if (!Alive || Job == Role.Dummy) return;
+            if (Climbing) { Scale(dt); return; }
             if (facing.sqrMagnitude > .001f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation,
                     Quaternion.LookRotation(facing), dt * (Mounted ? 138 : 720));
 
+            if (Perched) return;
             desired *= (Chill>0 ? .54f : 1) * (Haste>0 ? 1.2f : 1) * (!Mounted && Gear.mail==Mail.Plate ? .85f : 1);
             if (DodgeTime>1.2f) desired=velocity;
             if (Stagger > 0) desired = Vector3.zero;
@@ -237,6 +277,7 @@ namespace Briarwatch
             }
             if (!Alive)
             {
+                if (Climbing) { climb=0; transform.position=climbFoot; }
                 body.enabled = false;
                 impactPending = false;
                 Blocking = false;

@@ -8,8 +8,8 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 
 | Mode | What it is |
 | --- | --- |
-| Campaign | Nine settlements, with travel, trade, wages, recruits, companions, truces and sieges. Three save slots. |
-| Custom battle | Choose the objective, map, armies, enemy skill, reserve waves, formation and captain. |
+| Campaign | A story with three endings across nine settlements you can walk around, with contracts, trade, wages, recruits, companions, truces and sieges. Three save slots. |
+| Custom battle | Choose the objective, map, time of day, armies, enemy skill, reserve waves, formation and captain. Your choices are kept for next time. |
 | Quick battle | Six against six. Defeat every enemy and stay alive. |
 | Duel | One opponent, on foot. |
 | Practice | A stationary target. |
@@ -28,6 +28,8 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Heavy strike | F |
 | Cast, change spell | Q, Tab |
 | Mount or dismount | E near your horse |
+| Climb a ladder or fire the mangonel, in a siege | E beside it |
+| Speak or trade, in a settlement | E near a named person |
 | All troops follow or charge | Space |
 | Show the map and orders | M |
 | Choose a troop group | G |

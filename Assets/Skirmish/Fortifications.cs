@@ -30,6 +30,7 @@ namespace Briarwatch
 
         public void Prepare(BattlePlan plan)
         {
+            SetClimate(plan.region,plan.hour);
             Objective=Point(0,plan.goal==Goal.Siege ? 13 : plan.goal==Goal.Defend ? -10 : 0);
             void Wall(float x,float z,float width,float depth,float height,bool door=false)
             {
@@ -43,7 +44,7 @@ namespace Briarwatch
                 if (door)
                 {
                     gate=t.gameObject;
-                    GateHP=320;
+                    GateHP=GateMax;
                     for (int i=-1;i<=1;i++)
                         m.Part(t,Ink,new(0,i*.35f,0),new(1.01f,.046f,1.1f));
                 }
@@ -76,6 +77,7 @@ namespace Briarwatch
                 Wall(16.5f,3,27,1.8f,4);
                 Wall(-4,3,2.1f,3,6);
                 Wall(4,3,2.1f,3,6);
+                RaiseLadders();
                 Wall(0,3,6,1.15f,3.2f,true);
             }
             if(plan.goal is Goal.Siege or Goal.Defend or Goal.Control)

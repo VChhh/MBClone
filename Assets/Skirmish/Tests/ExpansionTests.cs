@@ -104,9 +104,10 @@ namespace Briarwatch.Tests
             var a=f.Point(0,-3);var b=f.Point(0,10);
             Assert.IsTrue(f.Blocked(a+Vector3.up,b+Vector3.up));
             Assert.Greater(f.GateHP,0);
-            Tick(540);
-            Assert.Less(f.GateHP,320,"Attackers must reach and batter the gate");
-            f.Batter(999);
+            Assert.IsTrue(game.Units.Any(u=>u.Perched && u.Position.y>f.Ground(u.Position).y+3.5f));
+            for(int i=0;i<30 && f.GateHP==Battlefield.GateMax;i++) Tick(60);
+            Assert.Less(f.GateHP,Battlefield.GateMax,"Attackers must reach and batter the gate");
+            f.Batter(9999);
             Assert.IsFalse(f.Blocked(a+Vector3.up,b+Vector3.up));
             Assert.AreEqual(0,f.GateHP);
             yield return null;
@@ -317,7 +318,7 @@ namespace Briarwatch.Tests
             w.Diplomacy(House.Thorn);
             Assert.IsFalse(w.Plan(Operation.Claim,plan));
             w.Diplomacy(House.Thorn);
-            w.Companion(true);
+            w.Companion(0);
             Assert.IsTrue(w.Plan(Operation.Claim,plan));
             Assert.AreEqual(Goal.Siege,plan.goal);
             w.Finish(Operation.Claim,true,3,1,new Roster(2,0));

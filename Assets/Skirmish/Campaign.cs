@@ -65,7 +65,7 @@ namespace Briarwatch
     public sealed partial class BattleHud
     {
         int tab;
-        readonly string[] pages={"Marches","Company","Market","Captain","Council"};
+        readonly string[] pages={"Marches","Company","People","Market","Captain","Council"};
         Marches World=>battle.World;
 
         public void OpenWorld()
@@ -86,17 +86,25 @@ namespace Briarwatch
         {
             Overlay=true;
             var r=Page("The Marches",Middle,0,0,1204,678);
-            Button(r,"Camp",Top,-518,-49,122,Camp);
-            for(int i=0;i<pages.Length;i++)
+            if(battle.InTown)
             {
-                int index=i;
-                Button(r,pages[i],Top,-335+168*i,-49,156,()=>{tab=index;WorldPage();},tab==i);
+                Button(r,"Back to "+World.Site.name,Top,-430,-49,300,Dismiss,true);
+                Write(r,-49,pages[tab].ToUpperInvariant(),24);
             }
-            Button(r,"Slot "+battle.Slot,Top,510,-49,132,()=>
+            else
             {
-                battle.ChooseSlot(battle.Slot%3+1);
-                WorldPage();
-            });
+                Button(r,"Camp",Top,-532,-49,108,Camp);
+                for(int i=0;i<pages.Length;i++)
+                {
+                    int index=i;
+                    Button(r,pages[i],Top,-381+152*i,-49,142,()=>{tab=index;WorldPage();},tab==i);
+                }
+                Button(r,"Slot "+battle.Slot,Top,530,-49,108,()=>
+                {
+                    battle.ChooseSlot(battle.Slot%3+1);
+                    WorldPage();
+                });
+            }
             if(World==null){Write(r,-250,battle.SaveProblem,16,Accent);return;}
             Write(r,-111,$"Day {World.day}      /      {World.crowns} crowns      /      Company {World.Size}      /      Level {World.level}      /      Renown {World.renown}      /      Keeps {World.Holds} of 3      /      Grain {World.cargo[0]}      /      Morale {World.morale}",16);
             Box(r,Top,0,-142,1136,2,"365661");
@@ -105,9 +113,10 @@ namespace Briarwatch
             {
                 case 0: MapPage(content);break;
                 case 1: CompanyPage(content);break;
-                case 2: Market(content);break;
-                case 3: Captain(content);break;
-                case 4: Council(content);break;
+                case 2: PeoplePage(content);break;
+                case 3: Market(content);break;
+                case 4: Captain(content);break;
+                case 5: Council(content);break;
             }
             Label(r,Top,-100,-630,920,62,17,Accent).text=battle.SaveProblem??World.message;
             Button(r,"Save",Top,487,-628,158,()=>Change(()=>World.message="Saved to slot "+battle.Slot+"."));
@@ -128,7 +137,7 @@ namespace Briarwatch
             for(int i=0;i<9;i++)
             {
                 int to=i;var place=World.places[i];var p=Map(i);
-                string tag=World.courier==i?" *":World.merchant==i?" +":World.opposition==i?" !":"";
+                string tag=World.courier==i || World.StorySite==i || World.contracts.Exists(c=>(c.done || c.kind==Errand.Supply?c.giver:c.target)==i)?" *":World.merchant==i?" +":World.opposition==i?" !":"";
                 var node=Button(chart,place.name+tag,Middle,p.x,p.y,146,()=>Change(()=>World.Travel(to)),i==World.here);
                 Box(node,Bottom,0,2,146,6,BattlePlan.Color(place.owner));
             }
@@ -140,8 +149,9 @@ namespace Briarwatch
             Button(side,World.Home?"Defend settlement":World.Site.type==SiteType.Keep?"Besiege keep":"Claim territory",
                 Top,0,-236,326,()=>Fight(World.Home?Operation.Guard:Operation.Claim));
             Button(side,"Rest",Top,-84,-301,156,()=>Change(()=>World.Travel(World.here)));
-            Button(side,"Dispatch",Top,84,-301,156,()=>Change(World.Dispatch));
-            Write(side,-367,World.courier>=0?$"* {World.places[World.courier].name} by day {World.due}":" +   Caravan       !   War party",16,Quiet);
+            Button(side,"Visit",Top,84,-301,156,battle.Visit);
+            Write(side,-352," *   Quest      +   Caravan      !   War party",15,Quiet);
+            Wrap(side,-388,World.StoryGoal,14,Accent,360,36);
             void Fight(Operation op)
             {
                 battle.Depart(op);
@@ -161,10 +171,19 @@ namespace Briarwatch
                 Button(p,"Hire    "+Marches.HireCost(i),Top,0,-87,218,()=>Change(()=>World.Hire(n)),true);
                 if(i>0) Button(p,i==3?"Train archer":"Train infantry",Top,0,-151,218,()=>Change(()=>World.Promote(n)));
             }
-            Write(r,-305,"Promotion costs 10 crowns and one training point. Companions cost 85 crowns.",16,Quiet);
-            Button(r,World.healer?"Sela   /   Joined":"Sela   /   Surgeon",Top,-337,-371,300,()=>Change(()=>World.Companion(true)));
-            Button(r,World.scout?"Orin   /   Joined":"Orin   /   Scout",Top,0,-371,300,()=>Change(()=>World.Companion(false)));
-            Button(r,$"Ransom   /   {World.captives} prisoners",Top,337,-371,300,()=>Change(World.Ransom));
+            Write(r,-305,"Promotion costs 10 crowns and one training point.   Companions:  "+Companions()+"",16,Quiet);
+            if(!battle.InTown)
+                Button(r,"Formation   /   "+(World.drilled?"Drilled":"Default"),Top,-230,-371,430,()=>Ranks(World.formation,World.troops,true,
+                    ()=>Change(()=>World.drilled=false),()=>Change(()=>{World.drilled=true;World.message="The company will deploy as drilled.";})));
+            Button(r,$"Ransom   /   {World.captives} prisoners",Top,230,-371,430,()=>Change(World.Ransom));
+        }
+
+        string Companions()
+        {
+            string text="";
+            for(int i=0;i<4;i++)
+                if(World.Has(i)) text+=(text==""?"":", ")+Notables.Name(Notables.Companion+i);
+            return text==""?"none yet":text;
         }
 
         void Market(RectTransform r)

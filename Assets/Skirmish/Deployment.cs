@@ -28,6 +28,13 @@ namespace Briarwatch
             new CompanySetup(Group.Riders,Lane.Left,Weapon.Pike,Mail.Chain),
             new CompanySetup(Group.Mystics,Lane.Centre,Weapon.Maul,Mail.Rune)
         };
+        public void Check(Group expected)
+        {
+            group=expected;
+            lane=BattlePlan.Known(lane);captain=BattlePlan.Known(captain);rank=BattlePlan.Known(rank);
+            order=(Order)Mathf.Clamp((int)order,0,2);
+            weapon=BattlePlan.Known(weapon);armor=BattlePlan.Known(armor);missile=BattlePlan.Known(missile);
+        }
         public static int Index(Role role)=>role switch {Role.Archer=>1,Role.Cavalry=>2,Role.Mage=>3,_=>0};
         public Vector3 Origin(Battlefield field)
         {
@@ -44,34 +51,54 @@ namespace Briarwatch
     {
         void FormationPage()
         {
-            var panel=Page("Placement",Middle,0,0,1180,664);
             var plan=battle.Plan;
+            Ranks(plan.formation,plan.friends,false,()=>{plan.deploy=false;Setup();},()=>{plan.deploy=true;Setup();});
+        }
+
+        // The campaign limits officers to recruited companions, and gear to types the captain owns.
+        void Ranks(CompanySetup[] list,Roster roster,bool campaign,Action plain,Action apply)
+        {
+            Overlay=true;
+            var panel=Page("Placement",Middle,0,0,1180,664);
+            void Again()=>Ranks(list,roster,campaign,plain,apply);
             Write(panel,-45,"ORDER OF MARCH",30);
-            Write(panel,-88,"Choose a starting sector, shape and order for each division. Select a captain to train that group.",17,Quiet);
+            Write(panel,-88,campaign?$"Companions can lead {World.Officers} divisions. Troops use standard kit and equipment types you own.":
+                "Choose a starting sector, shape and order for each division. Select a captain to train that group.",17,Quiet);
             string[] heading={"Division","Sector","Shape","Order","Captain","Melee","Armor","Ranged"};
             for(int c=0;c<8;c++) Label(panel,Top,-493+c*141,-148,132,32,15,Accent).text=heading[c];
             for(int i=0;i<4;i++)
             {
+                int row=i;
                 float y=-206-i*82;
-                var group=plan.formation[i];
-                Label(panel,Top,-493,y,130,54,17,Cream).text=group.group+"   "+plan.friends[i];
+                var group=list[i];
+                Label(panel,Top,-493,y,130,54,17,Cream).text=group.group+"   "+roster[i];
                 void Select(int x,string name,Action change)
                 {
-                    Button(panel,name,Top,-493+141*x,y,133,()=>{change();FormationPage();});
+                    Button(panel,name,Top,-493+141*x,y,133,()=>{change();Again();});
+                }
+                T Gear<T>(T value,int slot) where T:struct,Enum
+                {
+                    do value=Next(value); while(campaign && !World.Issued(slot,Convert.ToInt32(value),row));
+                    return value;
                 }
                 Select(1,group.lane.ToString(),()=>group.lane=Next(group.lane));
                 Select(2,group.rank.ToString(),()=>group.rank=Next(group.rank));
                 Select(3,group.order.ToString(),()=>group.order=(Order)(((int)group.order+1)%3));
-                Select(4,group.captain.ToString(),()=>group.captain=Next(group.captain));
-                Select(5,group.weapon.ToString(),()=>group.weapon=Next(group.weapon));
-                Select(6,group.armor.ToString(),()=>group.armor=Next(group.armor));
-                if(group.group==Group.Bows) Select(7,group.missile.ToString(),()=>group.missile=Next(group.missile));
+                Select(4,group.captain.ToString(),()=>
+                {
+                    int leading=0;
+                    foreach(var other in list) if(other!=group && other.captain!=Officer.None) leading++;
+                    group.captain=campaign && leading>=World.Officers?Officer.None:Next(group.captain);
+                });
+                Select(5,group.weapon.ToString(),()=>group.weapon=Gear(group.weapon,0));
+                Select(6,group.armor.ToString(),()=>group.armor=Gear(group.armor,2));
+                if(group.group==Group.Bows) Select(7,group.missile.ToString(),()=>group.missile=Gear(group.missile,1));
                 else Label(panel,Top,494,y,132,40,16,Quiet).text=group.group==Group.Mystics?"Spells":"-";
             }
             Write(panel,-522,"Protector   +15 health      /      Striker   +4 melee damage      /      Rider   +2 mounted speed",16,Quiet);
-            Button(panel,"Reset ranks",Top,-352,-602,245,()=>{plan.formation=CompanySetup.Standard();FormationPage();});
-            Button(panel,"Use defaults",Top,-58,-602,270,()=>{plan.deploy=false;Setup();});
-            Button(panel,"Apply deployment",Top,295,-602,375,()=>{plan.deploy=true;Setup();},true);
+            Button(panel,"Reset ranks",Top,-352,-602,245,()=>{CompanySetup.Standard().CopyTo(list,0);Again();});
+            Button(panel,"Use defaults",Top,-58,-602,270,plain);
+            Button(panel,"Apply deployment",Top,295,-602,375,apply,true);
         }
     }
 }
