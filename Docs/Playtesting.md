@@ -2,18 +2,18 @@
 
 ## Verification record
 
-Version 2, 2026-12-23, Unity 6000.3.2f1. Checked by Claude in this repository after merging Codex's work. Results and dates are in [STATUS.md](Agents/STATUS.md). **Nobody has recorded a manual playthrough yet.**
+Version 2, 2026-12-24, Unity 6000.3.2f1. Checked by Claude in this repository. Results and dates are in [STATUS.md](Agents/STATUS.md). **Nobody has recorded a manual playthrough yet.**
 
 Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering.
 
-`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. Latest results, 2026-12-23:
+`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24:
 
 | Battle | Your side vs enemy | Gate broken | Result | Your side left |
 | --- | --- | --- | --- | --- |
 | Siege | 6 vs 6 | 61 s | Unfinished after 240 s | The captain only |
-| Siege | 21 vs 18 | 44 s | Won in 60 s | 17 |
+| Siege | 21 vs 18 | 44 s | Won in 61 s | 17 |
 | Siege | 47 vs 44 | 38 s | Unfinished after 240 s | The captain only |
-| Hold | 8 vs 13 | 46 s | Lost in 63 s | The captain only |
+| Hold | 8 vs 13 | 46 s | Unfinished after 240 s | The captain only |
 | Hold | 19 vs 18 | 46 s | Won in 70 s | 8 |
 | Hold | 19 vs 28 | 39 s | Lost in 59 s | 2 |
 | Hold | 37 vs 50 | 36 s | Lost in 65 s | 7 |
@@ -22,14 +22,14 @@ Adding `-second` runs sieges without engines, and open battles against the enemy
 
 | Battle | Your side vs enemy | Result | Your side left |
 | --- | --- | --- | --- |
-| Siege, no engines | 21 vs 18 | Gate open after 190 s, unfinished after 240 s | The captain only |
-| Siege, no engines | 38 vs 18 | Won in 123 s | 20 |
+| Siege, no engines | 21 vs 18 | Won in 219 s | 8 |
+| Siege, no engines | 38 vs 18 | Won in 125 s | 19 |
 | Open field | 21 vs 21 | Won, the enemy withdrew | 7 |
 | Open field, many enemy archers | 21 vs 21 | Unfinished after 240 s, four enemies left | The captain only |
 | Open field, many enemy riders | 21 vs 21 | Won | 2 |
 | Open field | 50 vs 50 | Won | 12 |
 
-These depend on small differences, so an active captain should change most of them.
+One run says little, because changing one or two soldiers can turn a result around. With five slightly different enemy armies each, a siege of 21 vs 18 was won five times out of five with 10 to 17 left, and a hold of 37 vs 50 once out of five. An active captain should change most of these.
 
 ## Automated checks
 
@@ -60,7 +60,7 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | CampaignBattlesSurviveSavingAndReloading | Losses and rewards survive a save and reload. R pauses first, and leaving counts as a defeat. |
 | CustomSettingsReturnAfterABattle | Custom battle choices survive a battle. Damaged settings files are repaired or ignored. |
 | CampaignCompanyDeploysAsDrilled | The saved campaign formation is used in battle. |
-| SettlementsCanBeWalkedAndLeft | In all nine settlements, villagers walk, every named person can be reached, nobody can be hurt, and leaving returns to the map on the same day. |
+| SettlementsCanBeWalkedAndLeft | In all settlements, villagers walk, every named person can be reached, nobody can be hurt, and leaving returns to the map on the same day. |
 | ConversationsOpenFromTheStreet | E opens a conversation, choices are saved, and pause works during a visit. |
 | KeepsAreDefendedFromTheWall, BreachedKeepsAreLost | Archers and the captain take the wall, attackers batter the gate, and a held breach loses the keep. |
 | CompanionsFightAndRecover | Companions fight, and a fall costs rest instead of a soldier. |
@@ -75,10 +75,19 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | NewCampaignsAskWhoYouAre, TheGameCanBeShownInAnotherLanguage | A new campaign opens character creation. Every screen and lesson is translated. |
 | DominionTests (seven checks) | Closed loopholes, backgrounds and difficulty, every kind of contract, siege camps, ruling, trade, and the direction of sounds. |
 | LanguageTests | Plays 40 random campaigns and fails on any phrase without a translation. |
+| MenusWorkWithAGamepad, OptionsDuringAPauseDoNotResumeTheBattle | A simulated gamepad selects, confirms and goes back. Closing the options leaves the battle paused. |
+| TheMapMarchesWhileItIsOpen, MarchingTakesTimeAndRoadsAreQuicker, MarchesSurviveSavingOnTheRoad | Marches run on the open map, follow roads and survive a save. |
+| BandsHuntTheWeakAndRunFromTheStrong, EnemyLordsMustBeSeenOrAskedAbout | Raider bands react to the size of the company. Lords out of sight are hidden. |
+| TheCompanyFightsOnWithoutTheCaptain, LordsTakeTheField, TheEnemyCommanderWorksAroundWalls | Battles go on after the captain falls. Lords fight in person. Garrisons and storming parties are led. |
+| OathsAreAskedForTwice, CrimeAndMercenariesHaveLimits, SoldiersFollowAName | Oaths need confirming and a spouse stays loyal. Theft, mercenaries and company size have limits. |
+| TheCompanyCanFightWithoutTheCaptain, HousesUniteAgainstAStrongRuler | Sent battles match their odds. An alliance forms and falls apart. |
+| EveryHouseHasAStory, CompanionsHaveStoriesAndCanRide, PlacesOnTheMapCanBeCleared, TheGuideFollowsTheFirstSteps | All stories can be finished. Companions ride. Landmarks and the guide work. |
+| SavesFromTheOldMapGainTheNewVillages | A save with nine settlements loads and grows to 15. |
 | SiegeProbe | Optional balance report. Pass `-siegeProbe`, with or without `-second`, and look for `##` lines in the log. |
+| PreviewFrontier | Optional graphics test. Captures the open map, help, stories, lords and a battle without its captain. |
 | Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, maps, weather, close combat, siege, Chinese text, the largest text size and lower quality. Restores the previous quality tier. |
 
-The graphics test is skipped during normal runs. To include it, close the editor for this project and run this PowerShell block from the project root. The editor writes the results under Logs. The batch test needs a graphics device for the captures.
+The graphics tests are skipped during normal runs. To include it, close the editor for this project and run this PowerShell block from the project root. The editor writes the results under Logs. The batch test needs a graphics device for the captures.
 
 ```powershell
 $editor = 'C:\Program Files\Unity\Hub\Editor\6000.3.2f1\Editor\Unity.exe'
@@ -107,4 +116,7 @@ $run.ExitCode
 13. Finish one of each kind of contract. Buy a workshop and send a caravan. Note whether money comes too easily.
 14. Fight in rain, snow and fog and at night, on the ford and in the hamlet. Note whether the enemy commander's choices are easy to notice.
 15. Ask a fluent reader to check the Chinese text.
-16. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+16. March across the open map. Hunt a band, run from one, follow a lord and visit a landmark. Note whether marches feel too long or are interrupted too often.
+17. Fall in a battle and watch the rest. Send the company into a fight without you. Note whether the odds felt fair.
+18. Play past day 60. Note whether enemy lords, the size limit and the alliance keep the war interesting.
+19. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

@@ -47,7 +47,7 @@ namespace Briarwatch
         public int Slot;
         public string Dress;
         // 0 recruit, 1 veteran, 2 elite. Companions carry their number and a name.
-        public int Tier, Champion=-1;
+        public int Tier, Champion=-1, Lord=-1;
         public string Title;
         public bool Sheathed;
         public bool Perched { get; private set; }

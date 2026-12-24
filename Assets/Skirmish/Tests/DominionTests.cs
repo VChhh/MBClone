@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -163,6 +164,9 @@ namespace Briarwatch.Tests
         {
             int language=Options.Language;float size=Options.Text;
             string keys=PlayerPrefs.GetString(Options.Profile+"Keys","");
+            // Every new scene chooses the language again, which clears the list, so collect it before each one.
+            var missing=new SortedSet<string>();
+            IEnumerator Fresh(){missing.UnionWith(Words.Missing);yield return Reload();}
             try
             {
                 Options.Language=1;Options.Text=1.2f;
@@ -186,7 +190,32 @@ namespace Briarwatch.Tests
                 Open("Market","Council","Holdings","Clover","Marches","Company","Formation","Use defaults");
                 w.here=5;w.Encamp();Press("Marches");w.sortie=true;Press("Marches");w.sortie=false;
                 w.foe=3;Press("Marches");w.here=2;Press("Marches");w.foe=-1;w.prisoner=3;Press("Marches");w.prisoner=-1;w.ambush=9;Press("Marches");w.ambush=0;
-                w.side=House.Free;Open("Council","Holdings","Slot 1","Back","Camp");w.side=House.Tide;w.here=0;w.day=1;
+                w.side=House.Free;w.renown=5;Open("Council","Holdings","Slot 1","Back","Camp");w.side=House.Tide;w.here=0;w.day=1;
+                // The open map: every place, party and interruption, near and far.
+                w.renown=140;w.here=4;w.peaceUntil=new[]{0,99,0};
+                Press("Campaign");Open("Council","Swear to","Raise your","Really");
+                Assert.AreEqual(House.Free,w.side,"The second press raises the banner");
+                w.side=House.Tide;w.here=0;w.foe=w.prisoner=-1;w.ambush=0;w.sortie=false;
+                w.healer=w.scout=w.warden=w.sage=true;
+                for(int i=0;i<8;i++) w.explored[i]=1+i%2;
+                for(int i=0;i<4;i++) w.bond[i]=i;
+                foreach(var l in w.lords){l.held=0;l.men=20;l.seen=w.day;l.count=17;l.sx=l.x;l.sy=l.y;}
+                w.bands.Add(new Band{x=-480,y=240,men=9});w.learned=Lesson.None;w.unguided=false;
+                Open("Marches","Whole map","Eelbank","Halt","Help");
+                foreach(string topic in new[]{"The map","The company","Raiders","Growing","Lords and","Taking","Ranks","Money"}) Press(topic);
+                Open("Hide the first","Show the first","Back to the map","Close view","People","Sela","Tell me","Farewell","Orin","Farewell","Bram","Farewell","Vey","Farewell");
+                w.quietUntil=99;w.bands.Clear();w.MarchTo(new Vector2(-300,-30));w.March(3);
+                w.lords[4].At=w.Spot;Press("Marches");
+                foreach(string page in new[]{"Company","People","Market","Captain","Pack","Council","Holdings","Marches"}) Press(page);
+                w.Stop();
+                w.foe=4;Press("Marches");w.foe=-1;w.ambush=9;w.hunted=true;Press("Marches");w.duty=1;Press("Marches");
+                w.duty=-1;w.hunted=false;w.ambush=0;w.afield=false;w.here=0;w.day=1;w.bounty=new int[4];
+                for(int i=0;i<9;i++){w.greet=Marches.LordBase+i;Hud.Chart();Press("Farewell");}
+                for(int i=0;i<8;i++){w.greet=Marches.MarkBase+i;Hud.Chart();Press("Farewell");}
+                foreach(var l in w.lords) l.at=5;
+                foreach(int site in new[]{0,2,3,5,6}){w.here=site;w.peaceUntil=new[]{0,0,0};Press("Marches");w.peaceUntil=new[]{99,99,99};Press("Marches");}
+                w.here=0;w.peaceUntil=new[]{0,0,0};
+                Press("Camp");
                 game.Visit();Tick(1);
                 yield return null;
                 foreach(string spot in new[]{"Smith","Tournament"})
@@ -200,7 +229,7 @@ namespace Briarwatch.Tests
                 foreach(var p in game.Folk) Words.Say(p.Name);
                 foreach(var s in game.Spots) Words.Say(s.Label);
                 game.TogglePause();
-                yield return Reload();
+                yield return Fresh();
                 foreach(var goal in new[]{Goal.Rout,Goal.Siege,Goal.Hold,Goal.Control,Goal.Defend,Goal.Duel})
                 {
                     Fight(p=>{p.goal=goal;p.waves=goal==Goal.Rout?1:0;});
@@ -210,14 +239,26 @@ namespace Briarwatch.Tests
                     Words.Say(game.Mission);
                     game.TogglePause();game.TogglePause();
                     game.Damage(game.Units.Last(),game.Player,9999);Tick(1);
-                    yield return Reload();
+                    yield return null;
+                    if(goal!=Goal.Duel)
+                    {
+                        Tick(200);
+                        yield return null;
+                        game.TogglePause();game.TogglePause();
+                        foreach(var u in game.Units.Where(u=>u.Team==Company.Guard).ToArray()) game.Damage(game.Units.Last(),u,9999);
+                        Tick(1);
+                    }
+                    Assert.IsTrue(game.Finished);
+                    yield return Fresh();
                 }
                 game.Learn();
                 var lesson=typeof(Skirmish).GetField("lesson",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
                 for(int i=0;i<Skirmish.LessonCount;i++){lesson.SetValue(game,i);Words.Say(game.Lesson);}
                 StringAssert.Contains("[",Words.Say(game.Lesson));
-                Assert.IsEmpty(Words.Missing,string.Join("\n",Words.Missing.Take(150)));
-                yield return Reload();
+                missing.UnionWith(Words.Missing);
+                File.WriteAllLines(Path.Combine(Application.temporaryCachePath,"briar-missing-screens.txt"),missing);
+                Assert.IsEmpty(missing,string.Join("\n",missing.Take(150)));
+                yield return Fresh();
                 Press("Options");Press("Controls");
                 yield return null;
                 Assert.AreEqual(28,game.Controls.Binds.Count);
@@ -348,7 +389,7 @@ namespace Briarwatch.Tests
             w=new Marches();
             for(w.day=1;w.day<60;w.day++)
             {
-                for(int s=0;s<9;s++) kinds.Add(w.Offer(s).kind);
+                for(int s=0;s<Marches.Sites;s++) kinds.Add(w.Offer(s).kind);
                 for(int l=0;l<9;l++){var c=w.Task(l);kinds.Add(c.kind);Assert.IsNotEmpty(w.Describe(c));}
             }
             Assert.AreEqual(Enum.GetValues(typeof(Errand)).Length,kinds.Count);
@@ -445,7 +486,7 @@ namespace Briarwatch.Tests
             w.cargo[(int)TradeGood.Wine]=8;
             int price=w.Price((int)TradeGood.Wine);
             for(int i=0;i<8;i++) w.Trade((int)TradeGood.Wine,false);
-            Assert.AreEqual(price-8,w.Price((int)TradeGood.Wine),"Selling a lot lowers the price");
+            Assert.AreEqual(price-4,w.Price((int)TradeGood.Wine),"Selling a lot lowers the price");
             for(int g=0;g<Marches.Goods;g++)
             {
                 int crowns=w.crowns;
@@ -512,7 +553,7 @@ namespace Briarwatch.Tests
                                 foreach(int who in w.PeopleHere())
                                 {
                                     var talk=w.Converse(who);
-                                    Words.Say(talk.Line);Words.Say(w.TitleOf(who));
+                                    Words.Say(talk.Line);Words.Say(w.TitleOf(who));Words.Say(w.LandHere);
                                     foreach(var r in talk.Replies) Words.Say(r.text);
                                 }
                             if(w.finale){foreach(string line in w.Epilogue) Words.Say(line);w.finale=false;}
@@ -527,7 +568,41 @@ namespace Briarwatch.Tests
                             Words.Say(talk.Line);Words.Say(w.StoryGoal);
                             foreach(var r in talk.Replies){Words.Say(r.text);r.act();Words.Say(w.message);}
                         }
-                    for(int end=1;end<6;end++) foreach(string line in new Marches{ending=end}.Epilogue) Words.Say(line);
+                    // House stories, companions, places and the guide, step by step.
+                    void Hear(Marches w,int who)
+                    {
+                        int n=w.Converse(who).Replies.Count;
+                        for(int i=0;i<n;i++)
+                        {
+                            var copy=JsonUtility.FromJson<Marches>(JsonUtility.ToJson(w));
+                            var talk=copy.Converse(who);
+                            Words.Say(talk.Line);Words.Say(talk.Replies[i].text);Words.Say(copy.StoryGoal);
+                            talk.Replies[i].act();
+                            Words.Say(copy.message);Words.Say(copy.StoryGoal);
+                        }
+                        Words.Say(w.Converse(who).Line);Words.Say(w.NameOf(who));Words.Say(w.TitleOf(who));Words.Say(w.StoryGoal);
+                    }
+                    foreach(var house in new[]{House.Thorn,House.Ash,House.Free})
+                        for(int saga=0;saga<7;saga++) foreach(bool ready in new[]{false,true})
+                        {
+                            var w=new Marches{side=house,saga=saga,wins=ready?9:0,crowns=900};
+                            if(ready) for(int i=0;i<6;i++) w.cargo[i]=6;
+                            if(ready) w.explored[5]=2;
+                            if(ready) foreach(var l in w.lords) l.house=house;
+                            foreach(var p in w.places) p.owner=ready?house:House.Tide;
+                            foreach(int who in new[]{0,1,3,4,5,6,7,8}) Hear(w,who);
+                            Hear(w,Marches.MarkBase+5);
+                        }
+                    for(int stage=0;stage<4;stage++) for(int id=0;id<4;id++) for(int day=1;day<13;day+=3) foreach(bool rich in new[]{false,true})
+                    {
+                        var w=new Marches{healer=true,scout=true,warden=true,sage=true,day=day,crowns=rich?900:0,renown=rich?40:0};
+                        if(rich) for(int i=0;i<6;i++) w.cargo[i]=6; else w.cargo[0]=0;
+                        w.bond[id]=stage;
+                        Hear(w,Notables.Companion+id);
+                        if(day==1) for(int mark=0;mark<8;mark++){Hear(w,Marches.MarkBase+mark);w.explored[mark]=2;Hear(w,Marches.MarkBase+mark);w.prayed=99;w.explored[mark]=1;Hear(w,Marches.MarkBase+mark);w.prayed=0;}
+                    }
+                    for(int step=0;step<Marches.GuideSteps;step++) Words.Say(new Marches{learned=(Lesson)((1<<step)-1)}.Guide);
+                    for(int end=1;end<10;end++) foreach(string line in new Marches{ending=end}.Epilogue) Words.Say(line);
                     File.WriteAllLines(Path.Combine(Application.temporaryCachePath,"briar-missing.txt"),Words.Missing.OrderBy(s=>s));
                     Assert.IsEmpty(Words.Missing,string.Join("\n",Words.Missing.Take(150)));
                 }

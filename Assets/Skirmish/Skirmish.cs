@@ -72,7 +72,7 @@ namespace Briarwatch
             chase.Frame(Player, true, false, 0);
         }
 
-        Fighter Spawn(Company team, Role role, float x, float z, Loadout kit=null, int tier=0)
+        Fighter Spawn(Company team, Role role, float x, float z, Loadout kit=null, int tier=0, string dress=null)
         {
             var go = new GameObject(team + " " + role);
             go.transform.SetPositionAndRotation(Field.Point(x,z) + Vector3.up*.04f,
@@ -96,13 +96,13 @@ namespace Briarwatch
                 if(role==Role.Infantry && gear.mail==Mail.Leather) gear.mail=tier==2?Mail.Plate:Mail.Chain;
                 if(role==Role.Cavalry && tier==2) gear.breed=Breed.Destrier;
             }
-            unit.Tier=tier;
+            unit.Tier=tier;unit.Dress=dress;
             unit.Setup(team,role,models,gear,Arsenal,house,Livery(house));
             if(tier>0) unit.Train(12*tier+(house==House.Tide?5*tier:0));
             unit.Brain=new SoldierBrain(units.Count);
             if (role==Role.Cavalry)
             {
-                unit.Ride=new Steed(models,unit.Position,gear.breed);
+                unit.Ride=new Steed(models,unit.Position,gear.breed,gear.breedGrade);
                 unit.Mount(true);
             }
             units.Add(unit);
@@ -207,6 +207,7 @@ namespace Briarwatch
                     Deploy(Company.Guard, Plan.friends);
                     DeployHeroes();
                     Deploy(Company.Raider, Plan.enemies);
+                    DeployLords();
                     reserves=Plan.waves;
                 }
             }
@@ -274,14 +275,31 @@ namespace Briarwatch
         {
             if (reloading) return;
             var c = Controls;
-            if(hud.Overlay && State==Phase.Ready){if(c.Pause)hud.Camp();c.ClearPresses();return;}
-            if(hud.Overlay && State==Phase.Visiting){if(c.Pause)hud.Dismiss();c.ClearPresses();return;}
+            if(hud.Overlay && !Finished)
+            {
+                Journey(Mathf.Min(.067f,Time.deltaTime));
+                if(c.Pause || c.Back)
+                {
+                    if(State==Phase.Ready) hud.Retreat();
+                    else if(State==Phase.Visiting) hud.Dismiss();
+                    else hud.SetScreen(State);
+                }
+                c.ClearPresses();
+                return;
+            }
+            // With a selected button, confirm belongs to that button.
+            if (!Playing && hud.Steered) c.Start = c.Train = false;
             // Leaving an expedition costs a defeat, so the first press only opens the pause screen.
             if (c.Restart && OnExpedition && Playing) TogglePause();
             else if (c.Restart && State != Phase.Ready) Restart();
             else if (c.Pause || State == Phase.Paused && c.Start) TogglePause();
             else if (State == Phase.Ready && (c.Start || c.Train)) Quick(c.Train);
-            else if (Playing) Simulate(Mathf.Min(.067f, Time.deltaTime));
+            else if (Playing)
+            {
+                // Run speeds up a battle that is only being watched.
+                int pace = Leaderless && c.Sprint ? 3 : 1;
+                for (int i = 0; i < pace && Playing; i++) Simulate(Mathf.Min(.067f, Time.deltaTime));
+            }
             else if (State is Phase.Won or Phase.Lost)
             {
                 if (c.Start) Restart();
@@ -302,8 +320,8 @@ namespace Briarwatch
             Mana = Mathf.Min(100, Mana + dt*6);
             if (InTown) { SimulateVisit(dt); return; }
             UpdateSiege(dt);
-            UpdateCommand(dt);
-            DrivePlayer(dt);
+            if(Leaderless) {Watch(dt);if(Finished) return;Direct(dt);}
+            else {UpdateCommand(dt);DrivePlayer(dt);}
             if(Learning) Teach(dt);
             IndexSoldiers();
             foreach (var unit in units)
@@ -325,6 +343,7 @@ namespace Briarwatch
 
         void OnDestroy()
         {
+            hud?.Dispose();
             Field?.DisposeRoutes();
             if(ownsArmory) Destroy(Arsenal);
             Controls?.Dispose();

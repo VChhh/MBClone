@@ -137,6 +137,7 @@ namespace Briarwatch
         {
             if(!Plan.Walled) return;
             Unbar(dt);
+            Relieve(dt);
             ladderFree[0]-=dt;ladderFree[1]-=dt;
             int crew=0;
             if(Ram!=null) foreach(var u in units)
@@ -156,7 +157,7 @@ namespace Briarwatch
         void LooseEngine(Vector3 target)
         {
             // Shots need an owner on the storming side to deal damage.
-            Fighter crew=Stormers==Company.Guard?Player:null;
+            Fighter crew=Stormers==Company.Guard && Player.Alive?Player:null;
             if(!crew) foreach(var u in units) if(u.Present && u.Team==Stormers){crew=u;break;}
             if(!crew) return;
             salvo++;
@@ -172,6 +173,25 @@ namespace Briarwatch
             projectiles.Burst(Field.Door+Vector3.up*1.4f,1);
             cues.Play("Gate",Field.Door,.8f);
             if(Field.GateHP==0) Announce("The gate is down");
+        }
+
+        // A ram without a crew stops. Two soldiers from the rear take over then, but no more: every
+        // extra soldier under the gate is one less on the ladders and at the breach.
+        float relief;
+        void Relieve(float dt)
+        {
+            relief-=dt;
+            if(relief>0 || Ram==null || Field.GateHP<=0) return;
+            relief=1;
+            int crew=0;
+            var rear=new List<Fighter>();
+            foreach(var u in units)
+            {
+                if(!u.Present || u.Team!=Stormers || u.Job!=Role.Infantry || u.Climbing || Field.Inside(u.Position)) continue;
+                if(u.Slot<5) crew++; else rear.Add(u);
+            }
+            rear.Sort((x,y)=>y.Slot-x.Slot);
+            for(int i=0;crew<2 && i<rear.Count;i++,crew++) rear[i].Slot=crew;
         }
 
         // Two attackers inside who hold the gate for four seconds can open it.

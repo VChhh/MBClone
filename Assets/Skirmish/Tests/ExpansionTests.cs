@@ -299,10 +299,12 @@ namespace Briarwatch.Tests
             var w=new Marches();
             w.Dispatch();
             int due=w.courier;
-            w.Travel(8);
-            Assert.AreEqual(0,w.here);
+            w.quietUntil=99;
+            w.MarchTo(8);w.Stop();
+            Assert.AreEqual(0,w.here,"Orders alone move nobody");
             w.Travel(6);w.Travel(4);
             Assert.AreEqual(due,w.here);
+            Assert.IsFalse(w.afield);
             Assert.AreEqual(-1,w.courier);
             Assert.AreEqual(55,w.xp);
             w.Trade(1,true);Assert.AreEqual(1,w.cargo[1]);
@@ -326,7 +328,8 @@ namespace Briarwatch.Tests
             Assert.IsTrue(w.Home);
             w.Promote(2);Assert.AreEqual(1,w.troops.riders);
             w.Ransom();Assert.AreEqual(0,w.captives);
-            w.renown=30;w.Govern();Assert.IsTrue(w.marshal);
+            w.renown=Marches.MarshalAt-1;w.Govern();Assert.IsFalse(w.marshal);
+            w.renown=Marches.MarshalAt;w.Govern();Assert.IsTrue(w.marshal);
         }
 
         [Test]

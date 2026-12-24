@@ -74,7 +74,7 @@ namespace Briarwatch
                 if(contracts[i].kind==Errand.Escort && contracts[i].target==here) Settle(contracts[i]);
         }
 
-        // Wagons attract raiders.
+        // Wagons attract raiders. Checked once for every day on the road.
         void Road()
         {
             if(foe>=0) return;
@@ -87,16 +87,16 @@ namespace Briarwatch
         public void Pacify()
         {
             if(ambush<=0 || !Pay(Bribe)) return;
-            ambush=0;message="The raiders counted the coins twice and left.";
-            Arrive();
+            ambush=0;Lull();message="The raiders counted the coins twice and left.";
+            if(!afield) Arrive();
         }
         public void Abandon()
         {
             if(ambush<=0) return;
             ambush=0;
             for(int i=0;i<cargo.Length;i++) cargo[i]-=cargo[i]/2;
-            LoseWagon();
-            Arrive();
+            LoseWagon();Lull();
+            if(!afield) Arrive();
             message="You left the wagons to them. Half your goods are gone.";
         }
         void LoseWagon()
@@ -131,7 +131,8 @@ namespace Briarwatch
         public bool Besieging=>camp==here;
         public void Encamp()
         {
-            if(Safe || Site.type!=SiteType.Keep){message="Lay siege to an enemy keep.";return;}
+            if(afield || Safe || Site.type!=SiteType.Keep){message="Lay siege to an enemy keep.";return;}
+            Learn(Lesson.Siege);
             camp=here;campDays=0;engines=0;making=0;
             message="The camp is up. Wait them out, build engines, or attack.";
         }
@@ -177,9 +178,9 @@ namespace Briarwatch
         bool Bound()
         {
             contracts??=new();
-            contracts.RemoveAll(c=>c==null || !Enum.IsDefined(typeof(Errand),c.kind) || c.giver<0 || c.giver>8 && (c.giver<LordBase || c.giver>=LordBase+9) ||
-                (uint)c.target>8 || (uint)c.item>=Goods || c.amount<1);
-            if(camp>8) camp=-1;
+            contracts.RemoveAll(c=>c==null || !Enum.IsDefined(typeof(Errand),c.kind) || c.giver<0 || c.giver>=Sites && (c.giver<LordBase || c.giver>=LordBase+9) ||
+                (uint)c.target>=Sites || (uint)c.item>=Goods || c.amount<1);
+            if(camp>=Sites) camp=-1;
             engines&=Engines.All;making&=3;ambush=Mathf.Clamp(ambush,0,50);
             return true;
         }

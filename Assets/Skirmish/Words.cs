@@ -112,5 +112,42 @@ namespace Briarwatch
     public sealed class Caption : Text
     {
         public override string text { get=>base.text; set=>base.text=Words.Say(value); }
+
+        // Unity breaks lines only at spaces, which Chinese does not have. Find the largest size whose lines fit the box.
+        public void Fold(string english,float width,float height)
+        {
+            string said=Words.Say(english);
+            int size=resizeTextForBestFit?resizeTextMaxSize:fontSize,least=Mathf.Min(size,9);
+            for(;;size--)
+            {
+                string folded=Break(said,width/size,out int lines);
+                if(size>least && lines*size*1.2f>height) continue;
+                resizeTextForBestFit=false;fontSize=size;base.text=folded;
+                return;
+            }
+        }
+        static bool Wide(char c)=>c>=0x2E80;
+        static string Break(string text,float room,out int lines)
+        {
+            var made=new System.Text.StringBuilder();
+            float used=0;
+            int cut=-1;
+            lines=1;
+            foreach(char c in text)
+            {
+                if(c=='\n'){made.Append(c);used=0;cut=-1;lines++;continue;}
+                // A line may end before a wide character or after a space, but never before punctuation.
+                bool closing="，。！？；：、）”’%".IndexOf(c)>=0;
+                if(Wide(c) && !closing || made.Length>0 && made[made.Length-1]==' ') cut=made.Length;
+                used+=Wide(c)?1:.58f;
+                made.Append(c);
+                if(used<=room || cut<0) continue;
+                made.Insert(cut,'\n');lines++;
+                used=0;
+                for(int i=cut+1;i<made.Length;i++) used+=Wide(made[i])?1:.58f;
+                cut=-1;
+            }
+            return made.ToString();
+        }
     }
 }

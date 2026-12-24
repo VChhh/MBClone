@@ -1,12 +1,12 @@
 ---
 type: gotcha
-updated: 2026-12-23
+updated: 2026-12-24
 by: claude
 ---
 
 # The player may not serve Tide, so never write House.Tide for "the player's side"
 
-Use `Marches.side`, `Home`, `Safe` and `Hostile(house)`. `House.Free` is the player's own banner, and can own settlements.
+Use `Marches.side`, `Home`, `Safe`, `Welcome` and `Hostile(house)`, and `Enemy(lord)` for a person, because a spouse is never an enemy. `Welcome` also turns a wanted captain away, even in their own house. `House.Free` is the player's own banner, and can own settlements.
 
 - Change a settlement's owner only through `Marches.Change`. It also clears the fief, grant, governor and unfinished building. Setting `owner` directly leaves them behind.
 - `House.Free` has no fixed color. Use `World.Shade(house)` on the map and `plan.livery` in battle.

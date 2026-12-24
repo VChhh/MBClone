@@ -21,7 +21,7 @@ namespace Briarwatch
         public void Add(string text,Action act)=>Replies.Add((text,act));
     }
 
-    // Nine notables, one per settlement, then the four companions.
+    // One notable per settlement. The four companions sit between the first nine and the rest.
     public static class Notables
     {
         public const int Companion=9;
@@ -29,8 +29,12 @@ namespace Briarwatch
             ("Ilyse","Marshal of the Tide",0),("Tam","Reeve of Clover",1),("Hob","Castellan of Northwatch",2),
             ("Nell","Ferrywoman",3),("Quill","Harbourmaster",4),("Casimir","Steward of Red Arch",5),
             ("Rowena","Elder of Pinecroft",6),("Adeo","Guildmaster",7),("Ysolde","Keeper of the Star",8),
-            ("Sela","Surgeon",1),("Orin","Scout",6),("Bram","Drillmaster",4),("Vey","Seer",7)
+            ("Sela","Surgeon",1),("Orin","Scout",6),("Bram","Drillmaster",4),("Vey","Seer",7),
+            ("Osk","Netmaster",9),("Merrit","Beekeeper",10),("Dunstan","Saddler",11),("Greet","Wellkeeper",12),
+            ("Halla","Lampwright",13),("Edda","Miller",14)
         };
+        public static int Of(int site)=>site<Companion?site:site+4;
+        public static bool Joins(int who)=>who is >=Companion and <Companion+4;
         public static int Count=>people.Length;
         public static string Name(int i)=>people[i].name;
         public static string Title(int i)=>people[i].title;
@@ -42,7 +46,7 @@ namespace Briarwatch
         public CompanySetup[] formation=CompanySetup.Standard();
         public bool drilled, warden, sage;
         public int chapter, mark, heard, ending;
-        public int[] standing=new int[9];
+        public int[] standing=new int[Sites];
         public List<Contract> contracts=new();
         [NonSerialized] public bool finale;
 
@@ -59,7 +63,7 @@ namespace Briarwatch
 
         void Favor(int site,int amount)=>standing[site]=Mathf.Clamp(standing[site]+amount,-30,60);
 
-        public string StoryGoal=>side!=House.Tide?ending>=4?"Your banner flies over three keeps. Roam as you please.":"Hold all three keeps for "+(side==House.Free?"your own banner.":"House "+side+"."):chapter switch {
+        public string StoryGoal=>side!=House.Tide?SagaGoal ?? "Hold all three keeps for "+(side==House.Free?"your own banner.":"House "+side+"."):chapter switch {
             0=>"Speak with Marshal Ilyse in Saltmere.",
             1=>wins>mark?"Report your victory to Ilyse in Saltmere.":"Win a battle to prove the company.",
             2=>"Hear the elders:"+((heard&1)==0?"  Tam in Clover.":"")+((heard&2)==0?"  Rowena in Pinecroft.":""),
@@ -69,17 +73,20 @@ namespace Briarwatch
             6=>"Decide the valley's future with Ilyse in Saltmere.",
             _=>"The story is told. The marches are still yours to roam."
         };
-        public int StorySite=>side!=House.Tide?-1:chapter switch {
+        public int StorySite=>side!=House.Tide?SagaSite:chapter switch {
             1=>wins>mark?0:-1, 2=>(heard&1)==0?1:6, 3=>2,
             4=>places[5].owner==House.Tide?0:5, 5=>places[8].owner==House.Tide?0:8, 0 or 6=>0, _=>-1
         };
 
         public IEnumerable<int> PeopleHere()
         {
-            yield return here;
-            for(int i=Notables.Companion;i<Notables.Count;i++)
-                if(Notables.Home(i)==here && !Has(i-Notables.Companion)) yield return i;
-            foreach(int i in LordsAt(here)) if(!Hostile(lords[i].house)) yield return LordBase+i;
+            if(!afield)
+            {
+                yield return Notables.Of(here);
+                for(int i=Notables.Companion;i<Notables.Companion+4;i++)
+                    if(Notables.Home(i)==here && !Has(i-Notables.Companion)) yield return i;
+            }
+            for(int i=0;i<lords.Length;i++) if(Beside(i) && !Enemy(i)) yield return LordBase+i;
         }
 
         // The same work stays on offer for three days, so leaving and returning cannot reroll it.
@@ -103,16 +110,18 @@ namespace Briarwatch
 
         public Speech Converse(int who)
         {
+            if(who>=MarkBase) return Explore(who-MarkBase);
             if(who>=LordBase) return Parley(who-LordBase);
             var s=new Speech();
-            if(who>=Notables.Companion) Hire(who-Notables.Companion,s);
+            if(Notables.Joins(who)){if(Has(who-Notables.Companion)) Confide(who-Notables.Companion,s);else Hire(who-Notables.Companion,s);}
             else
             {
-                s.Line=standing[who]>=20?"Always good to see a friend. What do you need?":
-                    standing[who]<=-10?"You again. Speak quickly.":
+                int home=Notables.Home(who);
+                s.Line=standing[home]>=20?"Always good to see a friend. What do you need?":
+                    standing[home]<=-10?"You again. Speak quickly.":
                     Safe?"Welcome, captain. The roads have been unkind.":"You come under a white flag, so I will hear you.";
                 Story(who,s);
-                Work(who,s);
+                Work(home,s);
             }
             return s;
         }
@@ -138,6 +147,7 @@ namespace Briarwatch
             }
             if(side!=House.Tide)
             {
+                if(Saga(who,s)) return;
                 if(who==0) s.Line="You wore our colors once. Bring renown and a truce, and I may let you wear them again.";
                 return;
             }
@@ -191,8 +201,8 @@ namespace Briarwatch
         {
             ending=choice;chapter=7;finale=true;marshal=true;
             if(choice==1) crowns+=300;
-            if(choice==2) {for(int i=1;i<3;i++)peaceUntil[i]=day+60;for(int i=0;i<9;i++)Favor(i,15);}
-            if(choice==3) for(int i=0;i<9;i++)Favor(i,5);
+            if(choice==2) {for(int i=1;i<3;i++)peaceUntil[i]=day+60;for(int i=0;i<Sites;i++)Favor(i,15);}
+            if(choice==3) for(int i=0;i<Sites;i++)Favor(i,5);
             message=Epilogue[0];
         }
 
@@ -201,6 +211,7 @@ namespace Briarwatch
             2=>new[]{"THE THREE BELLS","The bells rang together for the first time in sixty years. The council argued for nine days and agreed on a wall. Tam says it is the first one Clover has ever owned."},
             4=>new[]{"A NEW BANNER","Nobody had a name for the green banner, so the children of Clover gave it one. Three houses sent envoys in the same week. You kept them waiting, politely, until the harvest was in."},
             5=>new[]{"THE OTHER SIDE OF THE VALLEY","The three keeps answer to House "+side+" now. In Saltmere they still argue about the day you rode out of the gate, and whether anyone should have stopped you."},
+            >=6=>SagaEnd(ending),
             _=>new[]{"THE OPEN ROAD","You left before the feast. Ilyse kept your place at the table for a year. Travellers still say that when raiders gather in the pass, a teal banner is seen first."}
         };
 
@@ -218,7 +229,7 @@ namespace Briarwatch
             var offer=who>=LordBase?Task(who-LordBase):Offer(who);
             s.Add(Pitch(offer),()=>
             {
-                contracts.Add(offer);
+                contracts.Add(offer);Learn(Lesson.Work);
                 message="Agreed. "+Describe(offer)+".";
             });
         }
@@ -250,9 +261,9 @@ namespace Briarwatch
 
         internal bool Sound()
         {
-            if(formation?.Length!=4 || Array.Exists(formation,f=>f==null) || standing?.Length!=9) return false;
+            if(formation?.Length!=4 || Array.Exists(formation,f=>f==null) || standing?.Length!=Sites) return false;
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
-            return chapter is >=0 and <=7 && ending is >=0 and <=5 && Stocked() && Governed() && Bound() && Known();
+            return chapter is >=0 and <=7 && ending is >=0 and <=9 && Stocked() && Governed() && Bound() && Known() && Charted() && Wild();
         }
     }
 }

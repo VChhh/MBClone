@@ -18,14 +18,14 @@ namespace Briarwatch
     // Ruling and trade: buildings, governors, land grants, laws, feasts, rebellion, workshops and caravans.
     public sealed partial class Marches
     {
-        static int[] Nobody()=>new[]{-1,-1,-1,-1,-1,-1,-1,-1,-1};
+        static int[] Nobody(){var a=new int[Sites];Array.Fill(a,-1);return a;}
         public int[] grant=Nobody(), governor=Nobody();
-        public int[] works=new int[9], rising=new int[9], ready=new int[9];
+        public int[] works=new int[Sites], rising=new int[Sites], ready=new int[Sites];
         public Law law;
         public int lawDay, hostDay, feast=-1, feastEnds, feasted=-1;
-        public int[] glut=new int[54];
+        public int[] glut=new int[Sites*6];
         public int[] pleas={0,0,0};
-        public int[] shops=new int[9];
+        public int[] shops=new int[Sites];
         public List<Convoy> convoys=new();
 
         public bool Ruler=>side==House.Free || marshal;
@@ -49,7 +49,7 @@ namespace Briarwatch
             get
             {
                 int n=0;
-                for(int i=0;i<9;i++) n+=Yield(i)+Takings(i);
+                for(int i=0;i<Sites;i++) n+=(Wanted(side)?0:Yield(i))+Takings(i);
                 return n;
             }
         }
@@ -112,6 +112,7 @@ namespace Briarwatch
 
         public void Host()
         {
+            if(Away()) return;
             if(!Rules(here) || Site.type==SiteType.Village){message="Hold a feast in a town or keep that you rule.";return;}
             if(day<hostDay){message=$"Everyone is still full. Wait until day {hostDay}.";return;}
             if(cargo[(int)TradeGood.Wine]<2){message="A feast needs two loads of wine.";return;}
@@ -122,7 +123,7 @@ namespace Briarwatch
             Advance();
             message="The feast lasted until morning.   +8 favor with your lords, +4 renown";
         }
-        public bool Feasting=>feast==here && day<=feastEnds && feasted!=feastEnds && Safe;
+        public bool Feasting=>feast==here && day<=feastEnds && feasted!=feastEnds && Welcome;
         public void Attend()
         {
             if(!Feasting) return;
@@ -135,7 +136,7 @@ namespace Briarwatch
 
         void Reign()
         {
-            for(int i=0;i<9;i++)
+            for(int i=0;i<Sites;i++)
             {
                 if(rising[i]!=0 && day>=ready[i])
                 {
@@ -177,7 +178,7 @@ namespace Briarwatch
                 var to=side!=House.Thorn && AtWar(side,House.Thorn)?House.Thorn:side==House.Ash?House.Tide:House.Ash;
                 l.house=to;l.favor=-20;l.follow=0;
                 string land="";
-                for(int s=0;s<9;s++) if(grant[s]==i){Change(s,to,places[s].troops);land=" with "+places[s].name;}
+                for(int s=0;s<Sites;s++) if(grant[s]==i){Change(s,to,places[s].troops);land=" with "+places[s].name;}
                 Tell($"{l.name} rebelled and joined House {to}{land}.");
             }
         }
@@ -199,7 +200,7 @@ namespace Briarwatch
         public const int ShopCost=260, ConvoyCost=220;
         public void OpenShop(Shop kind)
         {
-            if(Site.type!=SiteType.Town || !Safe){message="Buy a workshop in a friendly town.";return;}
+            if(Site.type!=SiteType.Town || !Welcome){message="Buy a workshop in a friendly town.";return;}
             if(shops[here]!=0){crowns+=ShopCost/2;shops[here]=0;message="You sold the workshop for "+ShopCost/2+" crowns.";return;}
             if(!Pay(ShopCost)) return;
             shops[here]=(int)kind;message=$"The {kind.ToString().ToLowerInvariant()} is yours. It earns about {Takings(here)} crowns a day.";
@@ -215,7 +216,7 @@ namespace Briarwatch
         }
         public void Outfit()
         {
-            if(Site.type!=SiteType.Town || !Safe){message="Caravans set out from friendly towns.";return;}
+            if(Site.type!=SiteType.Town || !Welcome){message="Caravans set out from friendly towns.";return;}
             if(convoys.Count>=2){message="Two caravans are as many as you can manage.";return;}
             int to=NextTown(here);
             if(to<0){message="There is no second friendly town to trade with. Buy a truce first.";return;}
@@ -235,7 +236,7 @@ namespace Briarwatch
                     c.to=next;c.road=0;
                 }
                 var d=Distances(c.to);
-                for(int s=0;s<9;s++) if(Linked(c.at,s) && d[s]<d[c.at]){c.at=s;break;}
+                for(int s=0;s<Sites;s++) if(Linked(c.at,s) && d[s]<d[c.at]){c.at=s;break;}
                 c.road++;
                 if(EnemyNear(c.at) && Chance(200+i)<14){Tell("Raiders took your caravan near "+places[c.at].name+".");convoys.RemoveAt(i);continue;}
                 if(c.at!=c.to) continue;
@@ -249,7 +250,7 @@ namespace Briarwatch
         public void Enlist()
         {
             if(captives==0){message="You hold no prisoners.";return;}
-            if(Size>=50){message="The company is full.";return;}
+            if(Size>=Limit){message=Full;return;}
             if(enlistDay!=day){enlistDay=day;enlisted=0;}
             if(enlisted>craft[0]){message="No more of them are willing today.";return;}
             if(!Pay(6)) return;
@@ -259,18 +260,18 @@ namespace Briarwatch
 
         bool Governed()
         {
-            foreach(var a in new[]{grant,governor,works,rising,ready,shops}) if(a?.Length!=9) return false;
+            foreach(var a in new[]{grant,governor,works,rising,ready,shops}) if(a?.Length!=Sites) return false;
             if(pleas?.Length!=3 || !Enum.IsDefined(typeof(Law),law)) return false;
             if(cargo.Length<Goods) Array.Resize(ref cargo,Goods);
-            if(glut?.Length!=54) glut=new int[54];
-            for(int i=0;i<9;i++)
+            if(glut?.Length!=Sites*6) glut=new int[Sites*6];
+            for(int i=0;i<Sites;i++)
             {
                 if(grant[i]>=lords.Length || governor[i]>3 || (uint)shops[i]>3) return false;
                 if(governor[i]>=0 && !Has(governor[i])) governor[i]=-1;
             }
             convoys??=new();
-            convoys.RemoveAll(c=>c==null || (uint)c.at>8 || (uint)c.to>8);
-            return feast<9;
+            convoys.RemoveAll(c=>c==null || (uint)c.at>=Sites || (uint)c.to>=Sites);
+            return feast<Sites;
         }
     }
 }

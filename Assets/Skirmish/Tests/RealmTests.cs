@@ -128,7 +128,7 @@ namespace Briarwatch.Tests
         static int IncomeOf(Marches w)
         {
             int n=0;
-            for(int i=0;i<9;i++) if(w.places[i].owner==w.side) n+=w.places[i].prosperity*w.tax;
+            for(int i=0;i<Marches.Sites;i++) if(w.places[i].owner==w.side) n+=w.places[i].prosperity*w.tax;
             Assert.AreEqual(n,w.Income);
             return n;
         }
@@ -233,12 +233,12 @@ namespace Briarwatch.Tests
             {
                 Rest(w,2);
                 if(i%10==9) Debug.Log($"## day {w.day} Tide {w.places.Count(p=>p.owner==House.Tide)} Thorn {w.places.Count(p=>p.owner==House.Thorn)} Ash {w.places.Count(p=>p.owner==House.Ash)}");
-                for(int s=0;s<9;s++) if(owners[s]!=w.places[s].owner){changes++;owners[s]=w.places[s].owner;}
+                for(int s=0;s<Marches.Sites;s++) if(owners[s]!=w.places[s].owner){changes++;owners[s]=w.places[s].owner;}
                 most=Mathf.Max(most,w.lords.Max(l=>l.men));
                 captured|=w.lords.Any(l=>l.held>0);
-                for(int s=0;s<9;s++) taken|=w.places[s].owner!=Marches.Origin(s);
+                for(int s=0;s<Marches.Sites;s++) taken|=w.places[s].owner!=Marches.Origin(s);
                 foreach(int c in new[]{0,4,7}) Assert.AreEqual(Marches.Origin(c),w.places[c].owner,"Capitals never fall by themselves");
-                Assert.IsTrue(w.lords.All(l=>(uint)l.at<9 && l.men>=0));
+                Assert.IsTrue(w.lords.All(l=>(uint)l.at<Marches.Sites && l.men>=0));
             }
             Debug.Log("## changes "+changes+" owners "+string.Join(" ",w.places.Select(p=>p.owner+":"+p.troops))+" men "+string.Join(" ",w.lords.Select(l=>l.men)));
             Assert.IsTrue(captured,"Lords defeat each other");
@@ -296,14 +296,14 @@ namespace Briarwatch.Tests
             w.Swear(House.Ash);
             Assert.AreEqual(House.Ash,w.side);
             Assert.IsTrue(w.Home);
-            Assert.AreEqual(-1,w.StorySite,"The Tide story waits");
+            Assert.AreEqual(8,w.StorySite,"The Tide story waits, and House Ash has its own");
             var plan=new BattlePlan();
             w.here=0;w.peaceUntil[(int)House.Tide]=0;
             Assert.IsTrue(w.Plan(Operation.Claim,plan));
             Assert.AreEqual(House.Ash,plan.allied);
             Assert.AreEqual(House.Tide,plan.opposing);
 
-            w=new Marches{renown=60};
+            w=new Marches{renown=Marches.BannerAt};
             w.fief[1]=true;
             w.Renounce();
             Assert.AreEqual(House.Free,w.side);
@@ -408,7 +408,22 @@ namespace Briarwatch.Tests
             int n=rng.Next(4);
             switch(rng.Next(20))
             {
-                case 0: case 1: case 2: w.Travel(rng.Next(9)); break;
+                case 0: case 1: w.Travel(rng.Next(Marches.Sites)); break;
+                case 2:
+                    // Open country: march for a while, chase someone, look into a place or let time pass.
+                    if(n==0) w.MarchTo(new Vector2(rng.Next(-600,600),rng.Next(-440,440)));
+                    else if(n==1) w.Seek(rng.Next(8));
+                    else if(n==2 && w.bands.Count>0) w.Hunt(rng.Next(w.bands.Count));
+                    else w.Pursue(rng.Next(9));
+                    for(int k=rng.Next(4,60);k>0;k--) w.March(1);
+                    if(w.greet>=0)
+                    {
+                        var words=w.Converse(w.greet).Replies;
+                        if(words.Count>0) words[rng.Next(words.Count)].act();
+                        w.greet=-1;
+                    }
+                    if(n==3) w.Rest();
+                    break;
                 case 3: case 4: case 5:
                     var op=w.ambush>0?Operation.Ambush:w.sortie?Operation.Sortie:w.foe>=0?n==0?Operation.Sally:Operation.Meet:(Operation)rng.Next(System.Enum.GetValues(typeof(Operation)).Length);
                     var plan=new BattlePlan();
@@ -420,20 +435,21 @@ namespace Briarwatch.Tests
                     bool won=rng.Next(3)>0;
                     w.Finish(op,won,rng.Next(plan.enemies.Total+1),rng.Next(3),lost,!won && n>1);
                     break;
-                case 6: if(n==0) w.PayToll(); else w.Slip(); if(w.foe>=0) w.foe=-1; break;
+                case 6: if(n==0 && w.foe>=0) w.Send(Operation.Meet); else if(n==0) w.PayToll(); else w.Slip(); if(w.foe>=0) w.foe=-1; break;
                 case 7: if(n<2) w.Ransomed(); else w.Released(); break;
                 case 8: w.Hire(n);w.Upgrade(n);w.Promote(n); break;
                 case 9: w.Steal();if(n==0) w.PayFine(); break;
                 case 10: w.Use(rng.Next(12),rng.Next(5)-1);w.Sell(rng.Next(12)); break;
                 case 11: w.BuyHorse(rng.Next(3));w.Reforge(n);w.Train(rng.Next(8)); break;
-                case 12: w.Diplomacy((House)rng.Next(4));if(n==0) w.Swear(w.Site.owner);if(n==1) w.Renounce(); break;
+                case 12: w.Diplomacy((House)rng.Next(4));if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);if(rng.Next(2)==0){if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);} break;
                 case 13: w.Drink();w.Mercenary();w.Rumor();w.Govern();w.Fortify(); break;
-                case 14: w.Build(rng.Next(9),(Works)(1<<n));w.Appoint(rng.Next(9));w.Grant(rng.Next(9),rng.Next(9));w.Decree();w.Host();w.Attend(); break;
+                case 14: w.Build(rng.Next(Marches.Sites),(Works)(1<<n));w.Appoint(rng.Next(Marches.Sites));w.Grant(rng.Next(Marches.Sites),rng.Next(9));w.Decree();w.Host();w.Attend(); break;
                 case 15: w.OpenShop((Shop)(1+rng.Next(3)));w.Outfit();w.Enlist();w.Trade(rng.Next(Marches.Goods),n<2); break;
                 case 16: if(!w.Besieging) w.Encamp(); else if(n==0) w.Demand(); else if(n==1) w.Decamp(); else w.Make(n==2?Engines.Ram:Engines.Mangonel); break;
-                case 17: if(n==0) w.Abandon(); else w.Pacify();if(w.ambush>0) w.Abandon();if(w.sortie) w.Decamp(); break;
+                case 17: w.LetGo();if(w.ambush>0 && n>1) w.Send(Operation.Ambush);if(n==0) w.Abandon(); else w.Pacify();if(w.ambush>0) w.Abandon();if(w.sortie) w.Decamp(); break;
                 default:
-                    var who=w.PeopleHere().ToArray();
+                    var who=w.PeopleHere().Concat(Enumerable.Range(0,4).Where(w.Has).Select(i=>Notables.Companion+i)).ToArray();
+                    if(who.Length==0) break;
                     var replies=w.Converse(who[rng.Next(who.Length)]).Replies;
                     if(replies.Count>0) replies[rng.Next(replies.Count)].act();
                     break;

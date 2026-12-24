@@ -19,6 +19,8 @@ namespace Briarwatch.Tests
             folder=Path.Combine(Application.temporaryCachePath,"briar-"+System.Guid.NewGuid());
             Directory.CreateDirectory(folder);
             Chronicle.Folder=folder;
+            // New campaigns draw their luck from here.
+            Random.InitState(7);
             Options.Profile=Options.Player+"Test"+System.Diagnostics.Process.GetCurrentProcess().Id+".";
         }
 
@@ -107,13 +109,13 @@ namespace Briarwatch.Tests
         public IEnumerator SettlementsCanBeWalkedAndLeft()
         {
             game.ChooseSlot(1);
-            for(int site=0;site<9;site++)
+            for(int site=0;site<Marches.Sites;site++)
             {
-                game.World.here=site;
+                game.World.here=site;game.World.places[site].owner=House.Tide;
                 int day=game.World.day;
                 game.Visit();
                 Assert.AreEqual(Phase.Visiting,game.State);
-                Assert.IsTrue(game.Folk.Any(p=>p.Person==site));
+                Assert.IsTrue(game.Folk.Any(p=>p.Person==Notables.Of(site)));
                 Assert.IsTrue(game.Folk.Any(p=>p.Desk==Counter.Market));
                 Assert.IsTrue(game.Folk.Any(p=>p.Desk==Counter.Recruits));
                 var starts=game.Folk.Select(p=>p.Body.Position).ToArray();
@@ -310,7 +312,7 @@ namespace Briarwatch.Tests
         public void ContractsPayExpireAndChangeStanding()
         {
             var w=new Marches();
-            for(int site=0;site<9;site++)
+            for(int site=0;site<Marches.Sites;site++)
                 for(w.day=1;w.day<40;w.day++)
                 {
                     var c=w.Offer(site);
@@ -340,7 +342,7 @@ namespace Briarwatch.Tests
             w.day=1;
             Say(w,supplier,"Any work?");
             int before=w.standing[supplier];
-            w.cargo[0]=99;
+            w.cargo[0]=99;w.quietUntil=99;
             for(int i=0;i<10;i++) w.Travel(w.here);
             Assert.IsEmpty(w.contracts);
             Assert.AreEqual(before-6,w.standing[supplier]);
@@ -364,7 +366,7 @@ namespace Briarwatch.Tests
                 var loaded=Chronicle.Read(file);
                 Assert.AreEqual(777,loaded.crowns);
                 Assert.AreEqual(4,loaded.formation.Length);
-                Assert.AreEqual(9,loaded.standing.Length);
+                Assert.AreEqual(Marches.Sites,loaded.standing.Length);
                 Assert.IsNotEmpty(loaded.Converse(0).Replies);
             }
             finally { File.Delete(file);File.Delete(file+".bak");File.Delete(file+".tmp"); }

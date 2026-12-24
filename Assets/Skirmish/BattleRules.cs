@@ -240,6 +240,7 @@ namespace Briarwatch
             if(!target.Alive)
             {
                 LeaveBehind(target);
+                if(target.Title!=null) Mourn(target);
                 if(target.Team==Company.Guard) LostGuard++;
                 if(target.Team==Company.Raider) RaiderLoss++;
                 // One death matters less to a larger army.
@@ -280,7 +281,7 @@ namespace Briarwatch
 
         void ResolveBattle(float dt)
         {
-            if(!Player.Alive){End(false);return;}
+            if(!Player.Alive && !CarryOn()){End(false);return;}
             if(State==Phase.Practice)
             {
                 if(!Dummy.Alive) End(true);

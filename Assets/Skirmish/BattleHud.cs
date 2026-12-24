@@ -53,7 +53,7 @@ namespace Briarwatch
             status.lineSpacing=1.2f;
             crosshair = Label(play,Middle,0,0,70,70,28,Cream);
             crosshair.gameObject.AddComponent<Shadow>().effectDistance = new(1,-1);
-            prompt = Label(play,Bottom,0,67,490,58,18,Cream);
+            prompt = Label(play,Bottom,0,67,640,58,18,Cream);
             prompt.gameObject.AddComponent<Outline>().effectColor = Tint("11252EE6");
             BuildTacticalMap();
             combatOnly = new[] { stats.gameObject, belt.gameObject, crosshair.gameObject };
@@ -162,6 +162,10 @@ namespace Briarwatch
                     if (unit == battle.Player || markers.ContainsKey(unit)) continue;
                     var rect = Box(play,Middle,0,0,57,7,Panel);
                     markers[unit] = (rect,Bar(rect,0,0,53,4,unit.Team==Company.Guard ? "47DDCE" : "FF694B"));
+                    if (unit.Title == null) continue;
+                    var name = Label(rect,Middle,0,14,150,20,13,unit.Lord>=0 ? Accent : Cream);
+                    name.gameObject.AddComponent<Outline>().effectColor = Tint("11252EE6");
+                    name.text = unit.Title;
                 }
                 return;
             }
@@ -227,6 +231,8 @@ namespace Briarwatch
 
         public void Refresh()
         {
+            Glide();
+            Steer();
             if (safeArea != Screen.safeArea)
             {
                 safeArea = Screen.safeArea;
@@ -253,10 +259,11 @@ namespace Briarwatch
                 $"{battle.Spell}    /    {spell}\n"+ (player.Mounted ? $"Horse  {battle.Horse.Health}" : "On foot") +
                 (battle.Dummy?"":"   /   "+battle.Orders(battle.Selected).Order);
             RefreshMap();
-            crosshair.text = battle.HitMarker > 0 ? "X" : "+";
+            crosshair.text = battle.Leaderless ? "" : battle.HitMarker > 0 ? "X" : "+";
             crosshair.color = Tint(battle.HitMarker > 0 ? Accent : Cream);
             string use=battle.Controls.Name("Ride");
-            prompt.text = battle.Learning ? battle.Lesson : battle.NoticeLeft>0 ? battle.Notice : player.Preparing ?
+            prompt.text = battle.Learning ? battle.Lesson : battle.NoticeLeft>0 ? battle.Notice : battle.Leaderless ?
+                $"{battle.Controls.Name("Attack")}   Watch another soldier       {battle.Controls.Name("Sprint")}   Faster" : player.Preparing ?
                 $"Release   /   {battle.ReadyPower:P0}       {battle.Controls.Name("Guard")}   Cancel" : player.Mounted ? use+"    Dismount" :
                 battle.Handy != null ? use+"    " + battle.Handy : battle.CanRide && battle.Horse.Root.gameObject.activeSelf ? use+"    Mount Rowan" :
                 battle.Dummy ? "Approach and strike, or aim with the bow" : "";
@@ -267,7 +274,7 @@ namespace Briarwatch
                 var marker = pair.Value;
                 Vector3 screen = camera.WorldToScreenPoint(unit.Chest + Vector3.up*1.27f);
                 bool visible = unit.Present && screen.z > 0 && screen.z < 43 &&
-                    (unit.Health < unit.MaxHealth || unit.Team != Company.Guard);
+                    (unit.Health < unit.MaxHealth || unit.Team != Company.Guard || unit.Title != null);
                 marker.rect.gameObject.SetActive(visible);
                 if (!visible) continue;
                 Vector2 position = (new Vector2(screen.x,screen.y) - safeArea.center)
@@ -275,6 +282,8 @@ namespace Briarwatch
                 foreach (var taken in occupied)
                     if (Mathf.Abs(position.x-taken.x) < 60 && Mathf.Abs(position.y-taken.y) < 10)
                         position.y = taken.y + 11;
+                // Names stay below the panel at the top.
+                if (unit.Title != null) position.y = Mathf.Min(position.y,safe.rect.height*.5f-104);
                 occupied.Add(position);
                 marker.rect.anchoredPosition = position;
                 marker.fill.rectTransform.localScale = new((float)unit.Health/unit.MaxHealth,1,1);

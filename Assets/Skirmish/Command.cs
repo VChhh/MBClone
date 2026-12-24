@@ -83,6 +83,7 @@ namespace Briarwatch
                 float side=(i%2==0?-1:1)*(2.6f+i/2*1.8f);
                 var at=ClearSpawn(Field.Point(side,Plan.goal==Goal.Hold?10:-11));
                 var u=Spawn(Company.Guard,Hero.Job(id),at.x-Field.Center.x,at.z-Field.Center.z,hero.gear);
+                if(hero.rides && !Plan.Walled){u.Ride=new Steed(models,u.Position,hero.gear.breed,hero.gear.breedGrade);u.Mount(true);}
                 u.Train(25+10*hero.level);
                 u.Champion=id;u.Title=Notables.Name(Notables.Companion+id);
                 u.Slot=groups[(int)u.Division]++;
@@ -172,12 +173,18 @@ namespace Briarwatch
                 Announce(c.FireOrder ? hold?"Hold fire":"Fire at will" : c.RideOrder ?
                     walk?"Dismount":"Remount" : $"{Selected}   /   {d.Shape}   /   {d.Gap:0.0} m");
             }
+            Direct(dt);
+        }
+
+        // The enemy's plan. It goes on when nobody commands the company.
+        void Direct(float dt)
+        {
             UpdateWarlord(dt);
             planTimer-=dt;
             if(planTimer>0) return;
             planTimer=2;
             attackFlanks=Count(Company.Guard)>1 && Plan.difficulty!=Temper.Recruit;
-            OpponentPlan=Plan.goal==Goal.Hold?"Storm the walls":Plan.goal==Goal.Siege && Field.GateHP>0?"Guard gate":
+            OpponentPlan=Commanded && Stance!=Stance.Press?StanceName:Plan.goal==Goal.Hold?"Storm the walls":Plan.goal==Goal.Siege && Field.GateHP>0?"Guard gate":
                 Plan.goal==Goal.Defend || Plan.goal==Goal.Control?"Contest standard":
                 Commanded?StanceName:attackFlanks?"Pin and flank":"Pursue";
         }

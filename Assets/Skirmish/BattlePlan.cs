@@ -76,6 +76,9 @@ namespace Briarwatch
         public Weather weather;
         // Set by the campaign for one battle.
         [NonSerialized] public System.Collections.Generic.List<(int id,Hero hero)> heroes=new();
+        // Lords who take the field in person.
+        [NonSerialized] public System.Collections.Generic.List<(int id,string name,bool foe)> lords=new();
+        [NonSerialized] public int prowess;
         [NonSerialized] public bool arena;
         [NonSerialized] public float harm=1, gate=1;
         [NonSerialized] public Engines engines=Engines.All;

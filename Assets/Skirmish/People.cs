@@ -25,18 +25,23 @@ namespace Briarwatch
             Button(log,World.courier>=0?"Dispatch under way":"Carry a dispatch",Top,0,-366,300,()=>Change(World.Dispatch));
 
             var side=Box(r,Middle,340,0,436,404,"1C3944");
-            Write(side,-28,"IN "+World.Site.name.ToUpperInvariant()+"    /    STANDING "+World.standing[World.here],18,Accent);
+            Write(side,-28,World.afield?"ON THE ROAD":"IN "+World.Site.name.ToUpperInvariant()+"    /    STANDING "+World.standing[World.here],18,Accent);
             int row=0;
             var people=new List<int>(World.PeopleHere());
+            // Companions who travel with the company always have a moment to talk.
+            for(int i=0;i<4;i++) if(World.Has(i)) people.Add(Notables.Companion+i);
             foreach(int who in people)
             {
                 int person=who;
-                bool lord=who>=Marches.LordBase;
-                float step=Mathf.Min(66,264f/people.Count);
-                Slim(Button(side,World.NameOf(who)+"    /    "+(lord?World.lords[who-Marches.LordBase].house+$" lord, {World.lords[who-Marches.LordBase].men} men":Notables.Title(who)),
+                bool lord=who>=Marches.LordBase, friend=Notables.Joins(who) && World.Has(who-Notables.Companion);
+                float step=Mathf.Min(66,280f/people.Count);
+                Slim(Button(side,World.NameOf(who)+"    /    "+(lord?World.lords[who-Marches.LordBase].house+$" lord, {World.lords[who-Marches.LordBase].men} men":friend?Told(who-Notables.Companion):Notables.Title(who)),
                     Top,0,-86-row++*step,396,()=>Talk(person)),Mathf.Min(56,step-4));
             }
-            Button(side,"Walk around "+World.Site.name,Top,0,-366,396,battle.Visit,true);
+            if(World.afield) Button(side,"Back to the map",Top,0,-366,396,()=>{tab=0;WorldPage();},true);
+            else Button(side,"Walk around "+World.Site.name,Top,0,-366,396,()=>{battle.Visit();if(!battle.Playing)WorldPage();},true);
+
+            string Told(int id)=>World.bond[id] switch {0 or 2=>"wants to talk",1=>"asked for help",_=>"travels with you"};
         }
 
         void Talk(int who,string answer=null)
@@ -44,6 +49,7 @@ namespace Briarwatch
             Overlay=true;
             battle.FreePointer(true);
             var card=Page("Conversation",Middle,0,0,860,560);
+            bool joining=Notables.Joins(who) && !World.Has(who-Notables.Companion);
             var speech=World.Converse(who);
             Write(card,-44,World.NameOf(who).ToUpperInvariant(),30);
             Write(card,-80,World.TitleOf(who),16,Quiet);
@@ -58,7 +64,8 @@ namespace Briarwatch
                     act();
                     battle.SaveWorld();
                     if(World.finale){World.finale=false;Ending();}
-                    else if(who>=Notables.Companion && who<Marches.LordBase && World.Has(who-Notables.Companion)) Leave(who);
+                    else if(joining && World.Has(who-Notables.Companion)) Leave(who);
+                    else if(World.Barred) Leave(-1);
                     else Talk(who,World.message);
                 },row==1),Mathf.Min(56,step-4));
             }
@@ -69,7 +76,7 @@ namespace Briarwatch
         {
             if(joined>=0) battle.Dismiss(joined);
             if(battle.InTown) Dismiss();
-            else {tab=2;WorldPage();}
+            else {tab=World.afield || World.Barred?0:2;WorldPage();}
         }
 
         void Ending()
@@ -119,7 +126,7 @@ namespace Briarwatch
             void Do(Action act){act();battle.SaveWorld();Tavern(World.message);}
             Desk("The common room",news??"Warm, loud and only slightly on fire.",
                 ("Drinks for the company   /   15",()=>Do(World.Drink)),
-                ("Hire a veteran mercenary   /   48",()=>Do(World.Mercenary)),
+                ($"Hire a veteran mercenary   /   48   /   {World.swords[World.here]} here",()=>Do(World.Mercenary)),
                 ("Ask for news",()=>Tavern(World.Rumor())));
         }
         public void Smith(string news=null)
@@ -141,7 +148,7 @@ namespace Briarwatch
             var t=Label(r,Top,0,y,width,height,size,color);
             t.horizontalOverflow=HorizontalWrapMode.Wrap;
             t.verticalOverflow=t.resizeTextForBestFit?VerticalWrapMode.Truncate:VerticalWrapMode.Overflow;
-            t.text=caption;
+            if(Words.On) ((Caption)t).Fold(caption,width,height); else t.text=caption;
             return t;
         }
 

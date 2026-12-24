@@ -8,7 +8,7 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 
 | Mode | What it is |
 | --- | --- |
-| Campaign | Lead a company through a war between three houses, in nine settlements you can walk around. Follow the Tide story to one of three endings, serve another house, or raise your own banner. Lords travel, fight and take land. Choose a name, looks, background, banner and difficulty. There is trade, workshops, caravans, contracts, crime, tournaments, marriage, loot, companions, sieges and, once you rule, laws, buildings and feasts. Three save slots. |
+| Campaign | Lead a company across an open map with 15 settlements you can walk around, in a war between three houses. Follow the story of the house you serve, or raise your own banner. Lords travel, fight and take land, and raiders roam the country. A guide suggests the first steps. Choose a name, looks, background, banner and difficulty. There is trade, workshops, caravans, contracts, crime, tournaments, marriage, loot, companions, sieges and, once you rule, laws, buildings and feasts. Three save slots. |
 | Custom battle | Choose the objective, map, time of day, weather, armies, enemy skill, reserve waves, formation and captain. Your choices are kept for next time. |
 | Quick battle | Six against six. Defeat every enemy and stay alive. |
 | Duel | One opponent, on foot. |
@@ -44,6 +44,10 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Hold fire, dismount or remount troops | H, J |
 | Pause or resume | Escape |
 | Leave the battle | R. In a campaign battle the first press pauses, because leaving counts as a defeat. |
+
+On the campaign map, click a place, a banner or open ground to march there. If you fall in a battle, your company fights on: strike watches another soldier, and sprint speeds up time.
+
+In menus, a gamepad or the arrow keys move the selection, A or Enter confirms, and B or Escape goes back.
 
 On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold, Y advance, RB back, RT retreat. The D-pad sets the division, shape, spacing and fire control. On a touch screen, **Orders** opens the same choices.
 

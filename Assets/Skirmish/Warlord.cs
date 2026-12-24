@@ -4,8 +4,8 @@ namespace Briarwatch
 {
     public enum Stance { Press, Line, Hold, Flank, Regroup, Withdraw }
 
-    // The enemy commander in open battles. It uses the same orders and formations as the player.
-    // Small bands and recruits have no commander and simply attack.
+    // The enemy commander. It uses the same orders and formations as the player, in the open, around a
+    // banner and on both sides of a wall. Small bands, recruits and armies that lost their lord have none.
     public sealed partial class Skirmish
     {
         public Stance Stance {get;private set;}
@@ -15,7 +15,7 @@ namespace Briarwatch
         int foeStart;
         bool regrouped;
         Vector3 stand;
-        public bool Commanded=>Plan.goal==Goal.Rout && Plan.difficulty!=Temper.Recruit && foeStart>=8;
+        public bool Commanded=>Plan.goal!=Goal.Duel && Plan.difficulty!=Temper.Recruit && foeStart>=8 && !beheaded;
 
         void RaiseWarlord(int[] slots)
         {
@@ -26,6 +26,10 @@ namespace Briarwatch
             if(!Commanded) return;
             int riders=slots[(int)Group.Riders],shooters=slots[(int)Group.Bows]+slots[(int)Group.Mystics];
             Middle(Company.Raider,out stand,out int n);
+            formed=false;
+            // The garrison of a keep has its posts already. A storm must not wait: archers lose a duel with a wall.
+            if(Plan.Walled) return;
+            if(Plan.goal==Goal.Control){stand=Field.Objective;Take(Stance.Hold);return;}
             Take(riders*4>=n?Stance.Flank:shooters*5>=n*2?Stance.Hold:Stance.Line);
         }
 
@@ -40,7 +44,7 @@ namespace Briarwatch
         void Take(Stance next)
         {
             Stance=next;stanceTime=0;
-            if(next==Stance.Withdraw) Announce("The enemy withdraws");
+            if(next==Stance.Withdraw) Announce(Plan.goal==Goal.Hold?"The enemy lifts the assault":"The enemy withdraws");
             if(next!=Stance.Regroup) return;
             Announce("The enemy falls back to regroup");
             foreach(var u in units) if(u.Present && u.Team==Company.Raider) u.Courage=Mathf.Min(100,u.Courage+30);
@@ -61,10 +65,12 @@ namespace Briarwatch
                     foreach(var b in units)
                         if(b.Present && b.Team==Company.Guard) gap=Mathf.Min(gap,(a.Position-b.Position).sqrMagnitude);
             gap=Mathf.Sqrt(gap);
-            switch(Stance)
+            bool open=Plan.goal is Goal.Rout or Goal.Defend;
+            if(!open) Siegecraft(us,foes,friends,gap);
+            else switch(Stance)
             {
                 case Stance.Press:
-                    if(!regrouped && reserves==0 && foes<=foeStart*.45f && friends>foes*1.4f)
+                    if(!regrouped && Plan.goal==Goal.Rout && reserves==0 && foes<=foeStart*.45f && friends>foes*1.4f)
                     {
                         regrouped=true;stand=Field.Clamp(us-ahead*9);
                         Take(Stance.Regroup);
@@ -73,9 +79,9 @@ namespace Briarwatch
                     break;
                 case Stance.Line:
                     stand=us+ahead*5;
-                    if(gap<13 || stanceTime>25) Take(Stance.Press);
+                    if(gap<13 || stanceTime>(Plan.goal==Goal.Defend?9:25)) Take(Stance.Press);
                     break;
-                case Stance.Hold: if(gap<11 || stanceTime>38 || foes<foeStart*.8f) Take(Stance.Press); break;
+                case Stance.Hold: if(gap<11 || stanceTime>(Plan.goal==Goal.Defend?12:38) || foes<foeStart*.8f) Take(Stance.Press); break;
                 case Stance.Flank: if(gap<9 || stanceTime>9) Take(Stance.Press); break;
                 case Stance.Regroup: if(stanceTime>6) Take(friends>foes*2.5f?Stance.Withdraw:Stance.Press); break;
             }
@@ -89,6 +95,35 @@ namespace Briarwatch
                 d.Point=Field.Clamp((Group)g switch {
                     Group.Riders=>Stance==Stance.Flank?them+right*17:stand+right*11,
                     Group.Bows=>stand-ahead*1.5f,Group.Mystics=>stand-ahead*3,_=>stand});
+            }
+        }
+
+        // Garrisons, storming parties and soldiers around a banner.
+        bool formed;
+        void Siegecraft(Vector3 us,int foes,int friends,float gap)
+        {
+            bool few=foes<=foeStart*.45f && friends>foes*1.4f;
+            switch(Plan.goal)
+            {
+                case Goal.Siege:
+                    // Once the gate is down the garrison closes ranks before the banner, and later makes a last stand there.
+                    if(Field.GateHP>0) return;
+                    stand=Field.Objective+Vector3.back*1.5f;
+                    if(!formed){formed=true;Take(Stance.Line);}
+                    else if(Stance==Stance.Line && (gap<4 || stanceTime>16)) Take(Stance.Press);
+                    else if(Stance==Stance.Press && !regrouped && few){regrouped=true;Take(Stance.Regroup);}
+                    else if(Stance==Stance.Regroup && stanceTime>7) Take(Stance.Press);
+                    break;
+                case Goal.Hold:
+                    if(Stance==Stance.Press && Field.GateHP>0 && foes<=foeStart*.3f && friends>foes*1.8f) Take(Stance.Withdraw);
+                    break;
+                default:
+                    // The ring only has to be held, so they wait there for the company to come.
+                    stand=Field.Objective;
+                    if(Stance==Stance.Hold && (gap<7 || foes<foeStart*.75f)) Take(Stance.Press);
+                    else if(Stance==Stance.Press && !regrouped && few){regrouped=true;Take(Stance.Regroup);}
+                    else if(Stance==Stance.Regroup && stanceTime>6) Take(Stance.Press);
+                    break;
             }
         }
 

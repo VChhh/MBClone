@@ -65,11 +65,11 @@ namespace Briarwatch
             }
             Write(card,-181,$"{battle.Kills} defeats    /    {battle.DamageDealt} damage    /    {battle.Elapsed:0.0} s",19);
             Write(card,-222,$"Allied losses   {battle.LostGuard}       Enemy losses   {battle.RaiderLoss}",17,Quiet);
-            Write(card,-274,paused?battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
+            Write(card,-274,paused?battle.Leaderless?"You are down. The company can finish this without you.":battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
             if(paused) Button(card,"Resume",Top,0,-350,450,battle.TogglePause,true);
             else Button(card,battle.OnExpedition?"Return to the map":"Return to camp",Top,0,-350,450,battle.Restart,true);
             if(paused) Button(card,"Options",Top,-115,-419,220,()=>OptionsPage(()=>SetScreen(battle.State)));
-            Button(card,paused?"Leave battle":"Quit",Top,paused?115:0,-419,paused?220:450,()=>{if(paused)battle.Restart();else Application.Quit();});
+            Button(card,paused?battle.Leaderless?"Skip to the end":"Leave battle":"Quit",Top,paused?115:0,-419,paused?220:450,()=>{if(!paused)Application.Quit();else if(battle.Leaderless)battle.Decide();else battle.Restart();});
             Write(card,-477,paused?"ESC    Resume     /     R    Leave":"ENTER    Continue",15,Quiet);
         }
 

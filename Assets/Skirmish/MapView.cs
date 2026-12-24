@@ -1,0 +1,371 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using static Briarwatch.Models;
+
+namespace Briarwatch
+{
+    public sealed partial class Skirmish
+    {
+        // Campaign hours for each second of marching. A day takes six seconds.
+        public const float HoursPerSecond=4;
+        public bool Marched {get;private set;}
+
+        // The campaign clock only runs while the company marches with the map open.
+        public void Journey(float dt)
+        {
+            Marched=false;
+            if(State!=Phase.Ready || World==null || !World.Marching || !hud.Charting) return;
+            int day=World.day;
+            string said=World.message;
+            World.March(dt*HoursPerSecond*(Controls.Sprint?3:1));
+            Marched=true;
+            // Pages are rebuilt when something happened, and saved like any other decision.
+            if(World.Marching && World.day==day && World.message==said) return;
+            SaveWorld();
+            hud.Chart();
+        }
+    }
+
+    // The open map of the campaign: a window onto the country that follows the company.
+    public sealed partial class BattleHud
+    {
+        const float ViewWide=730, ViewHigh=420;
+        Texture2D country;
+        RectTransform land;
+        readonly Dictionary<string,RectTransform> pins=new();
+        bool wholeMap;
+        public bool Charting=>Overlay && tab==0 && land;
+        float Zoom=>wholeMap?.58f:1.25f;
+
+        static readonly Dictionary<Land,Color32> ink=new(){
+            {Land.Plain,new(112,122,82,255)},{Land.Road,new(176,146,98,255)},{Land.Wood,new(62,88,62,255)},{Land.Hill,new(128,112,90,255)},
+            {Land.Marsh,new(86,104,88,255)},{Land.Water,new(74,122,136,255)},{Land.Deep,new(48,88,108,255)}};
+
+        // The country never changes, so it is painted once for each scene.
+        Texture2D Paint()
+        {
+            const int w=620,h=460;
+            var t=new Texture2D(w,h,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+            var pixels=new Color32[w*h];
+            for(int y=0;y<h;y++) for(int x=0;x<w;x++)
+            {
+                var p=new Vector2(x*2-Marches.Wide,y*2-Marches.High);
+                var kind=Marches.LandAt(p);
+                float shade=.92f+.16f*Mathf.PerlinNoise(p.x*.05f+9,p.y*.05f+9);
+                // Trees and ridges, drawn as marks on a small grid.
+                int gx=x%9,gy=(y+(x/9)%2*4)%8;
+                if(kind==Land.Wood && gx is 3 or 4 or 5 && gy>=2 && gy<=2+3-Mathf.Abs(gx-4)*2) shade*=.74f;
+                if(kind==Land.Hill && gy==Mathf.Abs(gx-4)/2+2) shade*=.76f;
+                if(kind==Land.Marsh && gy==3 && gx>2 && gx<7) shade*=.82f;
+                if(kind==Land.Deep && gy==3 && gx is >1 and <5) shade*=1.12f;
+                var c=(Color)ink[kind]*shade;c.a=1;
+                pixels[y*w+x]=c;
+            }
+            t.SetPixels32(pixels);t.Apply();
+            return t;
+        }
+        public void Dispose(){if(country) UnityEngine.Object.Destroy(country);}
+
+        void MapPage(RectTransform r)
+        {
+            pins.Clear();
+            var chart=Box(r,Middle,-196,0,ViewWide,ViewHigh,"30586C");
+            chart.name="Chart";
+            chart.gameObject.AddComponent<RectMask2D>();
+            if(!country) country=Paint();
+            land=At(chart,"Land",Middle,0,0,Marches.Wide*2*Zoom,Marches.High*2*Zoom);
+            var picture=land.gameObject.AddComponent<RawImage>();
+            picture.texture=country;
+            // A click on open ground sends the company there.
+            var click=land.gameObject.AddComponent<EventTrigger>();
+            var entry=new EventTrigger.Entry{eventID=EventTriggerType.PointerClick};
+            entry.callback.AddListener(e=>
+            {
+                var at=(PointerEventData)e;
+                if(RectTransformUtility.ScreenPointToLocalPointInRectangle(land,at.position,at.pressEventCamera,out var p)) Direct(()=>World.MarchTo(p/Zoom));
+            });
+            click.triggers.Add(entry);
+            Refer();
+            Frame(chart);
+
+            var side=Box(r,Middle,370,0,380,416,"1A3540");
+            SidePage(side);
+        }
+
+        void Direct(Action act){act();battle.SaveWorld();Chart();}
+        // Rebuild the map, or open the conversation that the march led to.
+        public void Chart()
+        {
+            int who=World.greet;
+            World.greet=-1;
+            if(who>=0) Talk(who,who>=Marches.MarkBase?null:World.message);
+            else WorldPage();
+        }
+
+        RectTransform Pin(string id,Vector2 at,float size,string color,Action act,string name)
+        {
+            RectTransform pin;
+            if(act==null) pin=Box(land,Middle,at.x*Zoom,at.y*Zoom,size,size,color);
+            else
+            {
+                pin=Button(land,"",Middle,at.x*Zoom,at.y*Zoom,size,act);
+                pin.sizeDelta=new(size,size);
+                pin.GetComponent<Image>().color=Tint(color);
+            }
+            pin.name=name;
+            pins[id]=pin;
+            return pin;
+        }
+        void Tag(RectTransform pin,string text,int size,string color,float below,float width=130)
+        {
+            var t=Label(pin,Middle,0,below,width,20,size,color);
+            t.gameObject.AddComponent<Outline>().effectColor=Tint("0B1C27E0");
+            t.text=text;
+        }
+
+        void Refer()
+        {
+            var w=World;
+            // The way ahead.
+            if(w.Marching) Pin("goal",w.Heading,12,Accent,null,"Goal").localRotation=Quaternion.Euler(0,0,45);
+            for(int i=0;i<Marches.Marks.Length;i++)
+            {
+                if(w.explored[i]==0) continue;
+                int mark=i;
+                var pin=Pin("mark"+i,Marches.Marks[i].at,18,w.explored[i]==2?"57656A":w.Calls(i)?Accent:"C9BE9A",()=>Direct(()=>World.Seek(mark)),Marches.Marks[i].name);
+                pin.localRotation=Quaternion.Euler(0,0,45);
+                if(!wholeMap || w.Calls(i)){var tag=At(pin,"Upright",Middle,0,0,0,0);tag.localRotation=Quaternion.Euler(0,0,-45);Tag(tag,"T"+Marches.Marks[i].name.Substring(1)+(w.Calls(i)?" *":""),12,w.Calls(i)?Accent:Cream,-20);}
+            }
+            for(int i=0;i<Marches.Sites;i++)
+            {
+                int to=i;var place=w.places[i];
+                float size=place.type switch {SiteType.Town=>34,SiteType.Keep=>30,_=>22};
+                bool quest=w.courier==i || w.StorySite==i || w.contracts.Exists(c=>w.Lead(c)==i);
+                var pin=Pin("site"+i,Marches.Map[i],size+6,!w.afield && i==w.here?Accent:"10222B",()=>Direct(()=>World.MarchTo(to)),place.name);
+                var heart=Box(pin,Middle,0,0,size,size,w.Shade(place.owner));
+                if(place.type==SiteType.Keep) foreach(int k in new[]{-1,0,1}) Box(heart,Top,k*(size*.36f),3,size*.24f,7,w.Shade(place.owner));
+                if(place.type==SiteType.Town) Box(heart,Middle,0,0,size*.36f,size*.36f,Cream);
+                Tag(pin,place.name+(quest?" *":w.merchant==i?" +":""),wholeMap?12:15,quest?Accent:Cream,-size*.5f-13,150);
+            }
+            foreach(var c in w.convoys) Tag(Pin("convoy"+w.convoys.IndexOf(c),Marches.Map[c.at]+new Vector2(26,16),12,"D6BF72",null,"Caravan"),"",11,Cream,-12);
+            for(int i=0;i<w.bands.Count;i++)
+            {
+                int band=i;
+                if(!w.Sees(w.bands[i].At)) continue;
+                var pin=Pin("band"+i,w.bands[i].At,24,"A63A2E",()=>Direct(()=>World.Hunt(band)),"Raiders");
+                Tag(pin,w.bands[i].men.ToString(),13,Cream,0,30);
+            }
+            for(int i=0;i<w.lords.Length;i++)
+            {
+                if(!w.Known(i)) continue;
+                int id=i;var l=w.lords[i];
+                bool now=Live(i);
+                var pin=Pin("lord"+i,now?l.At:new Vector2(l.sx,l.sy),26,w.Shade(l.house)+(now?"":"80"),()=>Direct(()=>World.Pursue(id)),l.name);
+                Tag(pin,now?l.men.ToString():(l.count+2)/5*5+"?",13,now?Cream:Quiet,0,34);
+                Tag(pin,l.name,11,now?Cream:Quiet,19,90);
+            }
+            var hero=Pin("hero",w.Spot,18,Cream,null,"Company");
+            Box(hero,Middle,0,0,11,11,"D8483A");
+            Follow();
+        }
+        // Allies report where they are. Everyone else has to be seen.
+        bool Live(int lord)=>World.lords[lord].house==World.side || lord==World.spouse || World.Sees(World.lords[lord].At);
+
+        void Follow()=>Look(World.Spot*Zoom);
+        // A place chosen with a gamepad may lie outside the window.
+        void Reveal(Transform pin)
+        {
+            if(pin.parent!=land) return;
+            var off=(Vector2)pin.localPosition+land.anchoredPosition;
+            if(Mathf.Abs(off.x)>ViewWide*.5f-40 || Mathf.Abs(off.y)>ViewHigh*.5f-60) Look(pin.localPosition);
+        }
+        void Look(Vector2 at)
+        {
+            var c=-at;
+            float x=Mathf.Max(0,Marches.Wide*Zoom-ViewWide*.5f),y=Mathf.Max(0,Marches.High*Zoom-ViewHigh*.5f);
+            // The bar above and the guide below cover parts of the window.
+            float foot=World.Guide!=null?58:0;
+            land.anchoredPosition=new(Mathf.Clamp(c.x,-x,x),Mathf.Clamp(c.y+(foot-34)*.5f,-y-34,y+foot));
+        }
+
+        // Between rebuilds only the positions change.
+        int drawn;
+        void Glide()
+        {
+            if(!Charting || !battle.Marched) return;
+            void Put(string id,Vector2 at){if(pins.TryGetValue(id,out var pin) && pin) pin.anchoredPosition=at*Zoom;}
+            var w=World;
+            int seen=0;
+            for(int i=0;i<w.lords.Length;i++) if(w.Known(i)){if(Live(i)){seen+=1<<i;Put("lord"+i,w.lords[i].At);}}
+            for(int i=0;i<w.bands.Count;i++) if(w.Sees(w.bands[i].At)){seen+=1<<(i+12);Put("band"+i,w.bands[i].At);}
+            Put("hero",w.Spot);
+            Follow();
+            if(clock) clock.text=Clock;
+            if(seen==drawn) return;
+            // Somebody came into view or left it.
+            drawn=seen;
+            WorldPage();
+        }
+        Text clock;
+        string Clock=>$"Day {World.day}, {(int)World.hour}:00";
+
+        void Frame(RectTransform chart)
+        {
+            var bar=Box(chart,Top,0,-17,ViewWide,34,"0B202AD0");
+            clock=Label(bar,Middle,-290,0,140,30,15,Cream);
+            clock.text=Clock;
+            Slim(Button(bar,wholeMap?"Close view":"Whole map",Middle,190,0,130,()=>{wholeMap=!wholeMap;WorldPage();}),28);
+            Slim(Button(bar,"Help",Middle,310,0,90,()=>HelpPage(0)),28);
+            if(World.Marching) Slim(Button(bar,"Halt",Middle,60,0,110,()=>{World.Stop();World.message="You halted.";battle.SaveWorld();WorldPage();},true),28);
+            var guide=World.Guide;
+            if(guide==null) return;
+            var card=Box(chart,Bottom,0,29,ViewWide,58,"0B202AFF");
+            Label(card,Middle,-318,0,80,50,14,Accent).text=$"Step {World.GuideStep} of {Marches.GuideSteps}";
+            var t=Label(card,Middle,4,0,540,50,15,Cream,TextAnchor.MiddleLeft);
+            t.horizontalOverflow=HorizontalWrapMode.Wrap;
+            if(Words.On) ((Caption)t).Fold(guide,540,50); else t.text=guide;
+            Slim(Button(card,"Hide",Middle,320,0,76,()=>Change(()=>World.unguided=true)),32);
+        }
+
+        // What the company can do where it stands.
+        void SidePage(RectTransform side)
+        {
+            var w=World;
+            void Row(float y,params (string text,Action act,bool on)[] cells)
+            {
+                float width=(338f-(cells.Length-1)*6)/cells.Length;
+                for(int i=0;i<cells.Length;i++)
+                    Slim(Button(side,cells[i].text,Top,-169+width*.5f+i*(width+6),y,width,cells[i].act,cells[i].on),48);
+            }
+            Action Do(Action act)=>()=>Change(act);
+            Action Go(Operation op)=>()=>Fight(op);
+            // Leave the fight to the company. The outlook compares both sides without the captain.
+            (string,Action,bool) Send(Operation op,int foes)=>("Send the company   /   "+w.Outlook(foes),Do(()=>w.Send(op)),false);
+            string country=w.LandHere;
+            Write(side,-30,w.afield?country:w.Site.name,28);
+            Write(side,-64,w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Site.troops} defenders"+(w.fief[w.here]?"   /   Your fief":""),16,Quiet);
+            if(w.ambush>0)
+            {
+                Wrap(side,-124,w.duty>=0?$"{w.ambush} of them hold {Marches.Marks[w.duty].name}.":w.hunted?$"{w.ambush} raiders stand at bay.":$"{w.ambush} raiders attack your wagons on the road.",18,Cream,340,56);
+                Row(-190,("Fight",Go(Operation.Ambush),true));
+                Row(-246,Send(Operation.Ambush,w.ambush));
+                if(w.hunted) Row(-302,("Let them go",Do(w.LetGo),false));
+                else
+                {
+                    Row(-302,("Pay "+w.Bribe+" crowns",Do(w.Pacify),false));
+                    Row(-358,("Leave the wagons",Do(w.Abandon),false));
+                }
+                return;
+            }
+            if(w.sortie)
+            {
+                Wrap(side,-134,"The garrison has left its gates to burn your camp. Fight them here, or strike the camp and go.",18,Cream,340,80);
+                Row(-210,("Fight",Go(Operation.Sortie),true));
+                Row(-266,Send(Operation.Sortie,w.Site.troops/2+1));
+                Row(-322,("Strike the camp",Do(w.Decamp),false));
+                return;
+            }
+            if(w.foe>=0)
+            {
+                var foe=w.Foe;
+                int men=w.Host(w.foe);
+                bool walls=w.Home && w.Site.type==SiteType.Keep;
+                string who=$"{foe.name} of House {foe.house} ";
+                int others=0;
+                foreach(int _ in w.HostOf(w.foe)) others++;
+                Wrap(side,-124,who+(walls?$"is before the walls with {men} men.":$"bars the road with {men} men.")+(others>1?$" {others-1} more banners ride with them.":""),18,Cream,340,70);
+                if(walls) Row(-190,("Hold the walls",Go(Operation.Meet),true),("Sally out",Go(Operation.Sally),false));
+                else {Row(-190,("Fight",Go(Operation.Meet),true));Row(-246,Send(Operation.Meet,men));}
+                Row(-302,("Pay "+w.Toll+" crowns",Do(w.PayToll),false));
+                if(!w.cornered) Row(-358,($"Slip away   /   {w.SlipChance}%",Do(w.Slip),false));
+                return;
+            }
+            if(w.prisoner>=0)
+            {
+                Wrap(side,-124,w.lords[w.prisoner].name+" is your prisoner.",18,Cream,340,56);
+                Row(-190,("Ransom for 140 crowns",Do(w.Ransomed),true));
+                Row(-246,("Release with honor",Do(w.Released),false));
+                return;
+            }
+            int enemy=w.EnemyHere();
+            if(w.Besieging && !w.afield)
+            {
+                string built=(w.Siegeworks&Engines.Ram)!=0?"Ram ready":"No ram";
+                built+="   /   "+((w.Siegeworks&Engines.Mangonel)!=0?"Mangonel ready":"No mangonel");
+                Write(side,-96,$"Siege, day {w.campDays}   /   {w.cargo[3]} timber",16,Accent);
+                Write(side,-122,w.making!=0?$"Building the {((Engines)w.making).ToString().ToLowerInvariant()}: {w.makingLeft} days left":built,15,Quiet);
+                Row(-162,("Ram   2 timber",Do(()=>w.Make(Engines.Ram)),false),("Mangonel   3",Do(()=>w.Make(Engines.Mangonel)),false));
+                Row(-216,("Storm the walls",Go(Operation.Claim),true),("Demand surrender",Do(w.Demand),w.WouldYield));
+                Row(-270,("Wait a day",Do(w.Rest),false),("Strike the camp",Do(w.Decamp),false));
+                if(enemy>=0) Row(-324,("Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
+                Wrap(side,-378,"Hunger wears the garrison down. It may also strike first.",15,Quiet,350,50);
+                return;
+            }
+            string present="";
+            for(int id=0;id<w.lords.Length;id++) if(w.Beside(id)) present+="   "+w.lords[id].name;
+            if(w.afield)
+            {
+                Write(side,-92,present==""?$"Sight {w.Sight:0}   /   Pace {w.Pace*Marches.Ease(Marches.LandAt(w.Spot)):0}":"Here:"+present,15);
+                Row(-140,("March to "+w.Site.name,Do(()=>w.MarchTo(w.here)),true));
+                Row(-194,("Camp for a day",Do(w.Rest),false));
+                if(enemy>=0) Row(-248,("Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
+            }
+            else
+            {
+                Write(side,-92,present==""?"Click the map to march somewhere.":"Here:"+present,15);
+                if(enemy>=0) Row(-134,("Hunt raiders",Go(Operation.Patrol),false),("Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
+                else Row(-134,("Hunt raiders",Go(Operation.Patrol),true));
+                bool keep=w.Site.type==SiteType.Keep;
+                if(w.Home) Row(-188,("Defend settlement",Go(Operation.Guard),false));
+                else if(keep) Row(-188,("Storm the keep",Go(Operation.Claim),false),("Lay siege",Do(w.Encamp),false));
+                else if(w.Site.type==SiteType.Village) Row(-188,("Claim territory",Go(Operation.Claim),false),("Raid village",Go(Operation.Raid),false));
+                else Row(-188,("Claim territory",Go(Operation.Claim),false));
+                var work=new List<(string,Action,bool)>();
+                if(w.Job(Errand.Lair)!=null) work.Add(("Clear the camp",Go(Operation.Lair),true));
+                if(w.Job(Errand.Rescue)!=null) work.Add(("Free the prisoner",Go(Operation.Rescue),true));
+                if(w.Feasting) work.Add(("Attend the feast",Do(w.Attend),true));
+                if(work.Count>0) Row(-242,work.ToArray());
+                Row(work.Count>0?-296:-242,("Rest",Do(w.Rest),false),("Visit",()=>{battle.Visit();if(!battle.Playing)WorldPage();},false));
+            }
+            Write(side,-336,"*  Quest    +  Merchant    12  Men    ?  Old news",13,Quiet);
+            Wrap(side,-378,w.StoryGoal,15,Accent,360,60);
+            void Fight(Operation op)
+            {
+                battle.Depart(op);
+                if(!battle.Playing) WorldPage();
+            }
+        }
+
+        // Short explanations of the campaign, one topic at a time.
+        static readonly (string title,string text)[] topics={
+            ("The map","Click a settlement, a banner or open ground to march there. Roads are quick; woods, hills, marshes and rivers are slow. Large companies and full wagons are slower still.\n\nYou only see what is near. Faded banners are old news. Ask in a tavern to learn more."),
+            ("The company","Soldiers cost wages and grain every day. Without grain or pay, morale falls and they leave.\n\nHow many will follow you depends on your renown, the Leadership craft, your fiefs and your rank."),
+            ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
+            ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
+            ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you."),
+            ("Taking land","Villages and towns fall to a battle in the streets. A keep has walls: bring timber for a ram, or starve the garrison first.\n\nWith enough renown, land you take becomes your fief and pays you."),
+            ("Ranks and oaths","A marshal sets laws and taxes for the whole house. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nEvery house has its own story. Ask its people."),
+            ("Money and crime","Buy goods where they are local and sell them elsewhere. Workshops and caravans earn while you march.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.")
+        };
+        void HelpPage(int topic)
+        {
+            var r=Page("Guide",Middle,0,0,1000,600);
+            Overlay=true;land=null;
+            Write(r,-44,"HOW THE CAMPAIGN WORKS",30);
+            for(int i=0;i<topics.Length;i++)
+            {
+                int n=i;
+                Slim(Button(r,topics[i].title,Top,-350,-112-i*52,250,()=>HelpPage(n),i==topic),46);
+            }
+            var box=Box(r,Top,130,-290,660,400,"1A3540");
+            Write(box,-36,topics[topic].title,24,Accent);
+            Wrap(box,-210,topics[topic].text,19,Cream,590,280);
+            if(World.unguided || World.Guide!=null)
+                Slim(Button(r,World.unguided?"Show the first steps":"Hide the first steps",Top,-130,-548,300,()=>{World.unguided=!World.unguided;battle.SaveWorld();HelpPage(topic);}),48);
+            Slim(Button(r,"Back to the map",Top,220,-548,300,()=>{tab=0;WorldPage();},true),48);
+        }
+    }
+}

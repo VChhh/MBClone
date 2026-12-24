@@ -26,7 +26,7 @@ namespace Briarwatch
         InputActionRebindingExtensions.RebindingOperation rebinding;
         public IReadOnlyList<Bind> Binds=>binds;
         public Vector2 Move, Stick, Pointer;
-        public bool Attack, Aim, Sprint, Mount, Order, Sword, Bow, Fire, Heavy, Start, Pause, Restart, Train;
+        public bool Attack, Aim, Sprint, Mount, Order, Sword, Bow, Fire, Heavy, Start, Pause, Restart, Train, Back;
         public bool Held, Dodge, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, FireOrder, RideOrder;
         public int Command=-1;
         public bool Touch = Application.isMobilePlatform;
@@ -76,6 +76,7 @@ namespace Briarwatch
             Button("Fireball","<Keyboard>/q","rightShoulder",() => Fire = true);
             Button("StartBattle","<Keyboard>/enter","buttonSouth",() => Start = true);
             Button("Training","<Keyboard>/t","buttonEast",() => Train = true);
+            Button("Back","<Gamepad>/buttonEast",null,() => Back = true);
             Button("Pause","<Keyboard>/escape","start",() => Pause = true);
             Button("Restart","<Keyboard>/r","select",() => Restart = true);
             Button("Roll","<Keyboard>/leftCtrl","rightStickPress",() => Dodge=true);
@@ -219,7 +220,7 @@ namespace Briarwatch
             Pointer = Vector2.zero;
             Command=-1;
             Dodge=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=FireOrder=RideOrder=false;
-            Attack = Mount = Order = Sword = Bow = Fire = Heavy = Start = Pause = Restart = Train = false;
+            Attack = Mount = Order = Sword = Bow = Fire = Heavy = Start = Pause = Restart = Train = Back = false;
         }
 
         public void Dispose()

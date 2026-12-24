@@ -30,10 +30,11 @@ namespace Briarwatch
             Past.Soldier=>"+1 power, two veterans",Past.Merchant=>"+120 crowns, +1 trade",Past.Hunter=>"+2 weapon skill, a crossbow",
             Past.Scholar=>"+2 focus",_=>"+10 renown, +1 riding"};
 
-        public void Begin()
+        public void Begin(int luck=0)
         {
             if(begun) return;
             begun=true;
+            fate=luck;Settle();
             captain=Clean(captain);
             switch(past)
             {
@@ -53,6 +54,8 @@ namespace Briarwatch
         {
             captain=Clean(captain);banner=Mathf.Clamp(banner,0,Banners.Length-1);
             trial=BattlePlan.Known(trial);past=BattlePlan.Known(past);
+            // Campaigns that began before the guide existed do not need it.
+            if(learned==Lesson.None && day>12) learned=Lesson.All;
             return true;
         }
     }
@@ -130,7 +133,7 @@ namespace Briarwatch
             Row(5,"Banner","Change color",()=>w.banner=(w.banner+1)%Marches.Banners.Length,"Your cloak, and your army if you raise your own banner.");
             Box(r,Top,14,-478,34,34,Marches.Banners[w.banner]);
             Button(r,"Other campaigns",Top,-240,-580,320,()=>SlotsPage());
-            Button(r,"Begin",Top,200,-580,440,()=>{w.Begin();battle.SaveWorld();WorldPage();},true);
+            Button(r,"Begin",Top,200,-580,440,()=>{w.Begin(UnityEngine.Random.Range(1,100000));battle.SaveWorld();WorldPage();},true);
         }
     }
 }

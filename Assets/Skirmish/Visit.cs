@@ -44,8 +44,8 @@ namespace Briarwatch
         // Walk around the current settlement. No campaign time passes.
         public void Visit()
         {
-            if(State!=Phase.Ready || World==null || World.foe>=0 || World.prisoner>=0) return;
-            if(World.bounty[(int)World.Site.owner]>=100){World.message="The guards will not let you in. Pay your fine first.";return;}
+            if(State!=Phase.Ready || World==null || World.Barred || World.afield) return;
+            if(World.Wanted(World.Site.owner)){World.message="The guards will not let you in. Pay your fine first.";return;}
             SaveWorld();
             InTown=true;
             Player.Equip(World.gear,Arsenal,World.side);
@@ -56,11 +56,11 @@ namespace Briarwatch
             Field.Settle(site,World.here,World.Shade(World.Site.owner));
             bool keep=site.type==SiteType.Keep;
             var inside=keep?Room.Hall:Room.Tavern;
-            Place(World.here,"",Field.Plot("notable"),World.Shade(site.owner));
+            Place(Notables.Of(World.here),"",Field.Plot("notable"),World.Shade(site.owner));
             int seat=0;
             foreach(int who in World.PeopleHere())
             {
-                if(who<Notables.Companion) continue;
+                if(who==Notables.Of(World.here)) continue;
                 bool lord=who>=Marches.LordBase;
                 var room=lord && !keep || keep && !lord?Room.Street:inside;
                 var at=room==Room.Street?Field.Plot("guests")+Vector3.right*(seat++*2.2f):Field.Center+new Vector3(-4.6f+seat++*2.3f,0,1.6f);

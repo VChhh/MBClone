@@ -259,6 +259,10 @@ namespace Briarwatch.Tests
             Assert.IsFalse(game.Player.Mounted);
             game.Damage(enemy,game.Player,2000);
             Tick(1);
+            Assert.IsTrue(game.Leaderless,"The company fights on without its captain");
+            Assert.AreEqual(Phase.Fighting,game.State);
+            foreach(var u in game.Units.Where(u=>u.Team==Company.Guard).ToArray()) game.Damage(enemy,u,2000);
+            Tick(1);
             Assert.AreEqual(Phase.Lost,game.State);
             yield return null;
         }
@@ -294,7 +298,9 @@ namespace Briarwatch.Tests
         }
 
         [UnityTest]
-        public IEnumerator Preview()
+        public IEnumerator Preview()=>Render(ReviewFrames);
+
+        IEnumerator Render(System.Func<IEnumerator> review)
         {
             if (!System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == "-battlePreviews"))
                 Assert.Ignore("Optional rendered review. Pass -battlePreviews with a graphics device.");
@@ -307,7 +313,7 @@ namespace Briarwatch.Tests
             {
                 capture.gpuResidentDrawerMode = GPUResidentDrawerMode.Disabled;
                 QualitySettings.renderPipeline = capture;
-                yield return ReviewFrames();
+                yield return review();
             }
             finally
             {
