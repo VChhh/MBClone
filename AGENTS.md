@@ -38,6 +38,8 @@ Rules for writing entries are in [Docs/Agents/README.md](Docs/Agents/README.md).
 
 Run the Play Mode suite after any gameplay change. The batch command is in [Docs/Playtesting.md](Docs/Playtesting.md). Unity allows one instance per project folder, so if the Editor or another agent has this one open, test a copy of `Assets`, `Packages`, `ProjectSettings` and `Library` in a temporary folder. Never kill a Unity process you did not start.
 
+**Do not build the player until the user tells you to** (user decision, 2026-12-23). Running the tests is still expected.
+
 Report what you actually ran. In STATUS.md, give the date, agent and result, and keep "reported by" separate from "verified by".
 
 ## Git

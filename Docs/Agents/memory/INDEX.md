@@ -3,8 +3,9 @@
 One line per entry. How to add one: [../README.md](../README.md).
 
 - [Product direction](product-direction.md): what the user wants built, their decisions, and the order of work
-- [Build side effects](build-side-effects.md): a Windows build rewrites five settings files; restore them
+- [Build side effects](build-side-effects.md): a Windows build rewrites five settings files; build from a copy, or restore them
 - [SampleScene renamed](sample-scene-renamed.md): the git "deletion" is a rename to TerrainShowcase; commit both sides together
 - [Terrain start order](terrain-start-order.md): Skirmish needs TerrainLoader to run first
 - [Shared hit bounds](shared-hit-bounds.md): projectiles use hand-built bounds; keep them in step with fighter size
 - [Obstacle navigation](obstacle-navigation.md): add obstacles through Battlefield.Prepare; the siege gate must be the last wall
+- [Siege balance](siege-balance.md): what made sieges one-sided, and how to measure changes
