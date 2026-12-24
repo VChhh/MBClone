@@ -1,0 +1,14 @@
+---
+type: gotcha
+updated: 2026-12-23
+by: claude
+---
+
+# New interface text needs a line in every language file, or the tests fail
+
+Write English in the code as usual. Then add it to `Assets/Skirmish/Resources/Languages/zh.txt`. The format is under *Languages* in [Skirmish.md](../../Skirmish.md). The failing test lists the missing phrases in the form the file expects.
+
+- Create labels with `Caption`, not `Text`, or they are never translated.
+- Text is split at two or more spaces, at `  /  ` and at line breaks. Each piece is looked up separately, so keep a sentence together with single spaces.
+- Names match whole words with the same capitals. An English word that is also a name, such as "Iron", becomes `@` in the key.
+- Claude wrote the Chinese text. No fluent reader has checked it.

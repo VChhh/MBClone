@@ -9,3 +9,6 @@ One line per entry. How to add one: [../README.md](../README.md).
 - [Shared hit bounds](shared-hit-bounds.md): projectiles use hand-built bounds; keep them in step with fighter size
 - [Obstacle navigation](obstacle-navigation.md): add obstacles through Battlefield.Prepare; the siege gate must be the last wall
 - [Siege balance](siege-balance.md): what made sieges one-sided, and how to measure changes
+- [Campaign allegiance](campaign-allegiance.md): the player may leave Tide; use `Marches.side` and `Change`, and give new save fields defaults
+- [Interface text](interface-text.md): every new phrase needs a line in `Resources/Languages/zh.txt`, or tests fail
+- [Parallel test runs](parallel-test-runs.md): project copies share PlayerPrefs; tests need their own settings profile

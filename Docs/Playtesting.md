@@ -6,13 +6,30 @@ Version 2, 2026-12-23, Unity 6000.3.2f1. Checked by Claude in this repository af
 
 Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering.
 
-After the siege rework, `SiegeProbe` ran three sieges with the captain idle and healed every step:
+`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. Latest results, 2026-12-23:
 
-| Attackers vs defenders | Gate broken | Result | Attackers left |
+| Battle | Your side vs enemy | Gate broken | Result | Your side left |
+| --- | --- | --- | --- | --- |
+| Siege | 6 vs 6 | 61 s | Unfinished after 240 s | The captain only |
+| Siege | 21 vs 18 | 44 s | Won in 60 s | 17 |
+| Siege | 47 vs 44 | 38 s | Unfinished after 240 s | The captain only |
+| Hold | 8 vs 13 | 46 s | Lost in 63 s | The captain only |
+| Hold | 19 vs 18 | 46 s | Won in 70 s | 8 |
+| Hold | 19 vs 28 | 39 s | Lost in 59 s | 2 |
+| Hold | 37 vs 50 | 36 s | Lost in 65 s | 7 |
+
+Adding `-second` runs sieges without engines, and open battles against the enemy commander:
+
+| Battle | Your side vs enemy | Result | Your side left |
 | --- | --- | --- | --- |
-| 6 vs 6 | 56 s | Unfinished after 240 s | The captain only |
-| 21 vs 18 | 42 s | Won in 59 s | 17 |
-| 47 vs 44 | 36 s | Won in 61 s | 24 |
+| Siege, no engines | 21 vs 18 | Gate open after 190 s, unfinished after 240 s | The captain only |
+| Siege, no engines | 38 vs 18 | Won in 123 s | 20 |
+| Open field | 21 vs 21 | Won, the enemy withdrew | 7 |
+| Open field, many enemy archers | 21 vs 21 | Unfinished after 240 s, four enemies left | The captain only |
+| Open field, many enemy riders | 21 vs 21 | Won | 2 |
+| Open field | 50 vs 50 | Won | 12 |
+
+These depend on small differences, so an active captain should change most of them.
 
 ## Automated checks
 
@@ -20,7 +37,7 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 
 | Check | Expected behavior |
 | --- | --- |
-| InputActionsReachThePlayer | A temporary keyboard opens practice, moves forward, switches to the bow and pauses. A mouse click spends one arrow. |
+| InputActionsReachThePlayer | A temporary keyboard opens practice, moves forward, switches to the bow and pauses. A mouse click spends one arrow. A rebound key works, and a gamepad gives an order. |
 | WalkAndStrikeDummyThenRestart | A distant swing misses. A close light strike lands once, a heavy strike finishes the target and restart creates a fresh encounter. |
 | BowAndSpellHitAtRange | The arrow and fireball travel to the dummy and win practice. |
 | ShotsIgnoreEnemiesBehindTheCaptain | Arrows and fireballs aimed forward do not hit a target standing between the camera and the captain. |
@@ -45,11 +62,21 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | CampaignCompanyDeploysAsDrilled | The saved campaign formation is used in battle. |
 | SettlementsCanBeWalkedAndLeft | In all nine settlements, villagers walk, every named person can be reached, nobody can be hurt, and leaving returns to the map on the same day. |
 | ConversationsOpenFromTheStreet | E opens a conversation, choices are saved, and pause works during a visit. |
+| KeepsAreDefendedFromTheWall, BreachedKeepsAreLost | Archers and the captain take the wall, attackers batter the gate, and a held breach loses the keep. |
+| CompanionsFightAndRecover | Companions fight, and a fall costs rest instead of a soldier. |
+| TournamentsRunThreeRoundsOnFoot | Entering from the street leads to three rivals and a master prize. |
+| TutorialTeachesEveryStep, OptionsAndControlsCanBeChanged | All ten lessons can be finished. Volumes, look speed and keys persist. |
 | HundredUnitDeployment | Fifty a side deploy inside the arena and move. |
 | WorldTests (four checks) | Food and morale, travel and trade, sieges and diplomacy, and save files with backups. |
 | TaleTests (five checks) | The story reaches all three endings. Contracts pay and expire. Saves from before the story still load. |
-| SiegeProbe | Optional balance report. Pass `-siegeProbe` and look for `##` lines in the log. |
-| Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, field, map, close combat, siege and lower quality. Restores the previous quality tier. |
+| RealmTests (ten checks) | Lords, wars, meetings, capture, allegiance, marriage, ranks, gear, crime, old saves, and 25 random campaigns of 400 actions. |
+| EnemyArmiesFollowACommander, WaterWeatherAndNightChangeTheFight, ArrowsAndWeaponsCanBePickedUp | The enemy commander changes plans. Rivers, weather and darkness have their effects. Dropped items can be used. |
+| KeepsCanBeStormedWithoutEngines, DifficultyChangesDamageToTheCaptain | Climbers open the gate from inside. Difficulty scales damage to the captain. |
+| NewCampaignsAskWhoYouAre, TheGameCanBeShownInAnotherLanguage | A new campaign opens character creation. Every screen and lesson is translated. |
+| DominionTests (seven checks) | Closed loopholes, backgrounds and difficulty, every kind of contract, siege camps, ruling, trade, and the direction of sounds. |
+| LanguageTests | Plays 40 random campaigns and fails on any phrase without a translation. |
+| SiegeProbe | Optional balance report. Pass `-siegeProbe`, with or without `-second`, and look for `##` lines in the log. |
+| Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, maps, weather, close combat, siege, Chinese text, the largest text size and lower quality. Restores the previous quality tier. |
 
 The graphics test is skipped during normal runs. To include it, close the editor for this project and run this PowerShell block from the project root. The editor writes the results under Logs. The batch test needs a graphics device for the captures.
 
@@ -73,5 +100,11 @@ $run.ExitCode
 6. Play a siege. Climb a ladder, fire the mangonel, and check that allies go through once the gate breaks. Note whether it feels too easy.
 7. Start a campaign. Trade, hire, travel and fight. Close the game, reopen it and check that the slot kept your progress.
 8. Visit a town, village and keep. Speak to the notable, trade, and leave. Follow the story as far as you can.
-9. Listen to every sound and the three music loops. Check their volume against each other.
-10. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+9. Meet a hostile lord, defend Northwatch from its wall, enter a tournament, raid a village, and raise your own banner. Note whether the war feels alive or too harsh.
+10. Change keys, volumes, text size, language, resolution and detail under Options. Finish the tutorial with a keyboard, a gamepad and a touch screen.
+11. Listen to every sound and the three music loops. Check their volume against each other, and that sounds come from the right side.
+12. Besiege Red Arch: build engines, wait for hunger, and fight off a night attack. Then become marshal, build, set a law and hold a feast.
+13. Finish one of each kind of contract. Buy a workshop and send a caravan. Note whether money comes too easily.
+14. Fight in rain, snow and fog and at night, on the ford and in the hamlet. Note whether the enemy commander's choices are easy to notice.
+15. Ask a fluent reader to check the Chinese text.
+16. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

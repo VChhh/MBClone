@@ -8,11 +8,14 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 
 | Mode | What it is |
 | --- | --- |
-| Campaign | A story with three endings across nine settlements you can walk around, with contracts, trade, wages, recruits, companions, truces and sieges. Three save slots. |
-| Custom battle | Choose the objective, map, time of day, armies, enemy skill, reserve waves, formation and captain. Your choices are kept for next time. |
+| Campaign | Lead a company through a war between three houses, in nine settlements you can walk around. Follow the Tide story to one of three endings, serve another house, or raise your own banner. Lords travel, fight and take land. Choose a name, looks, background, banner and difficulty. There is trade, workshops, caravans, contracts, crime, tournaments, marriage, loot, companions, sieges and, once you rule, laws, buildings and feasts. Three save slots. |
+| Custom battle | Choose the objective, map, time of day, weather, armies, enemy skill, reserve waves, formation and captain. Your choices are kept for next time. |
 | Quick battle | Six against six. Defeat every enemy and stay alive. |
 | Duel | One opponent, on foot. |
 | Practice | A stationary target. |
+| Tutorial | Ten short lessons on the practice ground. |
+
+**Options**, in the camp and the pause screen, sets the volumes, look speed, view angle, text size, language (English or Simplified Chinese), screen, detail and keys. These are the default keys:
 
 | Action | Keyboard and mouse |
 | --- | --- |
@@ -29,7 +32,9 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Cast, change spell | Q, Tab |
 | Mount or dismount | E near your horse |
 | Climb a ladder or fire the mangonel, in a siege | E beside it |
-| Speak or trade, in a settlement | E near a named person |
+| Take a weapon from the ground. Arrows are picked up by walking over them. | E beside it |
+| Take or leave a place on the wall, when defending a keep | E inside the wall, behind a ladder |
+| Speak, trade or go through a door, in a settlement | E beside the person or place |
 | All troops follow or charge | Space |
 | Show the map and orders | M |
 | Choose a troop group | G |
@@ -39,6 +44,8 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Hold fire, dismount or remount troops | H, J |
 | Pause or resume | Escape |
 | Leave the battle | R. In a campaign battle the first press pauses, because leaving counts as a defeat. |
+
+On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold, Y advance, RB back, RT retreat. The D-pad sets the division, shape, spacing and fire control. On a touch screen, **Orders** opens the same choices.
 
 ## Develop
 

@@ -16,6 +16,8 @@ Source: the user's messages to Codex on 2026-12-23, read from its session histor
 - Magic only, no firearms. Ranged magic can borrow from how firearms work in *With Fire & Sword*.
 - Placeholder art is fine. Update the docs and test along the way.
 
+Later, to Claude on 2026-12-23: do not build the player until told to, and the art can wait.
+
 **Codex's order of work**
 
 1. Directional combat, armor, mounts and a duel.
