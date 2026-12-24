@@ -1,0 +1,83 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Briarwatch
+{
+    public sealed class Directive
+    {
+        public Order Order;
+        public Rank Shape;
+        public float Gap=1.65f;
+        public Vector3 Point, Forward=Vector3.forward;
+        public bool HoldFire, OnFoot;
+
+        public Vector3 Offset(int i,int count)
+        {
+            int columns=Shape switch {
+                Rank.Column => Mathf.Min(2,count),
+                Rank.Square => Mathf.CeilToInt(Mathf.Sqrt(count)),
+                _ => Mathf.Min(count,10)
+            };
+            columns=Mathf.Max(1,columns);
+            int row=i/columns;
+            float x=(i%columns)-(Mathf.Min(columns,count-row*columns)-1)*.5f;
+            if(Shape==Rank.Wedge)
+            {
+                // Successive chevrons keep a large group inside the arena.
+                int flank=(i%11+1)/2;
+                row=(i/11)*2+flank;
+                x=i%11%2==0?flank:-flank;
+            }
+            return (Vector3.Cross(Vector3.up,Forward)*x-Forward*row)*Gap;
+        }
+    }
+
+    public sealed class SoldierBrain
+    {
+        public readonly NavMeshPath Route=new();
+        public float Think, Retaliate, Defend, Repath, Flank, Magic;
+        public int StrikeIndex;
+        public Vector3 Waypoint;
+        public bool Fleeing;
+        public string Intent {get; private set;}
+        public SoldierBrain(int index)
+        {
+            Think=index%5*.05f;
+            StrikeIndex=index;
+            Magic=1+index%4;
+            Flank=index%2==0?-1:1;
+        }
+
+        public void ThinkAbout(Fighter unit,Skirmish game,float dt)
+        {
+            Think-=dt; Defend-=dt; Retaliate-=dt; Repath-=dt; Magic-=dt;
+            if (unit.Courage<18 && !Fleeing) Fleeing=true;
+            if (unit.Courage>=50) Fleeing=false;
+            if(Think>0 && unit.Target && unit.Target.Present) return;
+            Think=.23f;
+            float best=float.PositiveInfinity;
+            unit.Target=null;
+            foreach(var other in game.Units)
+            {
+                if(!other.Present || unit.Team==other.Team) continue;
+                float distance=(other.Position-unit.Position).sqrMagnitude;
+                if(unit.Mounted && other.Job is Role.Archer or Role.Mage) distance*=.56f;
+                if(distance>=best) continue;
+                best=distance;
+                unit.Target=other;
+            }
+        }
+
+        public Vector3 Travel(Fighter unit,Skirmish game,Vector3 goal,float speed,string intent)
+        {
+            Intent=intent;
+            if(Repath<=0 || (Waypoint-unit.Position).sqrMagnitude<.55f)
+            {
+                Waypoint=game.Field.NextCorner(unit.Position,goal,Route);
+                Repath=.28f;
+            }
+            var delta=Vector3.ProjectOnPlane(Waypoint-unit.Position,Vector3.up);
+            return Vector3.ClampMagnitude(delta*3,speed);
+        }
+    }
+}

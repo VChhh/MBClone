@@ -1,3 +1,5 @@
 ﻿<Solution>
+  <Project Path="Briarwatch.csproj" />
+  <Project Path="Briarwatch.PlayMode.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
 </Solution>

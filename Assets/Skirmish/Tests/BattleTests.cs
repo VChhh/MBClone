@@ -1,0 +1,363 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Briarwatch.Tests
+{
+    public partial class BattleTests
+    {
+        Skirmish game;
+        const float Dt = 1f / 60;
+
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            SceneManager.LoadScene("Assets/Scenes/Briarwatch.unity");
+            yield return null;
+            yield return null;
+            game = Object.FindFirstObjectByType<Skirmish>();
+            Assert.IsNotNull(game);
+            Assert.IsNotNull(game.Player);
+            Assert.AreEqual(Phase.Ready,game.State);
+            Assert.IsNotNull(Terrain.activeTerrain.GetComponent<TerrainCollider>());
+        }
+
+        void Tick(int frames)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                game.Simulate(Dt);
+                game.Controls.ClearPresses();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator InputActionsReachThePlayer()
+        {
+            // Batch-mode Editors have no focused Game view. Route the test devices
+            // like a player for the duration of this test only.
+#if UNITY_EDITOR
+            var routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.T));
+                InputSystem.Update();
+                Assert.IsTrue(keyboard.tKey.isPressed,"Synthetic input was not routed to the game.");
+                Assert.IsTrue(game.Controls.Train,"T must bind to the Training action.");
+                yield return null;
+                yield return null;
+                Assert.AreEqual(Phase.Practice,game.State);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.W,Key.Digit2));
+                yield return null;
+                yield return null;
+                Assert.IsTrue(game.Player.Bow);
+                Assert.Greater(game.Controls.Move.y,.9f);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left));
+                yield return null;
+                yield return null;
+                Assert.AreEqual(17,game.Ammo);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Escape));
+                yield return null;
+                yield return null;
+                Assert.AreEqual(Phase.Paused,game.State);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+#endif
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MissesDoNotDamageAndSpellHasCooldown()
+        {
+            game.Begin(true);
+            game.Controls.Pointer = new(865,0);
+            game.Controls.Fire = true;
+            Tick(50);
+            game.Controls.Fire = true;
+            Tick(10);
+            Assert.AreEqual(100,game.Dummy.Health);
+            Assert.AreEqual(71,game.Mana,.2f);
+            Assert.Greater(game.SpellDelay,1.8f);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LightComboAlternatesAndResets()
+        {
+            game.Begin(true);
+            game.Controls.Attack = true;
+            Tick(38);
+            Assert.IsFalse(game.Player.Backhand);
+            game.Controls.Attack = true;
+            Tick(1);
+            Assert.IsTrue(game.Player.Backhand);
+            Tick(75);
+            game.Controls.Attack = true;
+            Tick(1);
+            Assert.IsFalse(game.Player.Backhand);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator WalkAndStrikeDummyThenRestart()
+        {
+            game.Begin(true);
+            var start = game.Player.Position;
+            game.Controls.Attack = true;
+            Tick(40);
+            Assert.AreEqual(100,game.Dummy.Health,"Out of reach");
+            game.Controls.Move = Vector2.up;
+            Tick(40);
+            game.Controls.Move = Vector2.zero;
+            Assert.Greater(game.Player.Position.z - start.z,2.4f);
+            game.Controls.Attack = true;
+            Tick(6);
+            Assert.AreEqual(100,game.Dummy.Health,"Windup");
+            Tick(32);
+            Assert.AreEqual(62,game.Dummy.Health,"Exactly one hit");
+            game.Controls.Heavy = true;
+            Tick(60);
+            Assert.AreEqual(Phase.Won,game.State);
+            Assert.AreEqual(1,game.Kills);
+            game.Restart();
+            yield return null;
+            yield return null;
+            var next = Object.FindFirstObjectByType<Skirmish>();
+            Assert.AreEqual(Phase.Ready,next.State);
+            Assert.AreEqual(1,next.Units.Count);
+            Assert.AreEqual(0,next.Kills);
+            next.Begin(false);
+            Assert.AreEqual(12,next.Units.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator BowAndSpellHitAtRange()
+        {
+            game.Begin(true);
+            game.Controls.Pointer = new(-39,54);
+            game.Controls.Bow = game.Controls.Attack = true;
+            Tick(50);
+            Assert.AreEqual(17,game.Ammo);
+            Assert.AreEqual(52,game.Dummy.Health);
+            game.Controls.Fire = true;
+            Tick(35);
+            Assert.Less(game.Mana,75);
+            Assert.Greater(game.SpellDelay,2);
+            Assert.AreEqual(Phase.Won,game.State);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ShotsIgnoreEnemiesBehindTheCaptain()
+        {
+            game.Begin(true);
+            game.Controls.Bow = true;
+            Tick(1);
+            // The aim ray starts at the shoulder camera, so these spots lie on it
+            // between the camera and the captain.
+            foreach (float behind in new[] { 1.5f, .3f })
+            {
+                game.Dummy.transform.position = game.Field.Ground(game.Player.Position
+                    - game.Player.transform.forward*behind + game.Player.transform.right*.64f);
+                Physics.SyncTransforms();
+                int ammo = game.Ammo;
+                game.Controls.Attack = true;
+                Tick(60);
+                Assert.AreEqual(ammo-1,game.Ammo);
+                Assert.AreEqual(100,game.Dummy.Health,$"Arrow hit a target {behind} m behind");
+            }
+            game.Controls.Fire = true;
+            Tick(60);
+            Assert.Less(game.Mana,75);
+            Assert.AreEqual(100,game.Dummy.Health,"Fireball hit a target behind");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator HorseOrdersPauseAndDefense()
+        {
+            game.Begin(false);
+            Assert.AreEqual(6,game.Count(Company.Guard));
+            Assert.AreEqual(6,game.Count(Company.Raider));
+            var ally = game.Units[1];
+            var enemy = game.Units.Last();
+            game.Damage(ally,game.Player,100);
+            Assert.AreEqual(180,game.Player.Health);
+            game.Controls.Aim = game.Controls.Order = game.Controls.Mount = true;
+            Tick(1);
+            Assert.IsTrue(game.Player.Mounted && game.Regroup);
+            game.Damage(enemy,game.Player,40);
+            Assert.AreEqual(170,game.Player.Health);
+            var start = game.Player.Position;
+            game.Controls.Move = Vector2.up;
+            game.Controls.Sprint = true;
+            game.TogglePause();
+            Tick(15);
+            Assert.AreEqual(start,game.Player.Position);
+            game.TogglePause();
+            Tick(65);
+            Assert.Greater(game.Player.Position.z - start.z,3);
+            Assert.Less(Vector3.Distance(game.Player.Position, game.Horse.Root.position),.1f);
+            game.ToggleMount();
+            Assert.IsFalse(game.Player.Mounted);
+            game.Damage(enemy,game.Player,2000);
+            Tick(1);
+            Assert.AreEqual(Phase.Lost,game.State);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SquadFightsAndMatchEnds()
+        {
+            game.Begin(false);
+            Tick(270);
+            Assert.IsTrue(game.Units.Any(u => u.Health < u.MaxHealth));
+            Assert.IsTrue(game.Units.Any(u => u.Job == Role.Archer && u.Cooldown > 0));
+            for (int i = 0; i < 70 && game.Playing; i++)
+            {
+                Tick(60);
+                if (i % 10 == 0) yield return null;
+            }
+            Assert.IsTrue(game.State == Phase.Lost || game.State == Phase.Won,
+                $"Stalemate with {game.Count(Company.Guard)} guards and {game.Count(Company.Raider)} raiders.");
+        }
+
+        [UnityTest]
+        public IEnumerator VictoryRequiresLastRaider()
+        {
+            game.Begin(false);
+            var enemies = game.Units.Where(u => u.Team == Company.Raider).ToArray();
+            for (int i=0; i<5; i++) game.Damage(game.Player,enemies[i],1000);
+            Tick(1);
+            Assert.AreEqual(Phase.Fighting,game.State);
+            game.Damage(game.Player,enemies[5],1000);
+            Tick(1);
+            Assert.AreEqual(Phase.Won,game.State);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Preview()
+        {
+            if (!System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == "-battlePreviews"))
+                Assert.Ignore("Optional rendered review. Pass -battlePreviews with a graphics device.");
+            // Manual off-screen renders in a batch Editor lack a normal presentation
+            // loop to release BatchRendererGroup jobs. Use a private pipeline copy.
+            var original = QualitySettings.renderPipeline;
+            var capture = Object.Instantiate((UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
+            int quality = QualitySettings.GetQualityLevel();
+            try
+            {
+                capture.gpuResidentDrawerMode = GPUResidentDrawerMode.Disabled;
+                QualitySettings.renderPipeline = capture;
+                yield return ReviewFrames();
+            }
+            finally
+            {
+                QualitySettings.SetQualityLevel(quality);
+                QualitySettings.renderPipeline = original;
+                Object.Destroy(capture);
+            }
+            Assert.AreEqual(quality,QualitySettings.GetQualityLevel());
+            Assert.AreSame(original,QualitySettings.renderPipeline);
+            yield return null;
+        }
+
+        IEnumerator ReviewFrames()
+        {
+            yield return null;
+            Capture("camp");
+            GameObject.Find("Custom battle").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Capture("setup");
+            GameObject.Find("Set formation").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Capture("placement");
+            GameObject.Find("Use defaults").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            GameObject.Find("Camp").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            GameObject.Find("Campaign").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Capture("world");
+            GameObject.Find("Captain").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Capture("gear");
+            GameObject.Find("Camp").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            game.Begin(false);
+            yield return null;
+            Tick(110);
+            yield return null;
+            Capture("field");
+            game.Controls.Tactics=true;
+            Tick(1);
+            yield return null;
+            Capture("map");
+            game.Controls.Tactics=true;
+            game.Controls.Move = Vector2.up;
+            Tick(105);
+            game.Controls.Move = Vector2.zero;
+            game.Controls.Fire = true;
+            Tick(6);
+            yield return null;
+            Capture("combat");
+            yield return null;
+            QualitySettings.SetQualityLevel(0);
+            yield return null;
+            Assert.AreEqual(0,QualitySettings.GetQualityLevel());
+            Capture("low");
+        }
+
+        static void Capture(string name)
+        {
+            var camera = Camera.main;
+            var canvas = GameObject.Find("Briarwatch HUD").GetComponent<Canvas>();
+            var rt = RenderTexture.GetTemporary(1280,720,24);
+            var prev = RenderTexture.active;
+            var frame = new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try
+            {
+                camera.targetTexture = rt;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 1;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                camera.Render();
+                RenderTexture.active = rt;
+                frame.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                frame.Apply();
+                Directory.CreateDirectory("Logs/Previews");
+                File.WriteAllBytes($"Logs/Previews/{name}.png",frame.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                camera.targetTexture = null;
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.Destroy(frame);
+            }
+        }
+    }
+}

@@ -1,0 +1,261 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Briarwatch
+{
+    public enum Phase { Ready, Practice, Fighting, Paused, Won, Lost }
+
+    // TerrainLoader runs first. This scene owns the complete lifetime of one encounter.
+    [DefaultExecutionOrder(100)]
+    public sealed partial class Skirmish : MonoBehaviour
+    {
+        [SerializeField] Shader lit;
+        [SerializeField] Shader unlit;
+        [SerializeField] Camera worldCamera;
+        [SerializeField, Range(0, 8)] int companions = 5;
+        [SerializeField, Range(1, 10)] int opponents = 6;
+        readonly List<Fighter> units = new();
+        public IReadOnlyList<Fighter> Units => units;
+        public Fighter Player { get; private set; }
+        public Fighter Dummy { get; private set; }
+        public Steed Horse { get; private set; }
+        public Battlefield Field { get; private set; }
+        public Phase State { get; private set; }
+        public BattleInput Controls { get; private set; }
+        public int Ammo { get; private set; }
+        public int Kills { get; private set; }
+        public float Mana { get; private set; }
+        public float SpellDelay { get; private set; }
+        public bool Regroup { get; private set; }
+        public bool Playing => State == Phase.Fighting || State == Phase.Practice;
+        public bool CanRide => Horse.Alive && (Horse.Root.position - Player.Position).sqrMagnitude <= 9;
+        public float HitMarker { get; private set; }
+        public float Elapsed { get; private set; }
+        Phase beforePause;
+        Models models;
+        Projectiles projectiles;
+        ChaseCamera chase;
+        BattleHud hud;
+        CombatAudio cues;
+        float rideSpeed;
+        bool reloading;
+
+        void Start()
+        {
+            var ground = Terrain.activeTerrain;
+            if (!ground || !lit || !unlit || !worldCamera)
+            {
+                Debug.LogError("Skirmish requires a loaded terrain, both URP shaders and a camera.", this);
+                enabled = false;
+                return;
+            }
+            Arsenal=Resources.Load<Armory>("BriarwatchArmory");
+            if(!Arsenal) { Arsenal=ScriptableObject.CreateInstance<Armory>(); ownsArmory=true; }
+            ResetPlan();
+            models = new Models(lit, unlit);
+            Field = new Battlefield(ground, models);
+            Controls = new BattleInput();
+            cues=new CombatAudio(gameObject);
+            projectiles = new Projectiles(models, this);
+            chase = new ChaseCamera(worldCamera, Field);
+            Player = Spawn(Company.Guard, Role.Captain, 0, -12);
+            Horse = new Steed(models, Field.Point(2.45f, -11.5f));
+            Horse.Root.gameObject.SetActive(false);
+            Ammo = 18;
+            Mana = 100;
+            hud = new BattleHud(this, worldCamera);
+            SetPhase(Phase.Ready);
+            if(returnSlot>0){ChooseSlot(returnSlot);returnSlot=0;hud.OpenWorld();}
+            chase.Frame(Player, true, false, 0);
+        }
+
+        Fighter Spawn(Company team, Role role, float x, float z)
+        {
+            var go = new GameObject(team + " " + role);
+            go.transform.SetPositionAndRotation(Field.Point(x,z) + Vector3.up*.04f,
+                Quaternion.Euler(0, team == Company.Guard ? 0 : 180, 0));
+            var unit = go.AddComponent<Fighter>();
+            Loadout gear = role==Role.Captain ? Plan.captain : new Loadout();
+            if (role==Role.Cavalry) gear.Choose(Calling.Lancer);
+            if (role==Role.Mage) gear.Choose(Calling.Seer);
+            if (role==Role.Infantry && units.Count%4==0) gear.weapon=Weapon.Pike;
+            if(team==Company.Guard && Plan.deploy && role!=Role.Captain)
+                gear=Plan.formation[CompanySetup.Index(role)].Outfit();
+            unit.Setup(team,role,models,gear,Arsenal,team==Company.Guard?Plan.allied:Plan.opposing);
+            unit.Brain=new SoldierBrain(units.Count);
+            if (role==Role.Cavalry)
+            {
+                unit.Ride=new Steed(models,unit.Position);
+                unit.Mount(true);
+            }
+            units.Add(unit);
+            return unit;
+        }
+
+        public int Count(Company team)
+        {
+            int n = 0;
+            foreach (var unit in units) if (unit.Present && unit.Team == team) n++;
+            return n;
+        }
+
+        void SetPhase(Phase state)
+        {
+            State = state;
+            cues.Pause(state==Phase.Paused);
+            if(Finished)cues.Stop();
+            Cursor.lockState = Playing && !Controls.Touch ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !Playing;
+            Controls.ClearPresses();
+            hud.SetScreen(state);
+        }
+
+        void ResetPlan()
+        {
+            Plan=new BattlePlan {
+                friends=new Roster(Mathf.Max(0,companions-2),Mathf.Min(2,companions)),
+                enemies=new Roster(Mathf.Max(0,opponents-2),Mathf.Min(2,opponents))
+            };
+            SelectArt(Art.Ember);
+        }
+
+        public void Quick(bool practice=false,bool duel=false)
+        {
+            if(State!=Phase.Ready) return;
+            ResetPlan();
+            if(duel) Plan.goal=Goal.Duel;
+            Begin(practice);
+        }
+
+        public void Begin(bool practice)
+        {
+            if (State != Phase.Ready) return;
+            Plan.Validate();
+            Player.Equip(Plan.captain,Arsenal,Plan.allied);
+            Player.ManualGuard=Plan.manualBlock;
+            Player.Ride=Horse;
+            Ammo=Plan.captain.ranged switch {Launcher.Crossbow=>12,Launcher.Javelin=>8,_=>18};
+            if(Plan.captain.calling==Calling.Hunter) Ammo+=6;
+            Horse.Root.gameObject.SetActive(Plan.goal!=Goal.Duel || practice);
+            if (practice)
+                Dummy = Spawn(Company.Target, Role.Dummy, 0, -7);
+            else
+            {
+                Field.Prepare(Plan);
+                if(Plan.goal==Goal.Duel)
+                {
+                    var duelist=Spawn(Company.Raider,Role.Infantry,0,-5);
+                    duelist.Train(65);
+                    duelist.ManualGuard=true;
+                }
+                else
+                {
+                    Deploy(Company.Guard, Plan.friends);
+                    Deploy(Company.Raider, Plan.enemies);
+                    reserves=Plan.waves;
+                }
+            }
+            Physics.SyncTransforms();
+            SetPhase(practice ? Phase.Practice : Phase.Fighting);
+            chase.Frame(Player, false, false, 0);
+        }
+
+        public void TogglePause()
+        {
+            if (State == Phase.Paused) SetPhase(beforePause);
+            else if (Playing)
+            {
+                beforePause = State;
+                SetPhase(Phase.Paused);
+            }
+        }
+
+        public void Restart()
+        {
+            if (reloading) return;
+            reloading = true;
+            if(OnExpedition)
+            {
+                if(!Finished) Conclude(false);
+                returnSlot=Slot;
+            }
+            SceneManager.LoadScene(gameObject.scene.path);
+        }
+
+        public void ToggleMount()
+        {
+            if (!Playing || !CanRide || !Horse.Root.gameObject.activeSelf) return;
+            bool mount = !Player.Mounted;
+            Vector3 right = Player.transform.right;
+            if (mount) Horse.Root.SetPositionAndRotation(Player.Position, Player.transform.rotation);
+            else
+            {
+                var side = Vector3.Dot(Player.Position - Field.Center, right) > 0 ? -right : right;
+                Horse.Root.position = Field.Clamp(Player.Position + side*1.7f);
+            }
+            Player.Mount(mount);
+            if(mount) Player.Ride=Horse;
+            rideSpeed = 0;
+        }
+
+        void Update()
+        {
+            if (reloading) return;
+            var c = Controls;
+            if(hud.Overlay && State==Phase.Ready){if(c.Pause)hud.Camp();c.ClearPresses();return;}
+            // Leaving an expedition costs a defeat, so the first press only opens the pause screen.
+            if (c.Restart && OnExpedition && Playing) TogglePause();
+            else if (c.Restart && State != Phase.Ready) Restart();
+            else if (c.Pause || State == Phase.Paused && c.Start) TogglePause();
+            else if (State == Phase.Ready && (c.Start || c.Train)) Quick(c.Train);
+            else if (Playing) Simulate(Mathf.Min(.067f, Time.deltaTime));
+            else if (State is Phase.Won or Phase.Lost)
+            {
+                if (c.Start) Restart();
+                else foreach (var unit in units)
+                    if (!unit.Alive) { unit.Advance(Time.deltaTime); unit.Pose(0); }
+            }
+            c.ClearPresses();
+        }
+
+        void LateUpdate() => hud?.Refresh();
+
+        public void Simulate(float dt)
+        {
+            if (!Playing || dt <= 0) return;
+            Elapsed += dt;
+            HitMarker = Mathf.Max(0,HitMarker-dt);
+            SpellDelay = Mathf.Max(0,SpellDelay-dt);
+            Mana = Mathf.Min(100, Mana + dt*6);
+            UpdateCommand(dt);
+            DrivePlayer(dt);
+            IndexSoldiers();
+            foreach (var unit in units)
+            {
+                if(unit.Routed) continue;
+                if (unit.Alive && unit != Player && unit != Dummy) DriveSoldier(unit,dt);
+                if(unit.Mounted && unit.Present) RideContact(unit,dt);
+                if (unit.Advance(dt)) Strike(unit);
+                if (unit.Alive || unit.Fall<1 || unit.Flash>0) unit.Pose(dt);
+            }
+            projectiles.Tick(dt);
+            ResolveBattle(dt);
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused && Playing && !Application.isBatchMode) TogglePause();
+        }
+
+        void OnDestroy()
+        {
+            Field?.DisposeRoutes();
+            if(ownsArmory) Destroy(Arsenal);
+            Controls?.Dispose();
+            models?.Dispose();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+}

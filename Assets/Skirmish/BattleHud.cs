@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+using static Briarwatch.Models;
+
+namespace Briarwatch
+{
+    public sealed partial class BattleHud
+    {
+        readonly Skirmish battle;
+        readonly Camera camera;
+        readonly RectTransform safe, play;
+        readonly Font font;
+        readonly Image health, mana, hurt;
+        readonly Text counts, status, prompt, hp, crosshair, goal;
+        readonly Dictionary<Fighter,(RectTransform rect,Image fill)> markers = new();
+        readonly List<Vector2> occupied = new();
+        RectTransform menu;
+        Rect safeArea;
+        static readonly Vector2 Top = new(.5f,1), Bottom = new(.5f,0), Middle = new(.5f,.5f);
+        const string Panel = "11252EF0", Cream = "FFF1CC", Accent = "FFC65D";
+
+        public BattleHud(Skirmish battle, Camera camera)
+        {
+            this.battle = battle;
+            this.camera = camera;
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvas = new GameObject("Briarwatch HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var view = canvas.GetComponent<Canvas>();
+            view.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scale = canvas.GetComponent<CanvasScaler>();
+            scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scale.referenceResolution = new Vector2(1280,720);
+            scale.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            if (!EventSystem.current)
+                new GameObject("Battle UI input",typeof(EventSystem),typeof(InputSystemUIInputModule));
+            safe = Stretch(canvas.transform,"Safe area");
+            play = Stretch(safe,"In battle");
+            hurt = Image(Stretch(play,"Incoming hit"),"C8482800");
+            var banner = Box(play,Top,0,-46,438,68,Panel);
+            counts = Label(banner,Middle,0,12,424,26,18,Cream);
+            goal = Label(banner,Middle,0,-14,426,24,15,Accent);
+            var stats = Box(play,new(0,0),187,97,326,104,Panel);
+            hp = Label(stats,Middle,0,25,286,24,16,Cream,TextAnchor.MiddleLeft);
+            health = Bar(stats,0,-2,286,14,"38D0BA");
+            mana = Bar(stats,0,-25,286,8,"75C4FF");
+            var belt = Box(play,new(1,0),-183,97,318,104,Panel);
+            status = Label(belt,Middle,0,0,288,94,16,Cream,TextAnchor.MiddleLeft);
+            crosshair = Label(play,Middle,0,0,70,70,28,Cream);
+            crosshair.gameObject.AddComponent<Shadow>().effectDistance = new(1,-1);
+            prompt = Label(play,Bottom,0,67,490,58,18,Cream);
+            prompt.gameObject.AddComponent<Outline>().effectColor = Tint("11252EE6");
+            BuildTacticalMap();
+            if (battle.Controls.Touch) TouchButtons();
+            else
+            {
+                var row = Box(play,Bottom,0,15,1160,30,Panel);
+                Label(row,Middle,0,0,1150,29,14,Cream).text =
+                    "WASD   Move    CTRL   Dodge    Mouse   Strike / Guard    F   Heavy    1 / 2   Gear    TAB   Art    Q   Cast    E   Ride    M   Orders    ESC   Pause";
+            }
+        }
+
+        static RectTransform Stretch(Transform parent, string name)
+        {
+            var r = new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
+            r.SetParent(parent,false);
+            r.anchorMin = Vector2.zero;
+            r.anchorMax = Vector2.one;
+            r.offsetMin = r.offsetMax = Vector2.zero;
+            return r;
+        }
+
+        static RectTransform At(Transform parent, string name, Vector2 anchor, float x,float y,float width,float height)
+        {
+            var r = Stretch(parent,name);
+            r.anchorMin = r.anchorMax = anchor;
+            r.sizeDelta = new(width,height);
+            r.anchoredPosition = new(x,y);
+            return r;
+        }
+
+        static Image Image(RectTransform node,string color)
+        {
+            var image = node.gameObject.AddComponent<Image>();
+            image.color = Tint(color);
+            image.raycastTarget = false;
+            return image;
+        }
+
+        static RectTransform Box(Transform parent,Vector2 a,float x,float y,float w,float h,string color)
+        {
+            var r = At(parent,"Panel",a,x,y,w,h);
+            Image(r,color);
+            return r;
+        }
+
+        static Image Bar(Transform parent,float x,float y,float w,float h,string color)
+        {
+            var r = Box(parent,Middle,x,y,w,h,"283C47");
+            var fill = Image(Stretch(r,"Fill"),color);
+            fill.rectTransform.pivot = new(0,.5f);
+            return fill;
+        }
+
+        Text Label(Transform p,Vector2 a,float x,float y,float w,float h,int size,string color,
+            TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            var t = At(p,"Label",a,x,y,w,h).gameObject.AddComponent<Text>();
+            t.font = font;
+            t.fontSize = size;
+            t.fontStyle = FontStyle.Bold;
+            t.alignment = align;
+            t.color = Tint(color);
+            t.raycastTarget = false;
+            return t;
+        }
+
+        RectTransform Button(Transform parent,string caption,Vector2 a,float x,float y,float w,Action action,bool primary=false)
+        {
+            var r = Box(parent,a,x,y,w,56,primary ? Accent : "2A4855");
+            r.name = caption;
+            var b = r.gameObject.AddComponent<Button>();
+            b.targetGraphic = r.GetComponent<Image>();
+            b.targetGraphic.raycastTarget = true;
+            var colors = b.colors;
+            colors.highlightedColor = new Color(.85f,.93f,1);
+            colors.pressedColor = new Color(.63f,.75f,.84f);
+            b.colors = colors;
+            b.onClick.AddListener(() => action());
+            Label(r,Middle,0,0,w-6,52,17,primary ? Ink : Cream).text = caption;
+            return r;
+        }
+
+        public void SetScreen(Phase phase)
+        {
+            Overlay=false;
+            play.gameObject.SetActive(battle.Playing);
+            if (menu)
+            {
+                menu.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(menu.gameObject);
+            }
+            if(phase==Phase.Ready) { Camp(); return; }
+            if (battle.Playing)
+            {
+                foreach (var unit in battle.Units)
+                {
+                    if (unit == battle.Player || markers.ContainsKey(unit)) continue;
+                    var rect = Box(play,Middle,0,0,57,7,Panel);
+                    markers[unit] = (rect,Bar(rect,0,0,53,4,unit.Team==Company.Guard ? "47DDCE" : "FF694B"));
+                }
+                return;
+            }
+            Results(phase);
+        }
+
+        void TouchButtons()
+        {
+            var c = battle.Controls;
+            var bottomLeft = Vector2.zero;
+            var bottomRight = new Vector2(1,0);
+            var stick = Box(play,bottomLeft,135,237,160,160,"16344090");
+            stick.GetComponent<Image>().raycastTarget = true;
+            var pad = Box(stick,Middle,0,0,76,76,"FFCF76D0");
+            pad.GetComponent<Image>().raycastTarget = true;
+            var joystick = pad.gameObject.AddComponent<UnityEngine.InputSystem.OnScreen.OnScreenStick>();
+            joystick.controlPath = "<Gamepad>/leftStick";
+            joystick.movementRange = 68;
+            var look = Box(play,new(1,.5f),-370,40,630,310,"00000000");
+            look.GetComponent<Image>().raycastTarget = true;
+            var drag = look.gameObject.AddComponent<EventTrigger>();
+            var entry = new EventTrigger.Entry { eventID = EventTriggerType.Drag };
+            entry.callback.AddListener(e => c.Pointer += ((PointerEventData)e).delta);
+            drag.triggers.Add(entry);
+            Button(play,"Strike",bottomRight,-92,178,126,()=>c.Attack=true,true);
+            Button(play,"Heavy",bottomRight,-231,178,126,()=>c.Heavy=true);
+            Button(play,"Fire",bottomRight,-92,244,126,()=>c.Fire=true);
+            Button(play,"Guard / Aim",bottomRight,-231,244,126,()=>c.Aim=!c.Aim);
+            Button(play,"Weapon",bottomRight,-92,310,126,()=>
+            {
+                if (battle.Player.Bow) c.Sword=true;
+                else c.Bow=true;
+            });
+            Button(play,"Art",bottomRight,-231,310,126,()=>c.CycleArt=true);
+            Button(play,"Ride",bottomLeft,96,368,128,()=>c.Mount=true);
+            Button(play,"Orders",bottomLeft,96,434,128,()=>c.Order=true);
+            Button(play,"Sprint",bottomLeft,96,500,128,()=>c.Sprint=!c.Sprint);
+            Button(play,"Pause",Vector2.one,-90,-48,128,battle.TogglePause);
+        }
+
+        public void Refresh()
+        {
+            if (safeArea != Screen.safeArea)
+            {
+                safeArea = Screen.safeArea;
+                Vector2 size = new(Screen.width,Screen.height);
+                safe.anchorMin = safeArea.min / size;
+                safe.anchorMax = safeArea.max / size;
+            }
+            if (!battle.Playing) return;
+            var player = battle.Player;
+            hurt.color = new Color(.92f,.17f,.05f,player.Flash*1.8f);
+            hp.text = $"CAPTAIN    {player.Health} / {player.MaxHealth} HP       {battle.Mana:0} MP";
+            health.rectTransform.localScale = new((float)player.Health/player.MaxHealth,1,1);
+            mana.rectTransform.localScale = new(battle.Mana/100,1,1);
+            counts.text = battle.Dummy ? $"PRACTICE    /    TARGET   {battle.Dummy.Health} HP" :
+                $"{battle.Plan.allied.ToString().ToUpperInvariant()}    {battle.Count(Company.Guard)}        /        {battle.Count(Company.Raider)}    {battle.Plan.opposing.ToString().ToUpperInvariant()}";
+            goal.text=battle.Mission;
+            string stance=player.Blocking ? "Guard  "+player.GuardLine : player.Preparing ? "Ready  "+player.ReadyLine :
+                player.Bow ? player.Gear.ranged.ToString() : player.Tool.name;
+            string spell=battle.CastTime>0 ? $"Focus {battle.CastTime:0.0}s" : battle.SpellDelay>0 ?
+                $"{battle.SpellDelay:0.0}s" : $"{Arts.Cost(battle.Spell)} MP";
+            status.text=$"{stance}   /   {(player.Bow?battle.Ammo+" left":player.ShieldUp?"Shield  "+player.Shield:"Two hands")}\n"+
+                $"{battle.Spell}    /    {spell}\n"+ (player.Mounted ? $"Horse  {battle.Horse.Health}" : "On foot") +
+                (battle.Dummy?"":"   /   "+battle.Orders(battle.Selected).Order);
+            RefreshMap();
+            crosshair.text = battle.HitMarker > 0 ? "X" : "+";
+            crosshair.color = Tint(battle.HitMarker > 0 ? Accent : Cream);
+            prompt.text = battle.NoticeLeft>0 ? battle.Notice : player.Preparing ?
+                $"Release   /   {battle.ReadyPower:P0}       RMB   Cancel" : player.Mounted ? "E    Dismount" :
+                battle.CanRide && battle.Horse.Root.gameObject.activeSelf ? "E    Mount Rowan" :
+                battle.Dummy ? "Approach and strike, or aim with the bow" : "";
+            occupied.Clear();
+            foreach (var pair in markers)
+            {
+                var unit = pair.Key;
+                var marker = pair.Value;
+                Vector3 screen = camera.WorldToScreenPoint(unit.Chest + Vector3.up*1.27f);
+                bool visible = unit.Present && screen.z > 0 && screen.z < 43 &&
+                    (unit.Health < unit.MaxHealth || unit.Team != Company.Guard);
+                marker.rect.gameObject.SetActive(visible);
+                if (!visible) continue;
+                Vector2 position = (new Vector2(screen.x,screen.y) - safeArea.center)
+                    * (safe.rect.width / Mathf.Max(1,safeArea.width));
+                foreach (var taken in occupied)
+                    if (Mathf.Abs(position.x-taken.x) < 60 && Mathf.Abs(position.y-taken.y) < 10)
+                        position.y = taken.y + 11;
+                occupied.Add(position);
+                marker.rect.anchoredPosition = position;
+                marker.fill.rectTransform.localScale = new((float)unit.Health/unit.MaxHealth,1,1);
+            }
+        }
+    }
+}

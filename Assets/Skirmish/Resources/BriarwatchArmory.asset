@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58e52364856c7fc4d97f476f82255ecd, type: 3}
+  m_Name: BriarwatchArmory
+  m_EditorClassIdentifier: Briarwatch::Briarwatch.Armory
+  weapons:
+  - name: Sabre
+    wound: 0
+    light: 38
+    heavy: 68
+    length: 2.75
+    recovery: 0.53
+    shield: 1
+  - name: Pike
+    wound: 1
+    light: 41
+    heavy: 72
+    length: 3.65
+    recovery: 0.83
+    shield: 0
+  - name: Maul
+    wound: 2
+    light: 48
+    heavy: 82
+    length: 2.4
+    recovery: 0.84
+    shield: 0
+  - name: Axe
+    wound: 0
+    light: 43
+    heavy: 74
+    length: 2.48
+    recovery: 0.67
+    shield: 1

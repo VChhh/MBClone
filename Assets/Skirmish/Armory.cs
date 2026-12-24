@@ -1,0 +1,125 @@
+using System;
+using UnityEngine;
+
+namespace Briarwatch
+{
+    public enum Line { Right, Left, High, Thrust }
+    public enum Wound { Cut, Pierce, Blunt, Fire, Frost }
+    public enum Zone { Torso, Head, Legs, Mount }
+    public enum Weapon { Sword, Pike, Maul, Axe }
+    public enum Launcher { Bow, Crossbow, Javelin }
+    public enum Mail { Leather, Chain, Plate, Rune }
+    public enum Art { Ember, Rime, Mend, Rally, Starbolt }
+    public enum Order { Charge, Follow, Hold, Advance, Withdraw, Retreat }
+    public enum Rank { Line, Column, Wedge, Square }
+    public enum Group { All, Foot, Bows, Riders, Mystics }
+    public enum Goal { Rout, Control, Defend, Siege, Duel }
+    public enum Region { Pass, Quarry, Orchard }
+    public enum House { Tide, Thorn, Ash }
+    public enum Calling { Warden, Hunter, Seer, Lancer }
+    public enum Temper { Recruit, Veteran, Elite }
+
+    [Serializable]
+    public sealed class Loadout
+    {
+        public Weapon weapon;
+        public Launcher ranged;
+        public Mail mail;
+        public Calling calling;
+        public int skill, power, riding, focus, crest;
+        public bool helm = true;
+        public bool boots = true;
+        public Loadout Copy() => (Loadout)MemberwiseClone();
+        public void Choose(Calling value)
+        {
+            calling = value;
+            weapon = value switch { Calling.Hunter => Weapon.Axe, Calling.Seer => Weapon.Maul,
+                Calling.Lancer => Weapon.Pike, _ => Weapon.Sword };
+            mail = value switch { Calling.Lancer => Mail.Plate, Calling.Seer => Mail.Rune,
+                Calling.Hunter => Mail.Leather, _ => Mail.Chain };
+            ranged = value switch { Calling.Hunter => Launcher.Crossbow, Calling.Lancer => Launcher.Javelin, _ => Launcher.Bow };
+        }
+    }
+
+    [Serializable]
+    public struct WeaponData
+    {
+        public string name;
+        public Wound wound;
+        public int light, heavy;
+        public float length, recovery;
+        public bool shield;
+        public WeaponData(string label,Wound hit,int cut,int crush,float metres,float seconds,bool guard)
+        {
+            name=label; wound=hit; light=cut; heavy=crush; length=metres; recovery=seconds; shield=guard;
+        }
+    }
+
+    [CreateAssetMenu(menuName="Briarwatch/Armory")]
+    public sealed class Armory : ScriptableObject
+    {
+        public WeaponData[] weapons = {
+            new("Sabre",Wound.Cut,38,68,2.75f,.53f,true),
+            new("Pike",Wound.Pierce,41,72,3.65f,.83f,false),
+            new("Maul",Wound.Blunt,48,82,2.4f,.84f,false),
+            new("Axe",Wound.Cut,43,74,2.48f,.67f,true)
+        };
+
+        public static int Protection(Loadout gear,Zone zone,Wound hit)
+        {
+            if (zone == Zone.Mount) return 0;
+            if (hit is Wound.Fire or Wound.Frost) return gear.mail == Mail.Rune ? 26 : gear.focus;
+            if (zone == Zone.Head) return gear.helm ? 6 : 0;
+            if (zone == Zone.Legs) return gear.boots ? 4 : 0;
+            int armor = gear.mail switch { Mail.Chain => 9, Mail.Plate => 16, Mail.Rune => 3, _ => 0 };
+            return hit == Wound.Cut ? armor : hit == Wound.Pierce ? armor/2 : armor/4;
+        }
+
+        public static Line Direction(Vector2 delta,Line fallback)
+        {
+            if (delta.sqrMagnitude < 3) return fallback;
+            return Mathf.Abs(delta.x) > Mathf.Abs(delta.y)
+                ? delta.x > 0 ? Line.Right : Line.Left : delta.y > 0 ? Line.High : Line.Thrust;
+        }
+
+        // Sweep the weapon from shoulder to tip across the contact part of the animation.
+        // A thrust has a narrower corridor. Low attacks can intercept a mount.
+        public static bool Contact(Fighter from,Fighter to,out Zone zone,bool friendlyFire=false)
+        {
+            zone = Zone.Torso;
+            if (!from.InArc(to,friendlyFire)) return false;
+            Vector3 local = from.transform.InverseTransformPoint(to.Position);
+            bool vertical = from.Cut == Line.High || from.Cut == Line.Thrust;
+            bool low = from.LowStrike || to.Mounted && !from.Mounted && from.Cut != Line.High;
+            float y = (from.Mounted ? 1.96f : 1.16f) + (from.Cut == Line.High ? .55f : low ? -.69f : 0);
+            if (from.Mounted && !to.Mounted) y -= .65f;
+            if (to.Mounted && y - local.y < 1.42f) zone = Zone.Mount;
+            else if (y-local.y > (to.Mounted ? 2.37f : 1.52f)) zone = Zone.Head;
+            else if (y-local.y < .72f) zone = Zone.Legs;
+
+            float halfWidth = to.Mounted ? .62f : .43f;
+            var target = new Bounds(new Vector3(local.x,local.y + (to.Mounted ? 1.4f : 1),local.z),
+                new Vector3(halfWidth*2, to.Mounted ? 2.8f : 2,halfWidth*2));
+            var pivot = new Vector3(.12f,y,0);
+            float arc = vertical ? 7 : from.Mounted ? 90 : 63;
+            for (int i=0; i<=12; i++)
+            {
+                float t = i/12f;
+                float degrees = Mathf.Lerp(-arc,arc,from.Cut == Line.Left ? 1-t : t);
+                var ray = new Ray(pivot,Quaternion.Euler(0,degrees,0)*Vector3.forward);
+                if (target.IntersectRay(ray,out float distance) && distance <= from.Reach) return true;
+            }
+            return false;
+        }
+
+        public static int Force(Fighter attacker, Fighter defender)
+        {
+            Vector3 axis = (defender.Position-attacker.Position).normalized;
+            float momentum = Mathf.Clamp(Vector3.Dot(attacker.Motion-defender.Motion,axis)*.045f,-.36f,.75f);
+            int baseHit = attacker.Heavy ? attacker.Tool.heavy : attacker.Tool.light + (attacker.Backhand ? 6 : 0);
+            if (attacker.Job != Role.Captain) baseHit = Mathf.RoundToInt(baseHit*.4f);
+            return Mathf.RoundToInt((baseHit + attacker.Gear.power*2 + attacker.Gear.skill) *
+                (1 + momentum + attacker.Charge*.38f));
+        }
+    }
+}

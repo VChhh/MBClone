@@ -1,0 +1,5 @@
+{
+    "name": "Briarwatch",
+    "rootNamespace": "Briarwatch",
+    "references": ["Unity.InputSystem", "Unity.Cinemachine", "UnityEngine.UI"]
+}

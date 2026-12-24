@@ -1,0 +1,314 @@
+using UnityEngine;
+using static Briarwatch.Models;
+
+namespace Briarwatch
+{
+    public sealed partial class Skirmish
+    {
+        public BattlePlan Plan {get;private set;} = new();
+        public Armory Arsenal {get;private set;}
+        bool ownsArmory;
+        public Art Spell {get;private set;}
+        public int DamageDealt {get;private set;}
+        public int Wounded {get;private set;}
+        public int LostGuard {get;private set;}
+        public int RaiderLoss {get;private set;}
+        public int Wave => Plan.waves-reserves+1;
+        public string Notice {get;private set;}
+        public float NoticeLeft {get;private set;}
+        public float Progress {get;private set;}
+        public float CastTime {get;private set;}
+        public float ReadyPower {get;private set;}
+        public bool Tactical {get;private set;}
+        public bool Finished => State==Phase.Won || State==Phase.Lost;
+        int reserves;
+        Line pending=Line.Right;
+        public string Mission => State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
+            Goal.Control => $"Control the ring   {Progress:0} / 15 s",
+            Goal.Defend => $"Protect the banner   {Mathf.Max(0,75-Elapsed):0}s   |   Breach {Progress:0} / 12",
+            Goal.Siege => Field.GateHP>0 ? $"Break the gate   {Field.GateHP} HP" : $"Secure the keep   {Progress:0} / 10",
+            Goal.Duel => "Defeat the challenger", _ => reserves>0 ? $"Break their ranks   Wave {Wave} / {Plan.waves+1}" : "Defeat the raiders and survive"
+        };
+
+        public void Announce(string text)
+        {
+            Notice=text;
+            NoticeLeft=1.75f;
+        }
+
+        public void SelectArt(Art spell) { if(CastTime<=0) Spell=spell; }
+
+        void DrivePlayer(float dt)
+        {
+            var c=Controls;
+            if(!Player.Preparing) ReadyPower=0;
+            if(c.Mount && !Dummy && Plan.goal==Goal.Duel) Announce("Duel on foot");
+            else if(c.Mount) ToggleMount();
+            if(c.CycleArt) {SelectArt((Art)(((int)Spell+1)%5)); Announce(Spell.ToString());}
+            if(Player.Cooldown<=0 && !Player.Preparing && CastTime<=0)
+            {
+                if(c.Sword) Player.Bow=false;
+                if(c.Bow) Player.Bow=true;
+            }
+            bool zoom=c.Aim && Player.Bow;
+            var delta=c.Pointer+c.Stick*8;
+            if(c.Aim && Player.Preparing) {Player.Cancel(); ReadyPower=0; Announce("Feint");}
+            Player.Blocking=c.Aim && !Player.Bow && Player.Cooldown<=0 && CastTime<=0 && Player.Stagger<=0;
+            if(Player.Blocking)
+            {
+                Player.GuardLine=Armory.Direction(delta,Player.GuardLine);
+                if(!Player.ManualGuard)
+                    foreach(var u in units)
+                        if(u.Present && u.WindingUp && u.InArc(Player)){Player.GuardLine=u.Cut;break;}
+            }
+            chase.Turn((c.Pointer*.105f+c.Stick*(155*dt))*(zoom?.5f:1));
+            var move=Vector2.ClampMagnitude(c.Move,1);
+            var facing=chase.Heading*Vector3.forward;
+            var v=chase.Heading*new Vector3(move.x,0,move.y);
+            if(c.Dodge) Player.Dodge(v.sqrMagnitude>.01f?v:-facing);
+            if(Player.Mounted)
+            {
+                rideSpeed=Mathf.MoveTowards(rideSpeed,move.y*(c.Sprint?13:8),dt*(8+Player.Gear.riding));
+                v=Player.transform.forward*rideSpeed;
+                facing=Quaternion.Euler(0,move.x*65,0)*facing;
+            }
+            else v*=CastTime>0 ? 1 : c.Aim || Player.Preparing ? 2.55f : c.Sprint ? 7.9f : 5.1f;
+            Player.Move(v,facing,dt,Field);
+            chase.Frame(Player,false,zoom,dt);
+
+            if(CastTime>0)
+            {
+                if(Player.Flash>0 || c.Aim || Player.DodgeTime>1.2f)
+                {
+                    CastTime=0; cues.Stop(); SpellDelay=.45f; Announce("Focus broken"); return;
+                }
+                CastTime=Mathf.Max(0,CastTime-dt);
+                if(CastTime<=0) Cast(Player,Art.Starbolt,projectiles.AimPoint(Player,chase.Aim));
+                return;
+            }
+            if(Player.Preparing)
+            {
+                pending=Armory.Direction(delta,pending);
+                Player.ReadyLine=pending;
+                ReadyPower=Mathf.Min(1,ReadyPower+dt*1.5f);
+                if(!c.Held)
+                {
+                    Player.StartSwing(false,pending,ReadyPower);
+                    ReadyPower=0;
+                }
+                return;
+            }
+            if(!Player.CanAttack) return;
+            if(c.Fire)
+            {
+                int cost=Arts.Cost(Spell);
+                if(SpellDelay>0 || Mana<cost) {Announce("Recovering");return;}
+                if(Spell==Art.Starbolt) { CastTime=1.15f; cues.Charge(); }
+                else Cast(Player,Spell,projectiles.AimPoint(Player,chase.Aim));
+            }
+            else if(c.Attack && Player.Bow)
+            {
+                if(Ammo<=0){Announce("Out of ammunition");return;}
+                Ammo--;
+                cues.Report();
+                var aim=projectiles.AimPoint(Player,chase.Aim);
+                if(Player.Mounted) aim+=chase.Heading*Vector3.right*(Mathf.Sin(Elapsed*19)*Player.Speed*.066f/(1+Player.Gear.riding));
+                projectiles.Launch(Player,aim,false);
+                Player.Shoot(Player.Gear.ranged switch {Launcher.Javelin=>.82f,Launcher.Crossbow=>1.75f,_=>.68f});
+            }
+            else if(!Player.Bow && (c.Attack || c.Heavy))
+            {
+                pending=Armory.Direction(delta,Player.Backhand || Player.Cooldown>0 ? Line.Left:Line.Right);
+                Player.LowStrike=c.Move.y<-.25f;
+                if (c.Held && !c.Heavy)
+                {
+                    Player.Preparing=true; Player.ReadyLine=pending; ReadyPower=0;
+                }
+                else Player.StartSwing(c.Heavy,pending);
+            }
+        }
+
+        void Cast(Fighter caster,Art art,Vector3 target)
+        {
+            if(caster==Player)
+            {
+                Mana-=Arts.Cost(art);
+                cues.Stop(); cues.Report();
+                SpellDelay=art==Art.Starbolt ? 5 : 3;
+            }
+            caster.Shoot(caster==Player?.68f:1.4f);
+            if(art is Art.Mend or Art.Rally)
+            {
+                foreach(var u in units)
+                {
+                    if(u.Team!=caster.Team || !u.Present || (u.Position-caster.Position).sqrMagnitude>81) continue;
+                    if(art==Art.Mend) u.Heal(32+caster.Gear.focus*3);
+                    else { u.Haste=7; u.Courage=100; }
+                }
+                projectiles.Burst(caster.Chest,4,art==Art.Mend?"+5BFFD8":"+F6DA6A");
+                if(caster==Player) Announce(art==Art.Mend?"Company healed":"Rally   /   Haste");
+            }
+            else projectiles.Launch(caster,target,true,art);
+        }
+
+        void Strike(Fighter unit)
+        {
+            Fighter closest=null;
+            float best=float.PositiveInfinity;
+            Zone zone=Zone.Torso;
+            bool sweep=unit==Player && (unit.Mounted || unit.Heavy);
+            if(Field.GateHP>0 && unit.Team==Company.Guard &&
+                (unit.Position-Field.Door).sqrMagnitude<15 && unit.transform.forward.z>.25f)
+            {
+                Field.Batter(unit==Player?unit.Heavy?80:40:16);
+                projectiles.Burst(Field.Door+Vector3.up,1);
+                return;
+            }
+            foreach(var other in units)
+            {
+                if(!Armory.Contact(unit,other,out var where,Plan.friendlyFire) || Field.Blocked(unit.Chest,other.Chest)) continue;
+                if(sweep) Melee(unit,other,where);
+                else
+                {
+                    float d=(other.Position-unit.Position).sqrMagnitude;
+                    if(d>=best) continue;
+                    best=d; closest=other; zone=where;
+                }
+            }
+            if(closest) Melee(unit,closest,zone);
+        }
+
+        void Melee(Fighter unit,Fighter target,Zone where)
+        {
+            var type=unit.Cut==Line.Thrust ? Wound.Pierce : unit.Tool.wound;
+            Damage(unit,target,Armory.Force(unit,target),type,where,unit.Cut);
+        }
+
+        public void Damage(Fighter attacker,Fighter target,int amount,Wound kind=Wound.Cut,
+            Zone zone=Zone.Torso,Line? incoming=null)
+        {
+            if(!Playing || !target.Present || attacker==target ||
+                (target.Team==attacker.Team && !Plan.friendlyFire)) return;
+            if(zone==Zone.Mount && target.Mounted)
+            {
+                target.Ride.Hit(amount);
+                if(!target.Ride.Alive)
+                {
+                    target.Mount(false);
+                    target.Stun(1.1f,true);
+                    if(target==Player){ rideSpeed=0; Announce("Rowan fell"); }
+                }
+                projectiles.Burst(target.Position+Vector3.up,.8f);
+                return;
+            }
+            cues.Impact(Elapsed,Vector3.Distance(target.Position,Player.Position),target.Blocking);
+            int shield=target.Shield;
+            int taken=target.Hit(amount,attacker.Position,kind,zone,incoming);
+            if(shield>0 && target.Shield==0 && (target==Player || attacker==Player)) Announce("Shield broken");
+            if(taken<=0)
+            {
+                if(target.Blocking && incoming.HasValue)
+                {
+                    attacker.Stun(.2f);
+                    projectiles.Burst(target.Chest,.52f,"+BAF0FF");
+                    if(target==Player) Announce("Parried");
+                }
+                return;
+            }
+            if(kind==Wound.Frost) target.Chill=4;
+            if(kind==Wound.Blunt && taken>=40) target.Stun(.68f,true);
+            if(attacker==Player)
+            {
+                HitMarker=.22f;
+                DamageDealt+=taken;
+                if(!target.Alive && target.Team!=Player.Team)
+                {
+                    Kills++;
+                    if(kind==Wound.Blunt) Wounded++;
+                }
+            }
+            if(!target.Alive)
+            {
+                if(target.Team==Company.Guard) LostGuard++;
+                if(target.Team==Company.Raider) RaiderLoss++;
+                foreach(var other in units)
+                    if(other.Present && other.Team==target.Team && (other.Position-target.Position).sqrMagnitude<100)
+                        other.Courage-=14;
+            }
+            projectiles.Burst(target.Chest,.6f);
+        }
+
+        void RideContact(Fighter rider,float dt)
+        {
+            rider.Ride.Follow(rider,dt);
+            if(rider.Speed<6 || rider.CollisionDelay>0) return;
+            foreach(var victim in units)
+            {
+                if(victim.Team==rider.Team || !victim.Present) continue;
+                var d=victim.Position-rider.Position;
+                bool lance=rider.Couched;
+                if(d.sqrMagnitude>(lance?10:2.8f) || Vector3.Dot(d.normalized,rider.transform.forward)<.68f) continue;
+                rider.CollisionDelay=1;
+                if(victim.Braced && Vector3.Dot(victim.transform.forward,-d.normalized)>.35f)
+                {
+                    Damage(victim,rider,65,Wound.Pierce,Zone.Mount);
+                    rider.Stun(.7f);
+                    if(rider==Player) rideSpeed=0;
+                }
+                else
+                {
+                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?7:2)),lance?Wound.Pierce:Wound.Blunt);
+                    victim.Stun(.62f,true);
+                }
+                break;
+            }
+        }
+
+        void ResolveBattle(float dt)
+        {
+            if(!Player.Alive){End(false);return;}
+            if(State==Phase.Practice)
+            {
+                if(!Dummy.Alive) End(true);
+                return;
+            }
+            if(Count(Company.Raider)==0)
+            {
+                if(reserves>0)
+                {
+                    reserves--;
+                    Deploy(Company.Raider,Plan.enemies);
+                    hud.SetScreen(State);
+                    Announce("Reinforcements");
+                }
+                else if(Plan.goal is not (Goal.Control or Goal.Siege)) {End(true);return;}
+            }
+            if(Plan.goal is Goal.Rout or Goal.Duel || Field.GateHP>0) return;
+            int balance=0;
+            foreach(var u in units)
+                if(u.Present && (u.Position-Field.Objective).sqrMagnitude<=16)
+                    balance+=u.Team==Company.Guard ? 1 : -1;
+            int direction=Plan.goal==Goal.Defend ? -1 : 1;
+            Progress=Mathf.Clamp(Progress+Mathf.Sign(balance)*direction*(balance==0?0:dt),0,16);
+            if(Plan.goal==Goal.Defend)
+            {
+                if(Progress>=12) End(false);
+                else if(Elapsed>=75) End(true);
+            }
+            else if(Progress>=(Plan.goal==Goal.Control?15:10)) End(true);
+        }
+
+        void End(bool victory)
+        {
+            Conclude(victory);
+            SetPhase(victory?Phase.Won:Phase.Lost);
+        }
+    }
+
+    public static class Arts
+    {
+        public static int Cost(Art art) => art switch {
+            Art.Ember=>35,Art.Rime=>25,Art.Mend=>40,Art.Rally=>30,_=>50
+        };
+    }
+}

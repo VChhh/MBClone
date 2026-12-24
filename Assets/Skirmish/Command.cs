@@ -1,0 +1,291 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Briarwatch
+{
+    public sealed partial class Skirmish
+    {
+        public Group Selected {get;private set;}
+        readonly Directive[] troopOrders={new(),new(),new(),new(),new()};
+        public Directive Orders(Group group) => troopOrders[(int)group];
+        public string OpponentPlan {get;private set;}="Advance";
+        readonly int[] groups=new int[5];
+        bool attackFlanks;
+        float planTimer;
+
+        void Deploy(Company team,Roster roster)
+        {
+            var slots=new int[5];
+            bool ally=team==Company.Guard;
+            if(ally && Plan.deploy)
+                foreach(var template in Plan.formation)
+                {
+                    var directive=Orders(template.group);
+                    directive.Order=template.order;
+                    directive.Shape=template.rank;
+                    directive.Point=template.Origin(Field);
+                }
+            int span=Mathf.Min(10,roster.Total);
+            for(int i=0;i<roster.Total;i++)
+            {
+                Role role=roster.At(i);
+                int row=i/span;
+                int width=Mathf.Min(span,roster.Total-row*span);
+                float x=(i%span-(width-1)*.5f)*(span>6 ? 2.3f : 3.1f);
+                float z=8+row*2.1f;
+                if(role==Role.Archer || role==Role.Mage) z+=3.6f;
+                if(role==Role.Cavalry) x+=(i%span>=width*.5f ? 4 : -4);
+                if(ally && Mathf.Abs(x)<1.35f && Mathf.Abs(z-12)<2) x-=1.75f;
+                int kind=CompanySetup.Index(role);
+                var setup=Plan.formation[kind];
+                Vector3 origin=Field.Point(x,ally?-z:z);
+                if(ally && Plan.deploy)
+                {
+                    var d=Orders(setup.group);
+                    origin=Field.Clamp(d.Point+d.Offset(slots[kind+1],roster[kind]));
+                }
+                var spawn=ClearSpawn(origin);
+                var u=Spawn(team,role,spawn.x-Field.Center.x,spawn.z-Field.Center.z);
+                if(ally && Plan.deploy && setup.captain==Officer.Protector)u.Train(15);
+                if(ally && OnExpedition)u.Courage=World.morale;
+                u.Slot=slots[(int)u.Division]++;
+                if(!ally && Plan.difficulty==Temper.Elite) u.Train(15);
+                if(ally) groups[(int)u.Division]++;
+            }
+        }
+
+        // Keep reinforcements and crowded custom ranks outside rocks, horses and other soldiers.
+        Vector3 ClearSpawn(Vector3 origin)
+        {
+            Vector3 p=origin;
+            for(int i=0;i<240;i++)
+            {
+                bool crowded=Field.Blocked(p+Vector3.up,p+Vector3.up+Vector3.forward*.12f,.83f)
+                    || (Horse.Root.position-p).sqrMagnitude<2.7f;
+                if(!crowded)
+                    foreach(var u in units)
+                        if(u.Present && (u.Position-p).sqrMagnitude<1.96f){crowded=true;break;}
+                if(!crowded)return p;
+                p=Field.Clamp(origin+Quaternion.Euler(0,137.5f*i,0)*Vector3.forward*(1.5f*Mathf.Sqrt(i+1)));
+            }
+            return p;
+        }
+
+        public void Issue(Group group,Order instruction,Vector3 point)
+        {
+            foreach(var o in troopOrders)
+            {
+                if(group!=Group.All && o!=Orders(group)) continue;
+                o.Order=instruction;
+                o.Point=Field.Clamp(point);
+                o.Forward=chase.Heading*Vector3.forward;
+                if(instruction==Order.Advance) o.Point=Field.Clamp(o.Point+o.Forward*6);
+                if(instruction==Order.Withdraw) o.Point=Field.Clamp(o.Point-o.Forward*6);
+            }
+            Regroup=Orders(Group.All).Order==Order.Follow;
+            Announce(group+"   /   "+instruction);
+        }
+
+        void UpdateCommand(float dt)
+        {
+            NoticeLeft-=dt;
+            var c=Controls;
+            if(c.Tactics) Tactical=!Tactical;
+            if(c.GroupNext) {Selected=(Group)(((int)Selected+1)%5); Announce(Selected.ToString());}
+            if(c.Order) Issue(Group.All,Regroup?Order.Charge:Order.Follow,Player.Position);
+            if(c.Command>=0 || c.Focus)
+            {
+                var ray=chase.Aim;
+                var point=Player.Position;
+                var order=c.Focus ? Order.Hold : (Order)c.Command;
+                if(order==Order.Hold)
+                {
+                    var terrain=Terrain.activeTerrain.GetComponent<TerrainCollider>();
+                    point=terrain.Raycast(ray,out var h,90) ? h.point : ray.GetPoint(32);
+                }
+                Issue(Selected,order,point);
+            }
+            if(c.Formation || c.Spacing || c.FireOrder || c.RideOrder)
+            {
+                var d=Orders(Selected);
+                Rank next=(Rank)(((int)d.Shape+1)%4);
+                float gap=d.Gap>2 ? 1.1f : d.Gap<1.5f ? 1.65f:2.6f;
+                bool hold=!d.HoldFire, walk=!d.OnFoot;
+                foreach(var o in troopOrders)
+                {
+                    if(Selected!=Group.All && o!=d) continue;
+                    if(c.Formation)o.Shape=next;
+                    if(c.Spacing)o.Gap=gap;
+                    if(c.FireOrder)o.HoldFire=hold;
+                    if(c.RideOrder)o.OnFoot=walk;
+                }
+                Announce(c.FireOrder ? hold?"Hold fire":"Fire at will" : c.RideOrder ?
+                    walk?"Dismount":"Remount" : $"{Selected}   /   {d.Shape}   /   {d.Gap:0.0} m");
+            }
+            planTimer-=dt;
+            if(planTimer>0) return;
+            planTimer=2;
+            attackFlanks=Count(Company.Guard)>1 && Plan.difficulty!=Temper.Recruit;
+            OpponentPlan=Plan.goal==Goal.Siege && Field.GateHP>0?"Guard gate":
+                Plan.goal==Goal.Defend || Plan.goal==Goal.Control?"Contest standard":
+                attackFlanks?"Pin and flank":"Pursue";
+        }
+
+        void DriveSoldier(Fighter u,float dt)
+        {
+            var ai=u.Brain;
+            ai.ThinkAbout(u,this,dt);
+            var enemy=u.Target;
+            bool allied=u.Team==Company.Guard;
+            var order=Orders(u.Division);
+            if(allied && u.Ride!=null && u.Ride.Alive && order.OnFoot==u.Mounted)
+            {
+                if(u.Mounted) {u.Mount(false);u.Ride.Root.position=Field.Clamp(u.Position+Vector3.right*1.3f);}
+                else if((u.Position-u.Ride.Root.position).sqrMagnitude<=4) u.Mount(true);
+                else
+                {
+                    var approach=ai.Travel(u,this,u.Ride.Root.position,4,"Remount");
+                    u.Move(approach,approach,dt,Field);return;
+                }
+            }
+            if(ai.Fleeing || allied && order.Order==Order.Retreat)
+            {
+                var exit=Field.Point(0,allied?-28:28);
+                if((exit-u.Position).sqrMagnitude<6) {u.Rout();return;}
+                var escape=ai.Travel(u,this,exit,5,"Flee");
+                u.Move(escape,escape,dt,Field);return;
+            }
+            if(!enemy && Plan.goal is not (Goal.Siege or Goal.Control)) return;
+            var toward=enemy ? enemy.Position-u.Position : Vector3.forward*100;
+            toward.y=0;
+            float distance=toward.magnitude;
+            bool engage=distance<2.5f;
+            var face=toward.normalized;
+            Vector3 destination=enemy ? enemy.Position : Field.Objective;
+            string intent="Press";
+            bool ordered=false;
+            bool behindWall=enemy && Field.Blocked(u.Chest,enemy.Chest);
+            bool guardGate=Field.GateHP>0 && !allied && behindWall;
+            bool shouldShoot=(u.Job is Role.Archer or Role.Mage) && distance>3.1f &&
+                (!allied || !order.HoldFire) && !behindWall;
+            if(u.Swing<=0) u.Bow=shouldShoot;
+            if(allied && order.Order!=Order.Charge && !engage)
+            {
+                destination=order.Order==Order.Follow ? Player.Position : order.Point;
+                destination+=order.Offset(u.Slot,groups[(int)u.Division]);
+                if(u.Division==Group.Bows || u.Division==Group.Mystics) destination-=order.Forward*2.8f;
+                ordered=true;
+                intent="Form";
+            }
+            else if(Field.GateHP>0)
+            {
+                destination=Field.Door+new Vector3((u.Slot%5-2)*.86f,0,allied?-1.6f:2.4f);
+                intent=allied?"Breach":"Hold gate";
+                ordered=true;
+                if(allied && (u.Position-Field.Door).sqrMagnitude<13)
+                {
+                    face=Vector3.forward;
+                    u.Bow=false;
+                    if(u.CanAttack) u.StartSwing();
+                }
+            }
+            else if((Plan.goal is Goal.Control or Goal.Siege or Goal.Defend) && !engage &&
+                (!shouldShoot || !enemy || distance>19) && (u.Slot%2==0 || !enemy))
+            {
+                destination=Field.Objective+Vector3.right*(u.Slot%5-2);
+                intent="Contest";
+                ordered=true;
+            }
+            else if(u.Mounted && distance>8 && (allied || attackFlanks) && Elapsed<4)
+            {
+                destination+=Vector3.right*ai.Flank*6; intent="Flank";
+            }
+            else if(!allied && attackFlanks && u.Job==Role.Infantry && u.Slot%3==2 && distance>4)
+            {
+                destination+=Vector3.Cross(Vector3.up,face)*ai.Flank*2.6f;
+                intent="Envelop";
+            }
+            if(u.Job==Role.Mage && ai.Magic<=0 && u.CanAttack && (!allied || !order.HoldFire))
+            {
+                bool heal=false;
+                foreach(var friend in units)
+                    if(friend.Present && friend.Team==u.Team && friend.Health<friend.MaxHealth*.45f &&
+                       (friend.Position-u.Position).sqrMagnitude<70){heal=true;break;}
+                if(heal || enemy && !behindWall && distance<23)
+                {
+                    Cast(u,heal?Art.Mend:ai.StrikeIndex++%2==0?Art.Rime:Art.Ember,heal?u.Chest:enemy.Chest);
+                    ai.Magic=6;
+                }
+            }
+            float range=shouldShoot?19:u.Reach*.76f;
+            float speed=u.Mounted?9+u.Gear.riding*.67f:ordered?3.9f:2.7f;
+            float remain=Vector3.Distance(destination,u.Position);
+            bool move=ordered?remain>.85f:behindWall || distance>range;
+            Vector3 v=move ? ai.Travel(u,this,Field.Clamp(destination),speed,intent):Vector3.zero;
+            if(shouldShoot && !ordered && distance<6 && distance>3.2f) v=-face*1.65f;
+            if(move && (ordered || behindWall || u.Mounted) && v.sqrMagnitude>.01f) face=v.normalized;
+            bool skilled=allied || Plan.difficulty!=Temper.Recruit;
+            if(skilled && enemy && !u.Bow && distance<enemy.Reach+.35f && enemy.WindingUp &&
+               ai.Retaliate<=0 && u.CanAttack && u.Stagger<=0)
+            {
+                ai.Retaliate=Plan.difficulty==Temper.Elite?1.15f:1.8f;
+                if(ai.StrikeIndex++%4==2) u.Dodge(Vector3.Cross(Vector3.up,face)*ai.Flank);
+                else {ai.Defend=.44f;u.GuardLine=enemy.Cut;}
+            }
+            u.Blocking=ai.Defend>0 && !u.Bow && !u.WindingUp && u.Stagger<=0;
+            if(enemy && enemy.Mounted && u.Gear.weapon==Weapon.Pike && distance<5 && distance>2.35f)
+                u.Blocking=true;
+            AvoidCrowd(u,ref v);
+            u.Move(u.WindingUp && !u.Mounted ? Vector3.zero : v,face,dt,Field);
+            if(!enemy || !u.CanAttack || distance>range+.34f || behindWall || guardGate) return;
+            if(u.Bow)
+            {
+                if(u.Job==Role.Mage) return;
+                projectiles.Launch(u,enemy.Chest+enemy.Motion*(distance/40),false);
+                u.Shoot(u.Gear.ranged switch {Launcher.Crossbow=>3.15f,Launcher.Javelin=>2.65f,_=>2.35f});
+            }
+            else if(u.InArc(enemy))
+            {
+                var side=(Line)((ai.StrikeIndex++ + u.Slot)%4);
+                u.LowStrike=enemy.Mounted;
+                u.StartSwing(skilled && ai.StrikeIndex%4==0,side);
+            }
+        }
+
+        // Reuse the bins for this bounded arena. A cell is wider than a separation
+        // radius plus one movement step, so the eight neighbours suffice.
+        readonly Dictionary<Vector2Int,List<Fighter>> cells=new();
+        static Vector2Int Cell(Vector3 p)=>new(Mathf.FloorToInt(p.x/3),Mathf.FloorToInt(p.z/3));
+
+        void IndexSoldiers()
+        {
+            foreach(var cell in cells.Values) cell.Clear();
+            foreach(var soldier in units)
+            {
+                if(!soldier.Present) continue;
+                var id=Cell(soldier.Position);
+                if(!cells.TryGetValue(id,out var cell)) cells[id]=cell=new List<Fighter>(6);
+                cell.Add(soldier);
+            }
+        }
+
+        void AvoidCrowd(Fighter unit,ref Vector3 velocity)
+        {
+            var p=unit.Position;
+            var centre=Cell(p);
+            for(int x=centre.x-1;x<=centre.x+1;x++)
+                for(int z=centre.y-1;z<=centre.y+1;z++)
+                {
+                    if(!cells.TryGetValue(new Vector2Int(x,z),out var cell)) continue;
+                    foreach(var mate in cell)
+                    {
+                        if(unit==mate || mate.Team!=unit.Team || !mate.Present) continue;
+                        Vector3 offset=p-mate.Position;
+                        if(offset.sqrMagnitude>=2.3f) continue;
+                        offset.y=0;
+                        velocity+=offset.normalized*((1.52f-offset.magnitude)*3);
+                    }
+                }
+        }
+    }
+}
