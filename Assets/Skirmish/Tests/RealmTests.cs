@@ -406,7 +406,7 @@ namespace Briarwatch.Tests
         public static void Act(Marches w,System.Random rng)
         {
             int n=rng.Next(4);
-            switch(rng.Next(20))
+            switch(rng.Next(26))
             {
                 case 0: case 1: w.Travel(rng.Next(Marches.Sites)); break;
                 case 2:
@@ -437,16 +437,30 @@ namespace Briarwatch.Tests
                     break;
                 case 6: if(n==0 && w.foe>=0) w.Send(Operation.Meet); else if(n==0) w.PayToll(); else w.Slip(); if(w.foe>=0) w.foe=-1; break;
                 case 7: if(n<2) w.Ransomed(); else w.Released(); break;
-                case 8: w.Hire(n);w.Upgrade(n);w.Promote(n); break;
+                case 8:
+                    w.Hire(n);
+                    if(rng.Next(2)==0) w.Upgrade(n);
+                    else {int tier=rng.Next(2);w.AdvanceRank(n,tier,Marches.Branch(n,tier));}
+                    w.Promote(n);break;
                 case 9: w.Steal();if(n==0) w.PayFine(); break;
                 case 10: w.Use(rng.Next(12),rng.Next(5)-1);w.Sell(rng.Next(12)); break;
                 case 11: w.BuyHorse(rng.Next(3));w.Reforge(n);w.Train(rng.Next(8)); break;
                 case 12: w.Diplomacy((House)rng.Next(4));if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);if(rng.Next(2)==0){if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);} break;
                 case 13: w.Drink();w.Mercenary();w.Rumor();w.Govern();w.Fortify(); break;
                 case 14: w.Build(rng.Next(Marches.Sites),(Works)(1<<n));w.Appoint(rng.Next(Marches.Sites));w.Grant(rng.Next(Marches.Sites),rng.Next(9));w.Decree();w.Host();w.Attend(); break;
-                case 15: w.OpenShop((Shop)(1+rng.Next(3)));w.Outfit();w.Enlist();w.Trade(rng.Next(Marches.Goods),n<2); break;
+                case 15: w.OpenShop((Shop)rng.Next(4));w.Outfit();w.Enlist();w.Trade(rng.Next(Marches.Goods),n<2); break;
                 case 16: if(!w.Besieging) w.Encamp(); else if(n==0) w.Demand(); else if(n==1) w.Decamp(); else w.Make(n==2?Engines.Ram:Engines.Mangonel); break;
                 case 17: w.LetGo();if(w.ambush>0 && n>1) w.Send(Operation.Ambush);if(n==0) w.Abandon(); else w.Pacify();if(w.ambush>0) w.Abandon();if(w.sortie) w.Decamp(); break;
+                case 18: w.Account((JournalEntry)n);break;
+                case 19: w.Forge(n==0?w.Commission:(Weapon)n,n==0);break;
+                case 20: w.Smelt(rng.Next(Marches.PackSize));break;
+                case 21: w.Transfer(rng.Next(Marches.Goods),n<2);break;
+                case 22: w.Production();break;
+                case 23:
+                    var kit=w.gear.field.Resolve(Role.Captain,w.gear.weapon,w.gear.MagicPower(Role.Captain),w.art);
+                    if(kit.Prepare(n%2,(Art)rng.Next(5),w.gear.MagicPower(Role.Captain)))
+                    {w.gear.field=kit;w.art=kit.opening;}
+                    w.IssueWeapon(-1,0,n);break;
                 default:
                     var who=w.PeopleHere().Concat(Enumerable.Range(0,4).Where(w.Has).Select(i=>Notables.Companion+i)).ToArray();
                     if(who.Length==0) break;
@@ -454,6 +468,32 @@ namespace Briarwatch.Tests
                     if(replies.Count>0) replies[rng.Next(replies.Count)].act();
                     break;
             }
+        }
+
+        // Whatever has happened, the choices on the screen must lead to the next day. The map offers these
+        // answers wherever the company is, so a campaign that fails here is stuck for good.
+        static void AssertTheDayCanPass(Marches played,string file,string when)
+        {
+            Chronicle.Save(file,played);
+            var w=Chronicle.Read(file);
+            int day=w.day;
+            // Someone may turn up while the company rests, so answer and try again a few times.
+            for(int i=0;i<12 && w.day==day;i++)
+            {
+                if(!w.Barred) w.Rest();
+                else if(w.prisoner>=0) w.Released();
+                else if(w.sortie) w.Decamp();
+                else if(w.ambush>0) w.Abandon();
+                else
+                {
+                    w.PayToll();
+                    if(w.foe<0) continue;
+                    // Too poor to pay: fight, and at worst lose.
+                    Assert.IsTrue(w.Plan(Operation.Meet,new BattlePlan()),"No way past "+w.Foe.name+" "+when);
+                    w.Finish(Operation.Meet,false,0,0,new Roster(0,0));
+                }
+            }
+            Assert.Greater(w.day,day,"Time stops "+when+": "+w.message);
         }
 
         // Random play over many campaigns: no exception, no dead end and no file that cannot be read back.
@@ -467,15 +507,16 @@ namespace Briarwatch.Tests
                 {
                     var rng=new System.Random(seed);
                     var w=new Marches();
-                    int lastDay=0,halfway=0;
+                    int lastDay=0;
                     for(int step=0;step<400;step++)
                     {
                         Act(w,rng);
                         Assert.GreaterOrEqual(w.crowns,0);
                         Assert.GreaterOrEqual(w.day,lastDay);
-                        lastDay=w.day;if(step==200) halfway=w.day;
+                        lastDay=w.day;
+                        if(step%20==19) AssertTheDayCanPass(w,file,$"in seed {seed}, step {step}");
                     }
-                    Assert.Greater(w.day,halfway+5,"Time stops in seed "+seed);
+                    Assert.Greater(w.day,20,"Hardly any time passed in seed "+seed);
                     Chronicle.Save(file,w);
                     Assert.AreEqual(w.day,Chronicle.Read(file).day,"Seed "+seed);
                 }

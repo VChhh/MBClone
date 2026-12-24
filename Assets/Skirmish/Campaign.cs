@@ -47,7 +47,6 @@ namespace Briarwatch
         public void Depart(Operation mission)
         {
             if(State!=Phase.Ready || World==null || !World.Plan(mission,Plan) || !SaveWorld())return;
-            SelectArt(World.art);
             operation=mission;OnExpedition=true;
             Begin(false);
         }
@@ -112,7 +111,7 @@ namespace Briarwatch
                 for(int i=0;i<pages.Length;i++)
                 {
                     int index=i;
-                    Button(r,pages[i],Top,-413+118*i,-49,112,()=>{tab=index;WorldPage();},tab==i);
+                    Button(r,pages[i],Top,-413+118*i,-49,112,()=>{smelting=null;tab=index;WorldPage();},tab==i);
                 }
                 Button(r,"Slot "+battle.Slot,Top,530,-49,108,()=>SlotsPage());
             }
@@ -124,7 +123,8 @@ namespace Briarwatch
             if(World.afield && tab is 3)
             {
                 Write(content,-190,"You are in open country. March to a settlement first.",20,Quiet);
-                Button(content,"Back to the map",Top,0,-250,300,()=>{tab=0;WorldPage();},true);
+                Button(content,"Back to the map",Top,-155,-250,290,()=>{tab=0;WorldPage();},true);
+                Button(content,"Price book",Top,155,-250,290,()=>PriceBook());
             }
             else switch(tab)
             {
@@ -143,19 +143,22 @@ namespace Briarwatch
 
         void CompanyPage(RectTransform r)
         {
-            Write(r,-42,$"RECRUIT    /    {(World.afield?0:World.Site.stock)} volunteers      /      {World.Wages} crowns and {(World.Size+11)/12} grain daily      /      {World.drill} training points",18,Accent);
+            Write(r,-42,$"{(World.afield?0:World.Site.stock)} volunteers    /    {World.Wages} crowns and {(World.Size+11)/12} grain daily    /    {World.drill} training points    /    Fit {World.ReadyCount}    /    Wounded {World.wounded.Count}"+
+                (World.wounded.Count>0?$"    /    Next return on day {World.NextReturn}":""),16,Accent);
             for(int i=0;i<4;i++)
             {
                 int n=i;
                 float x=-417+278*i;
                 var t=World.troops;
                 var p=Box(r,Top,x,-196,258,262,"1C3944");
-                Write(p,-28,new[]{"Infantry","Archers","Cavalry","Mages"}[i]+"    "+t[i],21);
+                int recovering=0;
+                foreach(var patient in World.wounded)if(patient.kind==n) recovering++;
+                Write(p,-28,new[]{"Infantry","Archers","Cavalry","Mages"}[i]+"    "+t[i]+(recovering>0?$"    /    Wounded {recovering}":""),17);
                 Write(p,-60,$"{t.Recruits(i)} {Marches.RankName(World.side,i,0)}   {t.veterans[i]} {Marches.RankName(World.side,i,1)}   {t.elites[i]} {Marches.RankName(World.side,i,2)}",12,Quiet);
-                bool elite=t.Recruits(i)==0 && t.veterans[i]>0;
                 Slim(Button(p,"Hire    "+Marches.HireCost(i),Top,0,-104,230,()=>Change(()=>World.Hire(n)),true),50);
-                Slim(Button(p,elite?"Raise to elite    30":"Raise to veteran    14",Top,0,-162,230,()=>Change(()=>World.Upgrade(n))),50);
-                if(i>0) Slim(Button(p,i==3?"Convert an archer":"Convert infantry",Top,0,-220,230,()=>Change(()=>World.Promote(n))),50);
+                Slim(Button(p,"Promotion tree   /   "+DivisionName(i),Top,0,-162,230,()=>PromotionTree(n)),50);
+                if(i==0) Slim(Button(p,"Field equipment",Top,0,-220,230,()=>KitPage(true)),50);
+                else Slim(Button(p,i==3?"Convert an archer":"Convert infantry",Top,0,-220,230,()=>Change(()=>World.Promote(n))),50);
             }
             Write(r,-346,"Veteran: 1 training point.  Elite: 2.  Convert: 10 crowns and 1.   Companions:  "+Companions(),15,Quiet);
             if(!battle.InTown)
@@ -199,15 +202,25 @@ namespace Briarwatch
             if(World.Site.type!=SiteType.Town) Wrap(r,-308,"Workshops and caravans are bought in towns.",15,Quiet,900,40);
             else
             {
-                if(shop!=0) Cell(1,0,2,$"Sell the {((Shop)shop).ToString().ToLowerInvariant()}   {Marches.ShopCost/2}   /   +{World.Takings(World.here)} daily",()=>World.OpenShop(Shop.None),true);
+                if(shop!=0)
+                {
+                    Cell(1,0,3,$"Sell the {((Shop)shop).ToString().ToLowerInvariant()}   {Marches.ShopCost/2}   /   +{World.Takings(World.here)} daily",()=>World.OpenShop(Shop.None));
+                    Slim(Button(r,"Warehouse",Top,0,-308,362,WarehousePage,true),46);
+                }
                 else for(int i=1;i<4;i++){int n=i;Cell(1,i-1,4,$"{(Shop)n}   {Marches.ShopCost}",()=>World.OpenShop((Shop)n));}
-                Cell(1,shop!=0?1:3,shop!=0?2:4,World.convoys.Count>=2?"Two caravans under way":$"Send a caravan   {Marches.ConvoyCost}",World.Outfit);
+                Cell(1,shop!=0?2:3,shop!=0?3:4,World.convoys.Count>=2?"Two caravans under way":$"Send a caravan   {Marches.ConvoyCost}",World.Outfit);
             }
             int fine=World.bounty[(int)World.Site.owner];
-            Cell(2,0,3,"Steal goods",World.Steal);
-            Cell(2,1,3,"Sell gear from your pack",()=>tab=5);
+            Cell(2,0,fine>0?3:2,"Steal goods",World.Steal);
+            Cell(2,1,fine>0?3:2,"Sell gear from your pack",()=>tab=5);
             if(fine>0) Cell(2,2,3,"Pay your fine   "+fine,World.PayFine);
-            Write(r,-406,"Local goods are cheap. Selling a lot in one place lowers its price for a while.",15,Quiet);
+            if(World.Site.type==SiteType.Town)
+            {
+                Slim(Button(r,"Guild bank",Top,-375,-406,362,BankPage),36);
+                Slim(Button(r,"Forge",Top,0,-406,362,()=>ForgePage()),36);
+            }
+            else Label(r,Top,-180,-406,715,36,15,Quiet).text="Local goods are cheap. Selling a lot in one place lowers its price for a while.";
+            Slim(Button(r,"Price book",Top,375,-406,362,()=>PriceBook()),36);
         }
 
         // Land of the player's side: what each place earns, who runs it and what can be built.
@@ -261,13 +274,14 @@ namespace Briarwatch
 
         // Loot on the left, and what to do with the selected piece on the right.
         int picked;
+        Item smelting;
         void PackPage(RectTransform r)
         {
             Label(r,Top,-205,-28,700,40,17,Accent).text=$"PACK    /    {World.pack.Count} of {Marches.PackSize}    /    Quality runs from worn to master";
             for(int i=0;i<World.pack.Count;i++)
             {
                 int n=i;
-                Button(r,World.pack[i].Name,Top,-440+i%3*228,-86-i/3*66,218,()=>{picked=n;WorldPage();},picked==i);
+                Button(r,World.pack[i].Name,Top,-440+i%3*228,-86-i/3*66,218,()=>{smelting=null;picked=n;WorldPage();},picked==i);
             }
             if(World.pack.Count==0) Write(r,-200,"Your pack is empty.",18,Quiet);
             var side=Box(r,Middle,370,-14,380,388,"1A3540");
@@ -283,13 +297,25 @@ namespace Briarwatch
             Line(-1);
             for(int i=0;i<4;i++) if(World.Has(i)) Line(i);
             if(any) Slim(Button(side,"Sell   "+World.pack[picked].Value,Top,0,-354,350,()=>Change(()=>World.Sell(picked)),true),46);
-            Wrap(r,-386,"Select an item, then who should use it. Companions ride if you give them a horse, gain levels, and rest four days after a fall.",15,Quiet,690,44).rectTransform.anchoredPosition=new(-205,-386);
+            if(any && World.pack[picked].slot==0 && !World.afield && World.Welcome && World.Site.type==SiteType.Town)
+            {
+                var item=World.pack[picked];
+                bool confirm=smelting==item;
+                Slim(Button(r,confirm?"Confirm smelting   /   "+item.Name:"Smelt for one iron",Top,-205,-375,536,()=>
+                {
+                    if(!confirm){smelting=item;WorldPage();return;}
+                    smelting=null;
+                    Change(()=>World.Smelt(picked));
+                }),48);
+            }
+            else Wrap(r,-386,"Select an item, then who should use it. Companions ride if you give them a horse, gain levels, and rest four days after a fall.",15,Quiet,690,44).rectTransform.anchoredPosition=new(-205,-386);
         }
 
         void Captain(RectTransform r)
         {
             var k=World.gear;
-            Write(r,-32,$"{World.captain}     /     {World.xp} of {World.level*70} XP     /     {World.talents} talents     /     Purchase once to own",17,Accent);
+            Label(r,Top,-132,-30,850,44,17,Accent).text=$"{World.captain}     /     {World.xp} of {World.level*70} XP     /     {World.talents} talents     /     Purchase once to own";
+            Slim(Button(r,"Weapon practice",Top,408,-29,254,PracticePage),42);
             void Item(int slot,int index,string name,int selected)
             {
                 bool owned=(World.purchased[slot]&(1<<index))!=0;
@@ -310,7 +336,7 @@ namespace Briarwatch
             Put(3,0,"Helm    "+(k.helm?"On":"Off"),()=>k.helm=!k.helm);
             Put(3,1,"Boots    "+(k.boots?"On":"Off"),()=>k.boots=!k.boots);
             Put(3,3,"Banner color",()=>World.banner=(World.banner+1)%Marches.Banners.Length);
-            Put(3,2,"Art    "+World.art,()=>World.art=Next(World.art));
+            Slim(Button(r,"Field equipment",Top,136,-250,254,()=>KitPage(true)),50);
             Write(r,-404,$"Wearing   {World.Wearing(0)}   /   {World.Wearing(1)}   /   {World.Wearing(2)}   /   {World.Wearing(3)}",15,Quiet);
         }
 

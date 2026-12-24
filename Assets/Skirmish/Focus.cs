@@ -20,8 +20,9 @@ namespace Briarwatch
         // Leave the current page: from a campaign page to the map, and from the map to the camp.
         public void Retreat()
         {
+            if(menu && menu.name=="Custom kit"){Setup();return;}
             if(World!=null && World.Marching && Charting){World.Stop();World.message="You halted.";battle.SaveWorld();WorldPage();}
-            else if(World!=null && menu && menu.name is "Conversation" or "Campaigns" or "Guide") WorldPage();
+            else if(World!=null && menu && menu.name is "Conversation" or "Campaigns" or "Guide" or "Guild" or "Forge" or "Prices" or "Warehouse" or "Proficiency" or "Promotions" or "Campaign kit") WorldPage();
             else Camp();
         }
 

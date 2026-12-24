@@ -2,6 +2,8 @@
 
 Written by Claude on 2026-12-24, at the user's request. This is a snapshot: where it disagrees with [STATUS.md](STATUS.md), trust STATUS.md. Delete it once it is out of date.
 
+**Since then**, Codex and Claude have added recovery, banking, smithing, promotion trees, field equipment and more on top of `bcec69d`. That work is committed too, and the test counts below are older. The user's decisions, the traps and the test commands still apply.
+
 You wrote version 1 and most of version 2 of this game. Claude took over on 2026-12-23. This page covers what has changed since, what the user has decided, and what could trip you up.
 
 ## Before you touch anything

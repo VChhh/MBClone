@@ -342,13 +342,13 @@ namespace Briarwatch
         // Short explanations of the campaign, one topic at a time.
         static readonly (string title,string text)[] topics={
             ("The map","Click a settlement, a banner or open ground to march there. Roads are quick; woods, hills, marshes and rivers are slow. Large companies and full wagons are slower still.\n\nYou only see what is near. Faded banners are old news. Ask in a tavern to learn more."),
-            ("The company","Soldiers cost wages and grain every day. Without grain or pay, morale falls and they leave.\n\nHow many will follow you depends on your renown, the Leadership craft, your fiefs and your rank."),
+            ("The company","Soldiers cost wages and grain every day. Without grain or pay, morale falls and they leave.\n\nWounded soldiers keep their rank and draw pay. Check the Company page for their return day.\n\nRenown, Leadership, fiefs and rank let you hire more soldiers."),
             ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
             ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
             ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you."),
             ("Taking land","Villages and towns fall to a battle in the streets. A keep has walls: bring timber for a ram, or starve the garrison first.\n\nWith enough renown, land you take becomes your fief and pays you."),
             ("Ranks and oaths","A marshal sets laws and taxes for the whole house. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nEvery house has its own story. Ask its people."),
-            ("Money and crime","Buy goods where they are local and sell them elsewhere. Workshops and caravans earn while you march.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.")
+            ("Money and crime","Buy goods where they are local and sell them elsewhere. The price book keeps your last quotes. Towns offer banking and smithing orders.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.")
         };
         void HelpPage(int topic)
         {

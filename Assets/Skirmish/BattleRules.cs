@@ -37,7 +37,22 @@ namespace Briarwatch
             NoticeLeft=1.75f;
         }
 
-        public void SelectArt(Art spell) { if(CastTime<=0) Spell=spell; }
+        public void SelectArt(Art spell)
+        {
+            if((uint)spell>4 || CastTime>0)return;
+            if(State==Phase.Ready)
+            {
+                if(!Arts.Allowed(spell,Plan.captain.MagicPower(Role.Captain)))return;
+                Plan.art=spell;
+                if(Plan.captain.field.chosen)
+                {
+                    if(Plan.captain.field.reserve==spell) Plan.captain.field.reserve=Plan.captain.field.opening;
+                    Plan.captain.field.opening=spell;
+                }
+            }
+            else if(!Player.Gear.field.Has(spell) || !Arts.Allowed(spell,Player.MagicPower))return;
+            Spell=spell;
+        }
 
         void DrivePlayer(float dt)
         {
@@ -48,11 +63,20 @@ namespace Briarwatch
             if(c.Mount && UseNearby()) {}
             else if(c.Mount && !Dummy && Plan.goal==Goal.Duel) Announce("Duel on foot");
             else if(c.Mount) ToggleMount();
-            if(c.CycleArt) {SelectArt((Art)(((int)Spell+1)%5)); Announce(Spell.ToString());}
+            if(c.CycleArt && CastTime<=0) {SelectArt(Player.Gear.field.Other(Spell)); Announce(Spell.ToString());}
             if(Player.Cooldown<=0 && !Player.Preparing && CastTime<=0)
             {
-                if(c.Sword) Player.Bow=false;
-                if(c.Bow) Player.Bow=true;
+                if(c.Sword || c.CycleWeapon)
+                {
+                    int next=Player.Bow?0:Player.NextBlade();
+                    if(c.CycleWeapon && next==0 && !Player.Bow && Player.HasLauncher)Player.Bow=true;
+                    else Player.Draw(next,Arsenal);
+                }
+                if(c.Bow)
+                {
+                    if(Player.HasLauncher)Player.Bow=true;
+                    else Announce("No ranged weapon equipped.");
+                }
             }
             bool zoom=c.Aim && Player.Bow;
             var delta=c.Pointer+c.Stick*8;
@@ -105,6 +129,7 @@ namespace Briarwatch
             if(!Player.CanAttack) return;
             if(c.Fire)
             {
+                if(!Player.Gear.field.Has(Spell) || !Arts.Allowed(Spell,Player.MagicPower))return;
                 int cost=Arts.Cost(Spell);
                 if(SpellDelay>0 || Mana<cost) {Announce("Recovering");return;}
                 if(Spell==Art.Starbolt) { CastTime=1.15f; cues.Charge(); }
@@ -134,6 +159,7 @@ namespace Briarwatch
 
         void Cast(Fighter caster,Art art,Vector3 target)
         {
+            if(!caster.Gear.field.Has(art) || !Arts.Allowed(art,caster.MagicPower))return;
             if(caster==Player)
             {
                 Mana-=Arts.Cost(art);
@@ -186,11 +212,11 @@ namespace Briarwatch
         void Melee(Fighter unit,Fighter target,Zone where)
         {
             var type=unit.Cut==Line.Thrust ? Wound.Pierce : unit.Tool.wound;
-            Damage(unit,target,Armory.Force(unit,target),type,where,unit.Cut);
+            Damage(unit,target,Armory.Force(unit,target),type,where,unit.Cut,(int)unit.Gear.weapon);
         }
 
         public void Damage(Fighter attacker,Fighter target,int amount,Wound kind=Wound.Cut,
-            Zone zone=Zone.Torso,Line? incoming=null)
+            Zone zone=Zone.Torso,Line? incoming=null,int track=-1,bool distant=false)
         {
             if(!Playing || InTown || !target.Present || attacker==target ||
                 (target.Team==attacker.Team && !Plan.friendlyFire)) return;
@@ -206,6 +232,8 @@ namespace Briarwatch
                 projectiles.Burst(target.Position+Vector3.up,.8f);
                 return;
             }
+            bool practising=OnExpedition && attacker==Player && target.Team==Company.Raider && (uint)track<Marches.WeaponCount;
+            if(practising) amount+=World.Proficiency(track);
             if(target==Player) amount=Mathf.Max(1,Mathf.RoundToInt(amount*Plan.harm));
             // Battlements cover the archers who stand on them.
             if(target.Perched) amount=Mathf.CeilToInt(amount*.3f);
@@ -231,6 +259,8 @@ namespace Briarwatch
             {
                 HitMarker=.22f;
                 DamageDealt+=taken;
+                if(practising && World.Practise(track,taken,distant))
+                    Announce(Marches.WeaponName(track)+"   /   Rank "+World.Proficiency(track));
                 if(!target.Alive && target.Team!=Player.Team)
                 {
                     Kills++;
@@ -272,7 +302,7 @@ namespace Briarwatch
                 }
                 else
                 {
-                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?7:2)),lance?Wound.Pierce:Wound.Blunt);
+                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?(int)Weapon.Pike:-1);
                     victim.Stun(.62f,true);
                 }
                 break;
@@ -328,6 +358,10 @@ namespace Briarwatch
 
     public static class Arts
     {
+        public static int Required(Art art)=>art switch {
+            Art.Ember or Art.Rally=>1,Art.Rime or Art.Mend=>2,Art.Starbolt=>3,_=>int.MaxValue
+        };
+        public static bool Allowed(Art art,int power)=>(uint)art<=4 && Required(art)<=power;
         public static int Cost(Art art) => art switch {
             Art.Ember=>35,Art.Rime=>25,Art.Mend=>40,Art.Rally=>30,_=>50
         };

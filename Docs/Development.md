@@ -18,3 +18,7 @@ Single-player only. No firearms. Starbolt has a 1.15 second preparation and a fi
 Navigation uses a local, runtime Unity NavMesh for routing around obstacles, with character movement projected onto the sampled terrain. The open pass uses direct steering.
 
 Campaign saves use three separate JSON slots under the Unity persistent data folder. The game records the previous save as a backup. A quick battle never awards campaign loot. Leaving an expedition counts as a defeat.
+
+## 24 December 2026
+
+The [reference comparison](ReferenceComparison.md) records what changed after the open-map release and which larger gaps remain. The town screens reuse the existing campaign slots and English and Chinese interface. The formation changes use the existing order controls. The player build remains untouched.

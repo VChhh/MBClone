@@ -27,6 +27,7 @@ namespace Briarwatch
         public IReadOnlyList<Bind> Binds=>binds;
         public Vector2 Move, Stick, Pointer;
         public bool Attack, Aim, Sprint, Mount, Order, Sword, Bow, Fire, Heavy, Start, Pause, Restart, Train, Back;
+        public bool CycleWeapon;
         public bool Held, Dodge, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, FireOrder, RideOrder;
         public int Command=-1;
         public bool Touch = Application.isMobilePlatform;
@@ -219,7 +220,7 @@ namespace Briarwatch
         {
             Pointer = Vector2.zero;
             Command=-1;
-            Dodge=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=FireOrder=RideOrder=false;
+            CycleWeapon=Dodge=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=FireOrder=RideOrder=false;
             Attack = Mount = Order = Sword = Bow = Fire = Heavy = Start = Pause = Restart = Train = Back = false;
         }
 

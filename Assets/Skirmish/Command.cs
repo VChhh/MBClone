@@ -121,25 +121,52 @@ namespace Briarwatch
             return p;
         }
 
-        public void Issue(Group group,Order instruction,Vector3 point)
+        // A charge through empty ground is always unrestricted. Sight and cover
+        // determine which division the captain can point out to the company.
+        public Group AimDivision(Ray sightline)
+        {
+            sightline.origin=sightline.GetPoint(Mathf.Max(0,Vector3.Dot(Player.Chest-sightline.origin,sightline.direction)));
+            Group target=Group.All;
+            float nearest=float.PositiveInfinity;
+            foreach(var u in units)
+            {
+                if(u.Team!=Company.Raider || !u.Present || (u.Position-Player.Position).sqrMagnitude>Sight*Sight) continue;
+                float height=u.Mounted?2.8f:2;
+                var bounds=new Bounds(u.Position+Vector3.up*(height*.5f),new Vector3(1.45f,height,1.45f));
+                if(Vector3.Dot(bounds.center-sightline.origin,sightline.direction)<=0)continue;
+                if(!bounds.IntersectRay(sightline,out float depth) || depth>=nearest || Field.Blocked(sightline.origin,u.Chest)) continue;
+                nearest=depth;target=u.Division;
+            }
+            return target;
+        }
+
+        public void Issue(Group group,Order instruction,Vector3 point,Group target=Group.All)
         {
             foreach(var o in troopOrders)
             {
                 if(group!=Group.All && o!=Orders(group)) continue;
                 o.Order=instruction;
+                o.Priority=instruction==Order.Charge?target:Group.All;
                 o.Point=Field.Clamp(point);
                 o.Forward=chase.Heading*Vector3.forward;
                 if(instruction==Order.Advance) o.Point=Field.Clamp(o.Point+o.Forward*6);
                 if(instruction==Order.Withdraw) o.Point=Field.Clamp(o.Point-o.Forward*6);
             }
             Regroup=Orders(Group.All).Order==Order.Follow;
-            Announce(group+"   /   "+instruction);
+            foreach(var unit in units)
+                if(unit.Team==Company.Guard && (group==Group.All || unit.Division==group) && unit.Brain!=null)
+                    unit.Brain.Think=unit.Brain.Repath=0;
+            Announce(group+"   /   "+instruction+(Orders(group).Priority==Group.All?"":"   /   "+target));
             cues.Play("Horn",.3f);
         }
 
         void UpdateCommand(float dt)
         {
             NoticeLeft-=dt;
+            int present=0;
+            foreach(var u in units) if(u.Present && u.Team==Company.Raider) present|=1<<(int)u.Division;
+            foreach(var d in troopOrders)
+                if(d.Priority!=Group.All && (present&(1<<(int)d.Priority))==0) d.Priority=Group.All;
             var c=Controls;
             if(c.Tactics) Tactical=!Tactical;
             if(c.GroupNext) {Selected=(Group)(((int)Selected+1)%5); Announce(Selected.ToString());}
@@ -154,12 +181,12 @@ namespace Briarwatch
                     var terrain=Terrain.activeTerrain.GetComponent<TerrainCollider>();
                     point=terrain.Raycast(ray,out var h,90) ? h.point : ray.GetPoint(32);
                 }
-                Issue(Selected,order,point);
+                Issue(Selected,order,point,order==Order.Charge?AimDivision(ray):Group.All);
             }
             if(c.Formation || c.Spacing || c.FireOrder || c.RideOrder)
             {
                 var d=Orders(Selected);
-                Rank next=(Rank)(((int)d.Shape+1)%4);
+                Rank next=d.Shape==Rank.Shieldwall?Rank.Line:d.Shape+1;
                 float gap=d.Gap>2 ? 1.1f : d.Gap<1.5f ? 1.65f:2.6f;
                 bool hold=!d.HoldFire, walk=!d.OnFoot;
                 foreach(var o in troopOrders)
@@ -171,7 +198,7 @@ namespace Briarwatch
                     if(c.RideOrder)o.OnFoot=walk;
                 }
                 Announce(c.FireOrder ? hold?"Hold fire":"Fire at will" : c.RideOrder ?
-                    walk?"Dismount":"Remount" : $"{Selected}   /   {d.Shape}   /   {d.Gap:0.0} m");
+                    walk?"Dismount":"Remount" : $"{Selected}   /   {d.Shape}   /   {d.Interval:0.0} m");
             }
             Direct(dt);
         }
@@ -195,9 +222,33 @@ namespace Briarwatch
             ai.ThinkAbout(u,this,dt);
             var enemy=u.Target;
             if(u.Climbing){u.Move(Vector3.zero,Vector3.zero,dt,Field);return;}
-            if(u.Perched){HoldRampart(u,enemy,dt);return;}
+
             bool allied=u.Team==Company.Guard, storming=Plan.Walled && u.Team==Stormers, led=allied || Commanded;
             var order=allied?Orders(u.Division):foeOrders[(int)u.Division];
+            bool holdFire=allied && order.HoldFire;
+            if(ai.Charging>0)
+            {
+                if(!enemy || u.Flash>0 || u.Stagger>0 || holdFire || ai.Fleeing || order.Order==Order.Retreat ||
+                   Field.Blocked(u.Chest,enemy.Chest))
+                {
+                    ai.Charging=0;ai.Magic=1;
+                }
+                else
+                {
+                    // Stand still, shield down, and keep facing the target until the bolt flies.
+                    u.Blocking=false;
+                    u.Move(Vector3.zero,Vector3.ProjectOnPlane(enemy.Position-u.Position,Vector3.up).normalized,dt,Field);
+                    ai.Charging=Mathf.Max(0,ai.Charging-dt);
+                    if(ai.Charging==0) Cast(u,Art.Starbolt,enemy.Chest);
+                    return;
+                }
+            }
+            if(u.Perched)
+            {
+                if(u.Shots>0){if(!holdFire) HoldRampart(u,enemy,dt);return;}
+                u.Descend(Field.Ladders[u.Position.x<Field.Center.x?0:1].landing+Vector3.forward);
+                u.Bow=false;
+            }
             if(allied && u.Ride!=null && u.Ride.Alive && order.OnFoot==u.Mounted)
             {
                 if(u.Mounted) {u.Mount(false);u.Ride.Root.position=Field.Clamp(u.Position+Vector3.right*1.3f);}
@@ -226,9 +277,13 @@ namespace Briarwatch
             bool ordered=false;
             bool behindWall=enemy && Field.Blocked(u.Chest,enemy.Chest);
             bool guardGate=Field.GateHP>0 && !storming && behindWall;
-            bool shouldShoot=(u.Job is Role.Archer or Role.Mage) && distance>3.1f &&
-                (!allied || !order.HoldFire) && !behindWall;
-            if(u.Swing<=0) u.Bow=shouldShoot;
+            bool shouldShoot=(u.Shots>0 || u.Job==Role.Mage && u.Gear.field.Offensive) &&
+                distance>3.1f && !holdFire && !behindWall;
+            if(u.Swing<=0)
+            {
+                u.Bow=shouldShoot && u.Shots>0;
+                if(!shouldShoot && enemy && u.CanAttack)ChooseBlade(u,enemy);
+            }
             if(led && order.Order!=Order.Charge && !engage)
             {
                 destination=order.Order==Order.Follow ? Player.Position : order.Point;
@@ -254,7 +309,8 @@ namespace Briarwatch
                     if(u.CanAttack) u.StartSwing();
                 }
             }
-            else if((Plan.goal is Goal.Control or Goal.Siege or Goal.Defend or Goal.Hold) && !engage &&
+            else if((!allied || order.Priority==Group.All || !enemy || enemy.Division!=order.Priority) &&
+                (Plan.goal is Goal.Control or Goal.Siege or Goal.Defend or Goal.Hold) && !engage &&
                 (!shouldShoot || !enemy || distance>19) && (!Plan.Walled || storming || distance>9) && (u.Slot%2==0 || !enemy))
             {
                 destination=Field.Objective+Vector3.right*(u.Slot%5-2);
@@ -270,18 +326,7 @@ namespace Briarwatch
                 destination+=Vector3.Cross(Vector3.up,face)*ai.Flank*2.6f;
                 intent="Envelop";
             }
-            if(u.Job==Role.Mage && ai.Magic<=0 && u.CanAttack && (!allied || !order.HoldFire))
-            {
-                bool heal=false;
-                foreach(var friend in units)
-                    if(friend.Present && friend.Team==u.Team && friend.Health<friend.MaxHealth*.45f &&
-                       (friend.Position-u.Position).sqrMagnitude<70){heal=true;break;}
-                if(heal || enemy && !behindWall && distance<23)
-                {
-                    Cast(u,heal?Art.Mend:ai.StrikeIndex++%2==0?Art.Rime:Art.Ember,heal?u.Chest:enemy.Chest);
-                    ai.Magic=6;
-                }
-            }
+            if(!holdFire && SoldierSpell(u,enemy,behindWall,distance) && ai.Charging>0)return;
             float range=shouldShoot?Mathf.Min(19,Sight):u.Reach*.76f;
             float speed=u.Mounted?9+u.Gear.riding*.67f:ordered?3.9f:2.7f;
             float remain=Vector3.Distance(destination,u.Position);
@@ -300,12 +345,24 @@ namespace Briarwatch
             u.Blocking=ai.Defend>0 && !u.Bow && !u.WindingUp && u.Stagger<=0;
             if(enemy && enemy.Mounted && u.Gear.weapon==Weapon.Pike && distance<5 && distance>2.35f)
                 u.Blocking=true;
-            AvoidCrowd(u,ref v);
+            bool wall=allied && order.Shape==Rank.Shieldwall && !u.Mounted &&
+                order.Order is Order.Hold or Order.Advance or Order.Withdraw or Order.Follow;
+            if(wall && !engage)
+            {
+                v=Vector3.ClampMagnitude(v,2.5f);
+                if(u.ShieldUp && u.Cooldown<=0 && u.Stagger<=0)
+                {
+                    u.Blocking=true;
+                    face=behindWall?order.Forward:toward.normalized;
+                }
+            }
+            AvoidCrowd(u,ref v,wall?1.05f:1.52f);
             u.Move(u.WindingUp && !u.Mounted ? Vector3.zero : v,face,dt,Field);
             if(!enemy || !u.CanAttack || distance>range+.34f || behindWall || guardGate) return;
-            if(u.Bow)
+            if(shouldShoot)
             {
-                if(u.Job==Role.Mage) return;
+                if(u.Shots<=0)return;
+                u.Shots--;
                 projectiles.Launch(u,enemy.Chest+enemy.Motion*(distance/40),false);
                 cues.Play("Bow",u.Position,.35f);
                 u.Shoot(u.Gear.ranged switch {Launcher.Crossbow=>3.15f,Launcher.Javelin=>2.65f,_=>2.35f});
@@ -318,6 +375,51 @@ namespace Briarwatch
             }
         }
 
+        // Choose a pike for a charge and a shield-compatible arm for close foot combat.
+        void ChooseBlade(Fighter u,Fighter enemy)
+        {
+            if(u.MeleeSlot==0 && u.NextBlade()==0)return;
+            bool charge=u.Mounted || enemy.Mounted;
+            int slot=0;
+            int Score(Weapon weapon)=>charge?(weapon==Weapon.Pike?2:0):
+                u.Shield>0 && u.Gear.field.Count(Carry.Shield)>0 && Arsenal.weapons[(int)weapon].shield?1:0;
+            int best=Score(u.Primary);
+            for(int i=1;i<FieldKit.Slots;i++)
+            {
+                var item=u.Gear.field[i];
+                if(item<Carry.Sword)continue;
+                int score=Score(FieldKit.Melee(item));
+                if(score>best){best=score;slot=i;}
+            }
+            if(u.MeleeSlot!=slot)u.Draw(slot,Arsenal);
+        }
+
+        bool SoldierSpell(Fighter u,Fighter enemy,bool blocked,float distance)
+        {
+            var kit=u.Gear.field;
+            var ai=u.Brain;
+            if(!kit.casting || ai.Magic>0 || !u.CanAttack)return false;
+            Art? choice=null;
+            if(kit.Has(Art.Mend))
+                foreach(var friend in units)
+                    if(friend.Present && friend.Team==u.Team && friend.Health<friend.MaxHealth*.45f &&
+                        (friend.Position-u.Position).sqrMagnitude<81){choice=Art.Mend;break;}
+            if(!choice.HasValue && enemy && !blocked && distance<23)
+            {
+                var next=ai.UseReserve?kit.reserve:kit.opening;
+                bool Ready(Art art)=>FieldKit.Attack(art) || art==Art.Rally && u.Haste<=0;
+                if(Ready(next))choice=next;
+                else if(Ready(kit.Other(next)))choice=kit.Other(next);
+            }
+            if(!choice.HasValue)return false;
+            Art art=choice.Value;
+            ai.UseReserve=art==kit.opening;
+            ai.Magic=u.Job==Role.Mage?6:14;
+            if(art==Art.Starbolt){ai.Charging=1.15f;return true;}
+            Cast(u,art,FieldKit.Attack(art)?enemy.Chest:u.Chest);
+            return true;
+        }
+
         void HoldRampart(Fighter u,Fighter enemy,float dt)
         {
             if(!enemy) return;
@@ -325,6 +427,8 @@ namespace Briarwatch
             u.Bow=true;
             u.Move(Vector3.zero,toward,dt,Field);
             if(!u.CanAttack || toward.magnitude>Mathf.Min(26,Sight+4) || Field.Blocked(u.Chest,enemy.Chest)) return;
+            if(SoldierSpell(u,enemy,false,toward.magnitude))return;
+            u.Shots--;
             projectiles.Launch(u,enemy.Chest+enemy.Motion*(toward.magnitude/40),false);
             cues.Play("Bow",u.Position,.35f);
             u.Shoot(2.35f);
@@ -347,7 +451,7 @@ namespace Briarwatch
             }
         }
 
-        void AvoidCrowd(Fighter unit,ref Vector3 velocity)
+        void AvoidCrowd(Fighter unit,ref Vector3 velocity,float interval)
         {
             var p=unit.Position;
             var centre=Cell(p);
@@ -359,9 +463,9 @@ namespace Briarwatch
                     {
                         if(unit==mate || mate.Team!=unit.Team || !mate.Present) continue;
                         Vector3 offset=p-mate.Position;
-                        if(offset.sqrMagnitude>=2.3f) continue;
+                        if(offset.sqrMagnitude>=Mathf.Min(2.3f,interval*interval)) continue;
                         offset.y=0;
-                        velocity+=offset.normalized*((1.52f-offset.magnitude)*3);
+                        velocity+=offset.normalized*((interval-offset.magnitude)*3);
                     }
                 }
         }

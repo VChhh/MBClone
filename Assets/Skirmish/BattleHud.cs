@@ -12,7 +12,7 @@ namespace Briarwatch
     {
         readonly Skirmish battle;
         readonly Camera camera;
-        readonly RectTransform safe, play;
+        readonly RectTransform safe, play, markerLayer;
         readonly Font font;
         readonly Image health, mana, hurt;
         readonly Text counts, status, prompt, hp, crosshair, goal;
@@ -41,6 +41,7 @@ namespace Briarwatch
             safe = Stretch(canvas.transform,"Safe area");
             play = Stretch(safe,"In battle");
             hurt = Image(Stretch(play,"Incoming hit"),"C8482800");
+            markerLayer=Stretch(play,"Unit markers");
             var banner = Box(play,Top,0,-46,438,68,Panel);
             counts = Label(banner,Middle,0,12,424,26,18,Cream);
             goal = Label(banner,Middle,0,-14,426,24,15,Accent);
@@ -160,7 +161,7 @@ namespace Briarwatch
                 foreach (var unit in battle.Units)
                 {
                     if (unit == battle.Player || markers.ContainsKey(unit)) continue;
-                    var rect = Box(play,Middle,0,0,57,7,Panel);
+                    var rect = Box(markerLayer,Middle,0,0,57,7,Panel);
                     markers[unit] = (rect,Bar(rect,0,0,53,4,unit.Team==Company.Guard ? "47DDCE" : "FF694B"));
                     if (unit.Title == null) continue;
                     var name = Label(rect,Middle,0,14,150,20,13,unit.Lord>=0 ? Accent : Cream);
@@ -194,11 +195,7 @@ namespace Briarwatch
             Button(play,"Heavy",bottomRight,-231,178,126,()=>c.Heavy=true);
             Button(play,"Fire",bottomRight,-92,244,126,()=>c.Fire=true);
             Button(play,"Guard / Aim",bottomRight,-231,244,126,()=>c.Aim=!c.Aim);
-            Button(play,"Weapon",bottomRight,-92,310,126,()=>
-            {
-                if (battle.Player.Bow) c.Sword=true;
-                else c.Bow=true;
-            });
+            Button(play,"Weapon",bottomRight,-92,310,126,()=>c.CycleWeapon=true);
             Button(play,"Art",bottomRight,-231,310,126,()=>c.CycleArt=true);
             Button(play,"Dodge",bottomRight,-92,376,126,()=>c.Dodge=true);
             Button(play,"Ride",bottomLeft,96,368,128,()=>c.Mount=true);
@@ -255,8 +252,8 @@ namespace Briarwatch
                 player.Bow ? player.Gear.ranged.ToString() : player.Tool.name;
             string spell=battle.CastTime>0 ? $"Focus {battle.CastTime:0.0}s" : battle.SpellDelay>0 ?
                 $"{battle.SpellDelay:0.0}s" : $"{Arts.Cost(battle.Spell)} MP";
-            status.text=$"{stance}   /   {(player.Bow?battle.Ammo+" left":player.ShieldUp?"Shield  "+player.Shield:"Two hands")}\n"+
-                $"{battle.Spell}    /    {spell}\n"+ (player.Mounted ? $"Horse  {battle.Horse.Health}" : "On foot") +
+            status.text=$"{stance}   /   {(player.Bow?battle.Ammo+" left":player.ShieldUp?"Shield  "+player.Shield:player.Tool.shield?"No shield":"Two hands")}\n"+
+                $"{battle.Spell}    /    {spell}    /    {player.Gear.field.Other(battle.Spell)}\n"+ (player.Mounted ? $"Horse  {battle.Horse.Health}" : "On foot") +
                 (battle.Dummy?"":"   /   "+battle.Orders(battle.Selected).Order);
             RefreshMap();
             crosshair.text = battle.Leaderless ? "" : battle.HitMarker > 0 ? "X" : "+";

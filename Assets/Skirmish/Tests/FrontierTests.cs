@@ -57,6 +57,26 @@ namespace Briarwatch.Tests
             var w=game.World;
             IEnumerator Shot(string name){yield return null;yield return null;Capture(name);}
             yield return Shot("map-first");
+            w.wounded.Add(new Patient{kind=1,tier=0,returns=w.day+2});
+            Press("Company");yield return Shot("wounded");
+            Press("Promotion tree   /   Infantry");yield return Shot("promotion-tree");Press("Back");
+            Press("Field equipment");yield return Shot("equipment");
+            Press("Infantry");Press("Rank   /   ");Press("Spell 2");yield return Shot("veteran-arts");
+            Press("Back");Press("Captain");Press("Weapon practice");
+            yield return Shot("practice-ranks");
+            Press("Back");Press("Market");
+            yield return Shot("market-counters");
+            Press("Guild bank");
+            yield return Shot("guild");
+            Press("Back");Press("Forge");
+            yield return Shot("forge");
+            Press("Back");Press("Price book");
+            yield return Shot("price-book");
+            Press("Back");
+            w.crowns=360;w.cargo[4]=2;
+            Press("Weavery");Press("Warehouse");
+            yield return Shot("warehouse");
+            Press("Back");Press("Marches");
             w.quietUntil=99;w.learned=Lesson.All;
             for(int i=0;i<6;i++){w.cargo[0]=9;w.crowns=400;w.Rest();}
             w.scout=true;w.healer=true;w.bond[0]=1;w.explored[0]=w.explored[4]=w.explored[7]=1;w.explored[6]=2;
@@ -98,6 +118,10 @@ namespace Briarwatch.Tests
             game.Begin(false);Tick(150);
             game.Player.transform.position=game.Units.First(u=>u.Lord==1).Position-game.Player.transform.forward*3;Physics.SyncTransforms();Tick(5);
             yield return Shot("lord-field");
+            game.Issue(Group.All,Order.Charge,game.Player.Position,Group.Bows);
+            game.Controls.Tactics=true;Tick(1);
+            yield return Shot("priority");
+            game.Controls.Tactics=true;Tick(1);
             game.Damage(game.Units.First(u=>u.Team==Company.Raider),game.Player,9999);Tick(240);
             yield return Shot("leaderless");
             int language=Options.Language;
@@ -105,6 +129,18 @@ namespace Briarwatch.Tests
             yield return Reload();
             game.ChooseSlot(3);game.World.begun=true;Press("Campaign");
             yield return Shot("zh-map-large");
+            Press("Market");yield return Shot("zh-village-market");
+            // The oath scene saves the company in Reed Ford. Use a fresh slot at
+            // Saltmere for town services so the village cannot expose them.
+            Assert.IsNull(GameObject.Find("Guild bank"));
+            game.ChooseSlot(2);game.World.begun=true;
+            Press("Market");Press("Guild bank");yield return Shot("zh-bank-large");
+            Press("Back");Press("Forge");yield return Shot("zh-forge-large");
+            Press("Back");Press("Captain");Press("Weapon practice");yield return Shot("zh-practice-large");
+            Press("Back");Press("Company");Press("Promotion tree   /   Archers");
+            yield return Shot("zh-promotions-large");Press("Back");Press("Field equipment");
+            yield return Shot("zh-equipment-large");Press("Mages");Press("Spell 1");
+            yield return Shot("zh-arts-large");Press("Back");Press("Marches");
             Press("Help");
             yield return Shot("zh-help-large");
             Options.Language=language;Options.Text=1;Words.Choose(language);
@@ -602,12 +638,15 @@ namespace Briarwatch.Tests
                 void Cut<T>(ref T[] a,int n)=>Array.Resize(ref a,n);
                 Cut(ref w.places,9);Cut(ref w.standing,9);Cut(ref w.fief,9);Cut(ref w.grant,9);Cut(ref w.governor,9);
                 Cut(ref w.works,9);Cut(ref w.rising,9);Cut(ref w.ready,9);Cut(ref w.shops,9);Cut(ref w.glut,54);
+                Cut(ref w.marketDays,9);Cut(ref w.quotes,54);Cut(ref w.supplied,9);Cut(ref w.stores,54);Cut(ref w.processGoods,9);
                 foreach(var l in w.lords) l.At=Vector2.zero;
                 w.bands.Clear();
                 Chronicle.Save(file,w);
                 var loaded=Chronicle.Read(file);
                 Assert.AreEqual(777,loaded.crowns);
                 Assert.AreEqual(Marches.Sites,loaded.places.Length);
+                Assert.AreEqual(Marches.Sites*Marches.Goods,loaded.stores.Length);
+                Assert.AreEqual(Marches.Sites*Marches.Goods,loaded.quotes.Length);
                 Assert.AreEqual("Hollin",loaded.places[14].name);
                 Assert.AreEqual(House.Tide,loaded.places[5].owner);
                 Assert.IsTrue(loaded.fief[5]);

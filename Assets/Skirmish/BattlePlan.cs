@@ -94,6 +94,8 @@ namespace Briarwatch
             goal=Known(goal);region=Known(region);difficulty=Known(difficulty);art=Known(art);hour=Known(hour);weather=Known(weather);
             allied=Known(allied);opposing=Known(opposing);
             captain.Check();
+            captain.field=captain.field.Resolve(Role.Captain,captain.weapon,captain.MagicPower(Role.Captain),art);
+            art=captain.field.opening;
             if(formation?.Length!=4 || Array.Exists(formation,f=>f==null)) formation=CompanySetup.Standard();
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
             friends.Resize(49); enemies.Resize(50);

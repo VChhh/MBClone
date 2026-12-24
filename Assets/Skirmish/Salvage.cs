@@ -45,7 +45,8 @@ namespace Briarwatch
         void LeaveBehind(Fighter fallen)
         {
             if(Plan.goal==Goal.Duel || fallen.Perched || fallen.Job is not (Role.Infantry or Role.Archer or Role.Cavalry)) return;
-            Leave(fallen.Job==Role.Archer?new Drop{Arrows=5}:new Drop{Arm=fallen.Gear.weapon,Grade=fallen.Gear.weaponGrade},fallen.Position);
+            Leave(fallen.Shots>0?new Drop{Arrows=Mathf.Min(5,fallen.Shots)}:
+                new Drop{Arm=fallen.Gear.weapon,Grade=fallen.Gear.weaponGrade},fallen.Position);
         }
 
         // An arrow of the captain's that hit nobody can be used again.
@@ -86,7 +87,7 @@ namespace Briarwatch
             if(!NearestIsWeapon || !Player.CanAttack) return false;
             var found=weaponNear;
             var kit=Player.Gear.Copy();
-            var old=new Drop{Arm=kit.weapon,Grade=kit.weaponGrade};
+            var old=new Drop{Arm=Player.Primary,Grade=Player.PrimaryGrade};
             kit.weapon=found.Arm;kit.weaponGrade=found.Grade;
             Destroy(found.Root.gameObject);
             drops.Remove(found);

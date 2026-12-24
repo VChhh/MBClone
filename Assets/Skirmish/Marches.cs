@@ -48,8 +48,6 @@ namespace Briarwatch
         public string LandHere=>LandAt(Spot) switch {Land.Road=>"On the road",Land.Wood=>"Woods",Land.Hill=>"Hills",Land.Marsh=>"Marsh",Land.Water=>"At the ford",_=>"Open country"};
         public Weather Sky=>((day/2*5+here*3)%9) switch {1 or 6=>here==8?Weather.Snow:Weather.Rain,4=>Weather.Fog,_=>Weather.Clear};
         public Hour Clock=>(Hour)(day%3);
-        public int Size=>troops.Total+1;
-        public int Wages=>Mathf.Max(1,troops.Total/2+troops.riders+troops.mystics);
         public bool Home=>!afield && Site.owner==side;
         public bool Safe=>!Hostile(Site.owner);
         public int Holds
@@ -76,6 +74,7 @@ namespace Briarwatch
                 message="Low morale. A soldier left to find food.";
             }
             crowns+=Income-Wages;
+            ProcessStock();
             if(crowns<0)
             {
                 crowns=0;
@@ -87,7 +86,9 @@ namespace Briarwatch
         void Advance()
         {
             day++;vow=null;
+            Recover();
             if(!away) Upkeep();
+            SettleAccounts();
             foreach(var p in places)
             {
                 p.stock=Mathf.Min(12,p.stock+1);
@@ -149,6 +150,7 @@ namespace Briarwatch
                 glut[here*6+item]=Mathf.Min(16,glut[here*6+item]+1);
                 message="Sold "+(TradeGood)item+".";
             }
+            NotePrices();
         }
 
         public void Hire(int kind)
@@ -165,8 +167,9 @@ namespace Briarwatch
 
         public void Promote(int kind)
         {
+            if(kind is <1 or >3)return;
             int from=kind==3?1:0;
-            if(drill<1 || troops[from]==0){message="Requires one training point and a lower-tier soldier.";return;}
+            if(drill<1 || troops.Recruits(from)==0){message="Requires one training point and a lower-tier soldier.";return;}
             if(!Pay(10))return;
             drill--;troops[from]--;troops[kind]++;message="Promotion complete.";
         }
@@ -223,10 +226,12 @@ namespace Briarwatch
 
         public void Equip(int slot,int index)
         {
+            if((uint)slot>2 || (uint)index>=(slot==1?3:4))return;
+            if(pack.Count>=PackSize && ReturnsToPack(gear,slot,true)){message="Make room in your pack first.";return;}
             int flag=1<<index;
             if((purchased[slot]&flag)==0 && !Pay(25+index*15))return;
             purchased[slot]|=flag;
-            Unload(gear,slot,true);
+            ReturnGear(gear,slot,true);
             Wear(gear,new Item(slot,index,Grade.Plain));
             message="Equipment changed.";
         }
@@ -268,6 +273,7 @@ namespace Briarwatch
             plan.deploy=drilled && op!=Operation.Bout;plan.formation=formation;plan.friendlyFire=false;plan.manualBlock=false;
             plan.arena=op==Operation.Bout;
             plan.captain=gear.Copy();
+            plan.art=art;
             if(scout){plan.captain.skill+=2;plan.captain.riding+=2;}
             if(sage)plan.captain.focus+=3;
             plan.friends=op==Operation.Lair?Detachment(8,false):op==Operation.Rescue?Detachment(4,false):troops.Copy();
@@ -310,21 +316,7 @@ namespace Briarwatch
         {
             if(op==Operation.Bout){Medal(won,Mathf.Min(3,kills));return;}
             morale=Mathf.Clamp(morale+(won?12:-15),0,100);
-            int rescued=(healer?1:0)+craft[2],others=0;
-            for(int i=0;i<4;i++)
-            {
-                int dead=losses[i];
-                if(aid!=null && aid[i]>0)
-                {
-                    int mine=Mathf.RoundToInt(dead*(float)troops[i]/(troops[i]+aid[i]));
-                    others+=dead-mine;
-                    dead=mine;
-                }
-                int saved=Mathf.Min(rescued,dead);
-                rescued-=saved;dead-=saved;
-                troops[i]=Mathf.Max(0,troops[i]-dead);
-            }
-            Mourn(others);
+            int patients=Casualties(losses,op);
             int beaten=foe,fame=0;
             if(won)
             {
@@ -382,6 +374,7 @@ namespace Briarwatch
                 if(duty>=0) Cleared();
             }
             if(fell && won) message+="   /   You were carried from the field";
+            if(patients>0 && wounded.Count>0) message+=$"   /   Wounded {patients}";
             string outcome=message;
             Advance();
             if(foe<0 && !sortie) message=outcome;

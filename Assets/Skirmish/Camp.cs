@@ -135,7 +135,7 @@ namespace Briarwatch
             Pick(kit,2,"Ranged    /    "+hero.ranged,()=>hero.ranged=Next(hero.ranged));
             Pick(kit,3,"Armor    /    "+hero.mail,()=>hero.mail=Next(hero.mail));
             Pick(kit,4,"Crest    /    "+new[]{"Sun","Ivory","Night"}[hero.crest],()=>hero.crest=(hero.crest+1)%3);
-            Pick(kit,5,"Opening art    /    "+battle.Spell,()=>{battle.SelectArt(Next(battle.Spell));plan.art=battle.Spell;});
+            Button(kit,"Field equipment",Top,0,-398,322,()=>KitPage(false));
             Button(panel,"Camp",Top,-498,-612,130,()=>{plan.Store();Camp();});
             Button(panel,"12 vs 12",Top,-352,-612,142,()=>Preset(6,3,1,1));
             Button(panel,"50 vs 50",Top,-194,-612,142,()=>Preset(27,12,6,4));
@@ -175,15 +175,21 @@ namespace Briarwatch
                 dot.anchoredPosition=new Vector2(4.7f*p.x,4.7f*p.z-163);
             }
             if(battle.Plan.goal is Goal.Siege or Goal.Hold or Goal.Control or Goal.Defend) Dot(battle.Field.Objective,Accent,19);
-            foreach(var u in battle.Units)
-                if(u.Present) Dot(u.Position,u==battle.Player?Cream:u.Cloth,u==battle.Player?14:8);
             var d=battle.Orders(battle.Selected);
+            foreach(var u in battle.Units)
+            {
+                if(!u.Present) continue;
+                bool marked=u.Team==Company.Raider && d.Priority==u.Division;
+                if(marked) Dot(u.Position,Accent,15);
+                Dot(u.Position,u==battle.Player?Cream:u.Cloth,u==battle.Player?14:8);
+            }
             if(d.Order is Order.Hold or Order.Advance or Order.Withdraw) Dot(d.Point,Accent,11);
             for(int i=n;i<dots.Count;i++) dots[i].gameObject.SetActive(false);
             string K(string id)=>battle.Controls.Name(id);
-            orderText.text=$"{battle.Selected}  /  {d.Order}  /  {d.Shape}  /  {d.Gap:0.0}m\n"+
+            orderText.text=$"{battle.Selected}  /  {d.Order}  /  {d.Shape}  /  {d.Interval:0.0}m\n"+
                 $"{K("Cohort")}  Group     {K("Ranks")}  Shape     {K("Gap")}  Spacing\n{K("Order0")}  Charge    {K("Order1")}  Follow    {K("Order2")}  Hold here\n{K("Order3")}  Advance    {K("Order4")}  Back    {K("Order5")}  Retreat\n{K("Volley")}  Fire control      {K("Saddle")}  Mounts\n"+
-                (d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan;
+                (d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan+"\n"+
+                (d.Priority==Group.All?"Aim at a division to charge it":"Target   /   "+d.Priority);
         }
     }
 }

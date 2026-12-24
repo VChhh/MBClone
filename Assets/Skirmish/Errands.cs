@@ -66,6 +66,7 @@ namespace Briarwatch
 
         void Arrive()
         {
+            NotePrices();
             if(here==courier)
             {
                 courier=-1;crowns+=90;Gain(55);message="Dispatch delivered. Earned 90 crowns and 55 XP.";
@@ -146,11 +147,11 @@ namespace Briarwatch
             message=$"The carpenters started on the {e.ToString().ToLowerInvariant()}. It takes {makingLeft} days.";
         }
         public Engines Siegeworks=>engines|(side==House.Tide && chapter>=4?Engines.Ram:0);
-        public bool WouldYield=>Besieging && campDays>=2 && (Site.troops<=3 || Site.troops*5<=Size);
+        public bool WouldYield=>Besieging && campDays>=2 && (Site.troops<=3 || Site.troops*5<=ReadyCount);
         public void Demand()
         {
             if(!Besieging) return;
-            if(!WouldYield){message=Site.troops>3 && Site.troops*5>Size?"They laughed from the wall. There are still too many of them.":"They want two days to think about it.";return;}
+            if(!WouldYield){message=Site.troops>3 && Site.troops*5>ReadyCount?"They laughed from the wall. There are still too many of them.":"They want two days to think about it.";return;}
             string name=Site.name;
             Conquer();
             renown+=5;

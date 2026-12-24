@@ -7,6 +7,15 @@ namespace Briarwatch
     public enum Lane { Centre, Left, Right }
     public enum Officer { None, Protector, Striker, Rider }
     [Serializable]
+    public struct RankEquipment
+    {
+        public FieldKit field;
+        public Weapon weapon;
+        public Launcher missile;
+        public bool Valid=>field.Valid && (uint)weapon<4 && (uint)missile<3;
+    }
+
+    [Serializable]
     public sealed class CompanySetup
     {
         public Group group;
@@ -17,6 +26,21 @@ namespace Briarwatch
         public Weapon weapon;
         public Mail armor;
         public Launcher missile;
+        public FieldKit field;
+        public RankEquipment veteran,elite;
+        public void Issue(int tier,Loadout gear)
+        {
+            var chosen=new RankEquipment{field=gear.field,weapon=gear.weapon,missile=gear.ranged};
+            if(tier==2)elite=chosen;
+            else if(tier==1)veteran=chosen;
+            else {field=gear.field;weapon=gear.weapon;missile=gear.ranged;}
+        }
+        public RankEquipment Equipment(int tier)
+        {
+            if(tier==2 && elite.field.chosen)return elite;
+            if(tier==1 && veteran.field.chosen)return veteran;
+            return new RankEquipment{field=field,weapon=weapon,missile=missile};
+        }
 
         public CompanySetup(Group group,Lane lane,Weapon weapon,Mail armor)
         {
@@ -31,6 +55,9 @@ namespace Briarwatch
         public void Check(Group expected)
         {
             group=expected;
+            if(!field.Valid)field=default;
+            if(!veteran.Valid)veteran=default;
+            if(!elite.Valid)elite=default;
             lane=BattlePlan.Known(lane);captain=BattlePlan.Known(captain);rank=BattlePlan.Known(rank);
             order=(Order)Mathf.Clamp((int)order,0,2);
             weapon=BattlePlan.Known(weapon);armor=BattlePlan.Known(armor);missile=BattlePlan.Known(missile);
@@ -41,10 +68,14 @@ namespace Briarwatch
             float x=lane==Lane.Centre?0:lane==Lane.Left?-11:11;
             return field.Point(x, group switch {Group.Bows=>-13, Group.Mystics=>-16,Group.Riders=>-10,_=>-7});
         }
-        public Loadout Outfit()=>new() {
-            weapon=weapon,mail=armor,ranged=missile,power=captain==Officer.Striker?2:0,
-            riding=captain==Officer.Rider?3:0
-        };
+        public Loadout Outfit(int tier=0)
+        {
+            var equipment=Equipment(tier);
+            return new Loadout {
+                weapon=equipment.weapon,mail=armor,ranged=equipment.missile,field=equipment.field,
+                power=captain==Officer.Striker?2:0,riding=captain==Officer.Rider?3:0
+            };
+        }
     }
 
     public sealed partial class BattleHud

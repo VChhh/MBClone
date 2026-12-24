@@ -193,16 +193,18 @@ namespace Briarwatch
 
         public int Takings(int site)
         {
-            if(shops[site]==0 || Hostile(places[site].owner)) return 0;
+            if(shops[site]==0 || Hostile(places[site].owner) || Producing(site)) return 0;
             bool suited=(Shop)shops[site]==(site switch {0=>Shop.Weavery,4=>Shop.Smithy,_=>Shop.Winery});
             return 6+places[site].prosperity+(suited?4:0);
         }
         public const int ShopCost=260, ConvoyCost=220;
         public void OpenShop(Shop kind)
         {
-            if(Site.type!=SiteType.Town || !Welcome){message="Buy a workshop in a friendly town.";return;}
-            if(shops[here]!=0){crowns+=ShopCost/2;shops[here]=0;message="You sold the workshop for "+ShopCost/2+" crowns.";return;}
-            if(!Pay(ShopCost)) return;
+            if(!AtGuild()) return;
+            if(shops[here]!=0 && kind!=Shop.None)return;
+            if(Stored(here)>0){message="Empty the warehouse before selling the workshop.";return;}
+            if(shops[here]!=0){crowns+=ShopCost/2;shops[here]=0;processGoods[here]=false;message="You sold the workshop for "+ShopCost/2+" crowns.";return;}
+            if(kind==Shop.None || !Pay(ShopCost)) return;
             shops[here]=(int)kind;message=$"The {kind.ToString().ToLowerInvariant()} is yours. It earns about {Takings(here)} crowns a day.";
         }
         int NextTown(int from)

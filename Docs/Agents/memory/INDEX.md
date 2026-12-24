@@ -2,7 +2,7 @@
 
 One line per entry. How to add one: [../README.md](../README.md).
 
-- [Product direction](product-direction.md): what the user wants built, their decisions, and the order of work
+- [Product direction](product-direction.md): single-player magic, one captain, branching promotions, four carried items, two spells gated by magic power, deferred art and builds
 - [Build side effects](build-side-effects.md): a Windows build rewrites five settings files; build from a copy, or restore them
 - [SampleScene renamed](sample-scene-renamed.md): the git "deletion" is a rename to TerrainShowcase; commit both sides together
 - [Terrain start order](terrain-start-order.md): Skirmish needs TerrainLoader to run first
@@ -12,4 +12,5 @@ One line per entry. How to add one: [../README.md](../README.md).
 - [Campaign allegiance](campaign-allegiance.md): the player may leave Tide; use `Marches.side` and `Change`, and give new save fields defaults
 - [Open map](open-map.md): the company may be in open country; use `Sites`, and add new per-settlement arrays to `Grow()`
 - [Interface text](interface-text.md): every new phrase needs a line in `Resources/Languages/zh.txt`, or tests fail
-- [Parallel test runs](parallel-test-runs.md): project copies share PlayerPrefs; tests need their own settings profile
+- [Parallel test runs](parallel-test-runs.md): project copies share PlayerPrefs, and Windows may delete parts of copies kept in Temp
+- [Campaign readiness](readiness.md) explains why company size, the active roster and deployed ranks can differ.

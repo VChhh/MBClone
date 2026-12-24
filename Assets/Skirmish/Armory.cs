@@ -11,7 +11,7 @@ namespace Briarwatch
     public enum Mail { Leather, Chain, Plate, Rune }
     public enum Art { Ember, Rime, Mend, Rally, Starbolt }
     public enum Order { Charge, Follow, Hold, Advance, Withdraw, Retreat }
-    public enum Rank { Line, Column, Wedge, Square }
+    public enum Rank { Line, Column, Wedge, Square, Shieldwall }
     public enum Group { All, Foot, Bows, Riders, Mystics }
     public enum Goal { Rout, Control, Defend, Siege, Duel, Hold }
     public enum Region { Pass, Quarry, Orchard, Ford, Hamlet }
@@ -23,6 +23,14 @@ namespace Briarwatch
     [Serializable]
     public sealed class Loadout
     {
+        public FieldKit field;
+        // The normal Focus bonus from a troop's rank is already in focus in battle.
+        public int MagicPower(Role role,int extraFocus=0)
+        {
+            int aptitude=role switch {Role.Captain=>calling==Calling.Seer?3:2,Role.Mage=>2,_=>1};
+            return aptitude+Mathf.Clamp(focus,0,999)+Mathf.Max(0,extraFocus);
+        }
+        public static int RankFocus(House house,int tier)=>house==House.Ash?2*tier:tier;
         public Weapon weapon;
         public Launcher ranged;
         public Mail mail;

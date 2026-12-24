@@ -38,7 +38,14 @@ namespace Briarwatch
         public bool LowStrike, ManualGuard, Preparing;
         public float Charge, Fallen, DodgeTime, Haste, Chill, Courage=100;
         public int Shield=90;
-        public bool ShieldUp => Tool.shield && Shield>0 && !Bow;
+        public bool ShieldUp => Gear.field.Count(Carry.Shield)>0 && Tool.shield && Shield>0 && !Bow;
+        public int MagicPower=>Gear.MagicPower(Job);
+        public int Shots {get;set;}
+        public bool CanShoot=>Shots>0 || Gear.field.Offensive;
+        public bool HasLauncher=>Gear.field.Count(Carry.Launcher)>0;
+        public int MeleeSlot {get;private set;}
+        public Weapon Primary {get;private set;}
+        public Grade PrimaryGrade {get;private set;}
         public bool Routed { get; private set; }
         public bool Present => Alive && !Routed;
         public string Cloth { get; private set; }
@@ -114,11 +121,39 @@ namespace Briarwatch
         public void Equip(Loadout kit, Armory armory, House house, string livery=null)
         {
             Gear=kit.Copy();
+            Gear.field=kit.field.Resolve(Job,kit.weapon,MagicPower);
+            Primary=kit.weapon;
+            PrimaryGrade=kit.weaponGrade;
+            MeleeSlot=0;
+            Cloth=Dress ?? livery ?? BattlePlan.Color(house);
+            UpdateBlade(armory);
+        }
+
+        // A backup never inherits the grade of the main weapon. Drawing a
+        // different weapon cannot repair a shield or refill ammunition.
+        public void Draw(int slot,Armory armory)
+        {
+            if((uint)slot>=FieldKit.Slots || slot!=0 && Gear.field[slot]<Carry.Sword)return;
+            Bow=false;
+            if(slot==MeleeSlot)return;
+            MeleeSlot=slot;
+            Gear.weapon=slot==0?Primary:FieldKit.Melee(Gear.field[slot]);
+            Gear.weaponGrade=slot==0?PrimaryGrade:Grade.Plain;
+            UpdateBlade(armory);
+        }
+        public int NextBlade()
+        {
+            for(int i=MeleeSlot+1;i<FieldKit.Slots;i++)
+                if(Gear.field[i]>=Carry.Sword)return i;
+            return 0;
+        }
+
+        void UpdateBlade(Armory armory)
+        {
             var tool=armory.weapons[(int)Gear.weapon];
             tool.light=Mathf.RoundToInt(tool.light*Item.Scale(Gear.weaponGrade));
             tool.heavy=Mathf.RoundToInt(tool.heavy*Item.Scale(Gear.weaponGrade));
             Tool=tool;
-            Cloth=Dress ?? livery ?? BattlePlan.Color(house);
             if (view!=null)
             {
                 view.Remove();
@@ -183,13 +218,13 @@ namespace Briarwatch
         public void Setup(Company team, Role job, Models models, Loadout kit, Armory armory, House house, string livery=null)
         {
             Team = team;
-            Equip(kit,armory,house,livery);
             Job = job;
-            if (job is Role.Archer or Role.Mage or Role.Villager) Shield=0;
+            Equip(kit,armory,house,livery);
+            Shots=Gear.field.Capacity(Gear.ranged,Gear.calling);
             MaxHealth = Health = job switch {
                 Role.Captain => 180, Role.Dummy => 100, Role.Archer => 55, Role.Mage => 60, Role.Cavalry => 105, _ => 80
             };
-            Bow = job == Role.Archer;
+            Bow = job==Role.Archer && Shots>0;
             body = gameObject.AddComponent<CharacterController>();
             body.radius = .37f;
             body.height = 1.85f;

@@ -1,7 +1,7 @@
 ---
 type: decision
-updated: 2026-12-23
-by: claude
+updated: 2026-12-24
+by: codex
 ---
 
 # The goal is a single-player, Mount & Blade-style game with magic instead of firearms
@@ -16,7 +16,9 @@ Source: the user's messages to Codex on 2026-12-23, read from its session histor
 - Magic only, no firearms. Ranged magic can borrow from how firearms work in *With Fire & Sword*.
 - Placeholder art is fine. Update the docs and test along the way.
 
-Later, to Claude on 2026-12-23: do not build the player until told to, and the art can wait.
+On 2026-12-23 the user deferred player builds and art. On 2026-12-24 they reconfirmed no builds and chose to keep the same captain throughout each campaign for now. Preserve the existing defeat, capture and rescue rules. Leave succession, aging and permanent player death out.
+
+On 2026-12-24 the user requested branching promotions, four carried items and two equipped spells per character and troop. Weapons, shields and ammunition take carried slots. Armor and horses are separate. Everyone can learn magic, subject to each spell's minimum magic power. The numerical thresholds and initial casting preferences are tuning choices.
 
 **Codex's order of work**
 

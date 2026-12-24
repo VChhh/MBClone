@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-24 by Claude.
+Last updated 2026-12-24 by Claude.
 
 ## Active work
 
@@ -8,13 +8,23 @@ Claim an area here before editing it; remove the row when done.
 
 | Agent | Area or files | Task | Since |
 | --- | --- | --- | --- |
-| | | None | |
+| | | | |
 
-**Claude has handed over to Codex, at the user's request on 2026-12-24. Codex: start with [HANDOVER.md](HANDOVER.md).** This repository is the only place to continue the work. Codex's old working copy, `Documents/ChatGPT/MBClone` under the user's home folder, lacks later fixes. Do not copy files from it over this repository.
+The [handover](HANDOVER.md) records the previous release. This page covers the latest changes. This repository is the only place to continue the work. Codex's old working copy, `Documents/ChatGPT/MBClone` under the user's home folder, lacks later fixes. Do not copy files from it over this repository.
 
 ## Current state
 
-**Playable. Everything is committed on the local branch `briarwatch-v2`. Nothing has been pushed.**
+**Playable in the Unity Editor.** The latest changes, by Codex and then Claude, are committed on the local branch `briarwatch-v2`. Nothing has been pushed or built.
+
+The user chose to keep the same captain for each campaign. Single-player and magic remain the focus. Art and builds are deferred.
+
+The [reference comparison](../ReferenceComparison.md) traces the changes to the three reference games and lists remaining gaps.
+
+- **Promotion trees** let every recruit choose between two veteran roles, and every veteran between two elite roles, with names for each house.
+- **Field equipment** gives the captain, companions and each division and rank four carried items and two spells. Weapons, shields and ammunition take slots; armor and horses do not. Everyone can learn magic, but each spell needs enough magic power. Soldiers run out of ammunition and then fight hand to hand.
+- **Company and Captain** now show wounded regulars, their next return day and seven separate proficiencies earned in battles. Only fit regulars deploy.
+- **Market** now includes dated prices and direct marches, town banking, weapon recipes, smithing orders and workshop storage. Use Pack to confirm smelting. Production is optional.
+- **Formation orders** now include a shield wall and directed charges. Aim at an enemy when issuing Charge to mark that division for the selected troops.
 
 - **Modes:** story campaign with three save slots, custom battle up to 50 vs 50, quick battle, duel, practice and a ten-step tutorial.
 - **Combat:** directional strikes and guards, charged strikes and feints, shields that wear out, armor, hit zones, four melee and three ranged weapons in four qualities, five spells, and three breeds of horse.
@@ -36,24 +46,27 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 | Check | Result | Source |
 | --- | --- | --- |
-| Play Mode suite | 86 of 89 passed; the other three are optional and were run separately. Unity 6000.3.2f1 | Verified by Claude, 2026-12-24, in this checkout |
-| Preview, PreviewFrontier and SiegeProbe | Passed, in a copy. Siege results are in [Playtesting.md](../Playtesting.md). Claude viewed captures of the new pages, in English and Chinese and at the largest text size | Verified by Claude, 2026-12-24 |
+| Play Mode suite | 122 tests: 119 passed, 0 failed, 3 optional ones skipped. Run in two halves, one in this checkout and one in a copy. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
+| Optional tests | `Preview`, `PreviewFrontier` and `SiegeProbe` with and without `-second` passed | Verified by Claude on 2026-12-24, on the current code |
+| Battle balance | Field equipment made no clear difference over 77 battles fought with the old and the new code. See [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
+| Screen review | The new screens in English, and in Simplified Chinese at the largest text size | Codex, then Claude, on 2026-12-24, under `Logs/Previews` |
 | Campaign balance | Simulated only: see *Balance* below | Measured by Claude, 2026-12-24, with temporary probes that are not in the project |
 | Windows x64 build, in `Builds/Briarwatch/` | **Out of date.** Built before the current changes. Do not rebuild until the user asks | |
 | Sounds and music | Generated and loaded. Nobody has listened to them | |
 | Manual playthrough | Not done | |
-| Chinese text | Complete according to the tests and a scan of the code. Written by Claude; no fluent reader has checked it | |
+| Chinese text | Automated screen and randomized campaign checks passed. Fluent human review remains outstanding. | |
 | Resolution, full screen, detail and vertical sync options | Shown on the page, but no test covers them and nobody has tried them in a player build | |
 | Gamepad and touch controls | A simulated gamepad gives orders and uses the menus. Not tested on devices | |
 
 ## Known issues
 
 - At the largest text size, some lines on the map page wrap closely together.
+- An even keep defence may be slightly harder since soldiers have limited ammunition: 10 wins in 27 instead of 14, with an idle captain. This could be chance.
 - House Ash often leads around day 100 in simulated wars, with about 8 of 15 settlements. It evens out later.
 
 ### Balance
 
-No person has tested it. Simulated results:
+No manual playthrough has been recorded. Claude reported the following simulation results before the new recovery and economy changes. These figures have not been remeasured for the new rules.
 
 - **Growth:** a captain who wins a fight every day has 30 renown by about day 16, 60 by day 28 and 100 by day 40.
 - **War:** about 100 to 130 settlements change hands in 300 days, no house is eliminated, and the largest army has 26 to 49 men.
@@ -68,7 +81,7 @@ Battles against walls depend on small differences; see [memory/siege-balance.md]
 Suggestions, not yet agreed with the user:
 
 1. Play through the manual checks in [Playtesting.md](../Playtesting.md) and tune the balance. This is now the most useful step.
-2. Compare again with *Warband*, *With Fire & Sword* and *Bannerlord*.
+2. Recheck long-term trade profits and casualty recovery. Potential additions include player-routed caravans, troop regrouping and a campaign encyclopedia. See the comparison for context.
 3. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
 4. Build the player, when the user asks.
 5. Real art, animation and sound. The user said the art can wait.

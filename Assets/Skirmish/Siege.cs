@@ -231,7 +231,7 @@ namespace Briarwatch
         // Returns true when the soldier has started to climb.
         bool SiegeDuty(Fighter u,out Vector3 destination,out string intent)
         {
-            if(u.Job is Role.Archer or Role.Mage)
+            if(u.CanShoot && u.Job is Role.Archer or Role.Mage)
             {
                 destination=Field.Point((u.Slot%8-3.5f)*2.3f,-7-u.Slot/8*2);intent="Cover";
                 return false;

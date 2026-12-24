@@ -186,8 +186,11 @@ namespace Briarwatch.Tests
                 w.contracts.Add(new Contract{kind=Errand.Rescue,giver=1,target=0,due=9,amount=1});
                 w.Dispatch();
                 foreach(string page in new[]{"Company","People","Market","Captain","Pack","Council","Holdings","Marches"}) Press(page);
+                w.wounded.Add(new Patient{kind=0,tier=1,returns=w.day+2});
+                Open("Company","Promotion tree   /   Infantry","Cavalry","Mages","Archers","Back","Field equipment",
+                    "Item 1","Item 3","Empty","Spell 2","Infantry","Spell 1","Rank   /   ","Rank   /   ","Starbolt","Orin","Spell 2","Back","Captain","Weapon practice","Back","Market","Guild bank","Deposit","Take out","Borrow","Repay","Back","Price book","Back","Forge","Back");
                 w.OpenShop(Shop.Weavery);w.feast=0;w.feastEnds=9;w.scout=false;w.grant[1]=0;
-                Open("Market","Council","Holdings","Clover","Marches","Company","Formation","Use defaults");
+                Open("Market","Warehouse","Store","Collect","Make goods","Back","Council","Holdings","Clover","Marches","Company","Formation","Use defaults");
                 w.here=5;w.Encamp();Press("Marches");w.sortie=true;Press("Marches");w.sortie=false;
                 w.foe=3;Press("Marches");w.here=2;Press("Marches");w.foe=-1;w.prisoner=3;Press("Marches");w.prisoner=-1;w.ambush=9;Press("Marches");w.ambush=0;
                 w.side=House.Free;w.renown=5;Open("Council","Holdings","Slot 1","Back","Camp");w.side=House.Tide;w.here=0;w.day=1;

@@ -58,18 +58,11 @@ namespace Briarwatch
         };
         public static string RankName(House house,int kind,int tier)=>ranks[(int)house,kind,tier];
 
-        // Recruit to veteran costs one training point, veteran to elite costs two.
+        // Prefer the existing line for quick training. The tree permits an explicit
+        // choice of source rank even while there are still untrained recruits.
         public void Upgrade(int kind)
         {
-            bool elite=troops.Recruits(kind)==0 && troops.veterans[kind]>0;
-            if(!elite && troops.Recruits(kind)==0){message="Nobody here is ready for a higher rank.";return;}
-            int points=elite?2:1,cost=elite?30:14;
-            if(drill<points){message=$"Requires {points} training point{(points>1?"s":"")}. Win battles to earn them.";return;}
-            if(!Pay(cost)) return;
-            drill-=points;
-            Learn(Lesson.Train);
-            if(elite){troops.veterans[kind]--;troops.elites[kind]++;} else troops.veterans[kind]++;
-            message="A soldier rose to "+RankName(side,kind,elite?2:1)+".";
+            if((uint)kind<4) AdvanceRank(kind,troops.Recruits(kind)>0?0:1,kind);
         }
 
         public string Stow(Item item)
@@ -101,7 +94,10 @@ namespace Briarwatch
         {
             switch(item.slot)
             {
-                case 0:g.weapon=(Weapon)item.index;g.weaponGrade=item.grade;break;
+                case 0:
+                    g.weapon=(Weapon)item.index;g.weaponGrade=item.grade;
+                    if(g.field.chosen)g.field.ClearDuplicate(g.weapon);
+                    break;
                 case 1:g.ranged=(Launcher)item.index;g.rangedGrade=item.grade;break;
                 case 2:g.mail=(Mail)item.index;g.mailGrade=item.grade;break;
                 default:g.breed=(Breed)item.index;g.breedGrade=item.grade;break;
@@ -109,12 +105,28 @@ namespace Briarwatch
         }
         public string Wearing(int slot)=>Worn(gear,slot).Name;
         // Plain gear the captain bought stays owned, so only other pieces return to the pack.
-        void Unload(Loadout g,int slot,bool captain)
+        public bool ReturnsToPack(Loadout g,int slot,bool captain)
         {
             var old=Worn(g,slot);
             bool owned=captain && old.grade==Grade.Plain && (slot==3?old.index==0 || (stable&(1<<old.index))!=0:(purchased[slot]&(1<<old.index))!=0);
             bool issued=!captain && slot!=3 && old.grade==Grade.Plain;
-            if(!owned && !issued) pack.Add(old);
+            return !owned && !issued;
+        }
+        // Changing a field issue can only draw from types bought by the captain.
+        public bool IssueWeapon(int hero,int slot,int type)
+        {
+            if((uint)slot>1 || (uint)type>=(slot==0?4:3) || (purchased[slot]&(1<<type))==0)return false;
+            if(hero!= -1 && ((uint)hero>=4 || !Has(hero)))return false;
+            var target=hero<0?gear:heroes[hero].gear;
+            if(Worn(target,slot).index==type)return false;
+            if(pack.Count>=PackSize && ReturnsToPack(target,slot,hero<0))return false;
+            ReturnGear(target,slot,hero<0);
+            Wear(target,new Item(slot,type,Grade.Plain));
+            return true;
+        }
+        void ReturnGear(Loadout g,int slot,bool captain)
+        {
+            if(ReturnsToPack(g,slot,captain)) pack.Add(Worn(g,slot));
         }
         public int stable=1;
 
@@ -126,7 +138,7 @@ namespace Briarwatch
             var target=who<0?gear:heroes[who].gear;
             pack.RemoveAt(index);
             // A companion without a horse has nothing to hand back.
-            if(who<0 || item.slot!=3 || heroes[who].rides) Unload(target,item.slot,who<0);
+            if(who<0 || item.slot!=3 || heroes[who].rides) ReturnGear(target,item.slot,who<0);
             if(who>=0 && item.slot==3) heroes[who].rides=true;
             Wear(target,item);
             message=(who<0?"You":Notables.Name(Notables.Companion+who))+" equipped: "+item.Name+".";
@@ -144,7 +156,7 @@ namespace Briarwatch
         {
             if((stable&(1<<breed))==0 && (Away() || !Pay(60+breed*45))) return;
             stable|=1<<breed;
-            if(gear.breed!=(Breed)breed || gear.breedGrade!=Grade.Plain) Unload(gear,3,true);
+            if(gear.breed!=(Breed)breed || gear.breedGrade!=Grade.Plain) ReturnGear(gear,3,true);
             gear.breed=(Breed)breed;gear.breedGrade=Grade.Plain;
             message="You now ride a "+(Breed)breed+".";
         }
@@ -169,7 +181,12 @@ namespace Briarwatch
                 while(h.xp>=h.level*60 && h.level<12)
                 {
                     h.xp-=h.level*60;h.level++;
-                    if(i is 0 or 3) h.gear.focus++; else {h.gear.power++;h.gear.skill++;}
+                    if(i is 0 or 3) h.gear.focus++;
+                    else
+                    {
+                        h.gear.power++;h.gear.skill++;
+                        if(h.level%2==0)h.gear.focus++;
+                    }
                     Tell(Notables.Name(Notables.Companion+i)+" reached level "+h.level+".");
                 }
             }
@@ -269,6 +286,7 @@ namespace Briarwatch
             if(lords?.Length!=9 || Array.Exists(lords,l=>l==null || (uint)l.at>=Sites || (uint)l.house>3) || pacts?.Length!=3 || fief?.Length!=Sites || swords?.Length!=Sites ||
                craft?.Length!=4 || bounty?.Length!=4 || heroes?.Length!=4 || Array.Exists(heroes,h=>h?.gear==null)) return false;
             foe=foe is >=0 and <9?foe:-1;prisoner=prisoner is >=0 and <9?prisoner:-1;spouse=spouse is >=0 and <9?spouse:-1;
+            if(!gear.field.Valid || Array.Exists(heroes,h=>!h.gear.field.Valid))return false;
             troops.Resize(49);gear.Check();
             foreach(var h in heroes) h.gear.Check();
             return (uint)side<=3;

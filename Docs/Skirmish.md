@@ -26,6 +26,9 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 | [Command](../Assets/Skirmish/Command.cs) | Deployment, troop orders, soldier decisions and spacing between soldiers. |
 | [Campaign](../Assets/Skirmish/Campaign.cs) | Links battles to the campaign and draws its screens. |
 | [Marches](../Assets/Skirmish/Marches.cs) | Campaign rules and save files. Plain C#, tested without a scene. |
+| [Recovery](../Assets/Skirmish/Recovery.cs) and [WeaponPractice](../Assets/Skirmish/WeaponPractice.cs) | Return wounded soldiers at their previous rank and track individual weapon proficiencies. |
+| [Exchange](../Assets/Skirmish/Exchange.cs) and [MarketPages](../Assets/Skirmish/MarketPages.cs) | Guild lending, savings, price history, trade journeys and town menus. |
+| [Forge](../Assets/Skirmish/Forge.cs) and [Warehouse](../Assets/Skirmish/Warehouse.cs) | Weapon recipes, orders, workshop stock and production. |
 | [Realm](../Assets/Skirmish/Realm.cs) | Lords and their armies, wars between houses, allegiance, marriage and prisoners. Part of `Marches`. |
 | [Stores](../Assets/Skirmish/Stores.cs) | Loot, gear quality, troop ranks, companions' growth, crime, taverns and tournaments. Part of `Marches`. |
 | [Tales](../Assets/Skirmish/Tales.cs) | Characters, story chapters, contracts and standing. Part of `Marches`. |
@@ -70,6 +73,7 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 
 * **Damage** rises when closing on the target and with a charged strike, up to 38% more at full charge. A quick return cut adds 6. Soldiers deal 40% of the captain's base weapon damage.
 * **Strikes and guards** have four directions: right, left, high and thrust. The pike always thrusts. A matching guard stops all damage. A mismatched shield still absorbs three quarters. Assisted guard matches the incoming direction for you.
+* **Weapon practice** on the Captain page measures actual enemy health lost to each of the four melee and three ranged weapons in campaign battles. A shot covering 15 metres or more earns another half of that damage rounded down. Hits against shields that do no damage, hits on horses, spells, siege engines, tramples, quick battles and training targets give no points. A couched strike counts for the pike. Ranks at 200, 600, 1,200, 2,000 and 3,000 points add one damage each, before hit zones and armor. General weapon skill is unchanged.
 * **Shields** start at 90 and wear down with every blocked hit.
 * **Hit zones:** head hits deal 1.5 times the damage and leg hits 0.72 times. Armor then subtracts a fixed amount.
 * **Health:** captain 180, cavalry 105, infantry 80, mage 60, archer 55, practice target 100, horse 110 (courser 85, destrier 170). A horse that falls cannot be ridden again in that battle.
@@ -78,7 +82,29 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 * **Ranged:** bow 48 damage with 18 shots, crossbow 70 with 12, javelin 60 with 8. The Hunter class carries six more. Shots have travel time and drop.
 * **Riding:** fast horses knock enemies down. A pike above 7 m/s is couched for a much stronger hit. A braced pike stops a charge.
 
+### Field equipment
+
+[FieldKit](../Assets/Skirmish/FieldKit.cs), [KitPage](../Assets/Skirmish/KitPage.cs) and [Promotions](../Assets/Skirmish/Promotions.cs) connect Company, Captain and Custom battle to the deployed soldiers.
+
+* **Four item slots.** The first holds the equipped melee weapon and its quality. The remaining three accept an issued spare melee weapon, the equipped launcher, a shield, ammunition or an empty slot. A fighter can bring one launcher and one shield. Extra bundles stack. Spare melee weapons use plain quality. Only swords and axes can raise a shield. Armor, a mount and the 12-piece loot pack are separate.
+* **Individual ammunition.** Bows and crossbows need at least one ammunition slot. Each bundle adds 18 arrows, 12 bolts or eight javelins. A javelin weapon includes the first eight. A Hunter gets six extra shots once when supplied. Troops spend one shot per launch and close for melee once empty. A dry wall archer descends. The player can retrieve missed shots up to the initial capacity.
+* **Switching.** Repeat the melee input to cycle blades, use the ranged input to draw the launcher, or use Weapon on touch to cycle through both. The primary weapon retains its grade. Picking up a melee weapon exchanges the primary for the current battle. Drawing a different weapon preserves shield damage and ammunition.
+* **Issue.** The captain and each hired companion have personal equipment. Regular soldiers of the same division and rank share a template. A veteran or elite inherits the division's basic issue until that rank gets its own. Setting equipment does not require a drilled formation. A change of rank or role takes effect on the next deployment. In a campaign you can issue the division's standard types and those the captain bought. Changing a graded personal weapon returns it to the pack if space is available.
+* **Soldier decisions.** Soldiers favor a carried pike against horses or while mounted and a shield-compatible weapon on foot. Hold fire stops shots and spells. Select a spell to enable automatic casting, or toggle Casting separately. Default automatic casting is on for mages, off for other troops. The captain casts manually.
+
 ### Magic
+
+Each fighter has two different equipped spells. Tab switches between them. Selecting the other spell in the equipment menu exchanges the slots. Spell requirements apply in the menu, when deploying, and at cast time. Older saves keep a legal opening spell. A spell that exceeds current power falls back to Ember or Rally without duplicating the other slot.
+
+| Magic power required | Spells |
+| --- | --- |
+| 1 | Ember, Rally |
+| 2 | Rime, Mend |
+| 3 | Starbolt |
+
+**Magic power** equals base aptitude plus Focus. The captain starts at 2, or 3 as a custom Seer. Mages start at 2 and other soldiers at 1. The captain can raise Focus with talents, the Scholar background and campaign bonuses including Vey. Promoted troops gain one Focus per rank, doubled for House Ash. Sela and Vey gain one Focus on each level. Orin and Bram gain one at even levels.
+
+The captain uses mana. Soldiers wait six seconds between spells for mages and fourteen for other roles. They prioritize a prepared Mend near an ally below 45% health, otherwise alternating eligible spells. Starbolt requires 1.15 seconds of uninterrupted preparation, during which they stand still, lower their shield and face the target.
 
 Mana regenerates at six per second from a maximum of 100. Spells share a three-second recovery, except Starbolt.
 
@@ -90,7 +116,7 @@ Mana regenerates at six per second from a maximum of 100. Spells share a three-s
 | Rally | 30 | Hastens allies within 9 m for seven seconds and restores their courage |
 | Starbolt | 50 | 105 damage within 1.25 m. Takes 1.15 s to prepare, five seconds to recover, and breaks if you guard, dodge or are hit |
 
-Damage from enemy and allied mages is halved.
+The base damage of spells cast by AI fighters is halved.
 
 ### Field and weather
 
@@ -98,7 +124,12 @@ Damage from enemy and allied mages is halved.
 * **Rain:** bows deal 80% damage and Ember 44 instead of 55.
 * **Snow:** everyone moves at 90% speed.
 * **Fog and night:** soldiers make out targets within 13 m in fog and 16 m at night, instead of 30 m.
-* **Pickups:** a fallen archer leaves five shots, and your own missed shots can be collected, up to the number you started with. Fallen infantry and cavalry leave their weapon, which the captain can swap for the rest of the battle. At most 40 items stay on the ground. Duels have none.
+* **Pickups:** infantry, cavalry and archers with ammunition left drop up to five shots. Otherwise they drop a melee weapon. The captain can take it for the rest of the battle. At most 40 items stay on the ground. Duels have none.
+
+### Company orders
+
+* **Directed charge** uses the same Charge input on keyboard, controller and touch. Aim at an enemy within sight to mark their division for your selected troops. The orders map outlines that division in gold. Blocked targets cannot be marked. Soldiers still defend themselves within 2.5 metres. A new movement order, loss of the target division or the captain falling clears the priority. Charge at open ground to resume normal targeting.
+* **Shieldwall** locks spacing at 1.1 metres. Dismounted soldiers move in formation at up to 2.5 m/s before terrain modifiers and separation. Shield bearers raise their shields outside melee range while following, holding, advancing or falling back. Charge releases them to attack.
 
 ### Enemy commander
 
@@ -141,6 +172,8 @@ A death costs nearby comrades up to 14 courage. In an army of more than eight, t
 
 ### Troop ranks
 
+Open **Company → Promotion tree** for a division. The tree shows fit counts for the current house. Each recruit can train in its own role or the paired one. At this first step, infantry pair with archers and cavalry pair with mages. At the second step a veteran can stay in role or switch between infantry and cavalry, or between archers and mages. A Tide Levy, for instance, can become a Longbow and then a Tidecaller. Each button uses one fit soldier from the node immediately above it. Veterans can advance while recruits remain. A promoted soldier adopts the new division's training, equipment and wage. The cheaper conversion between entry roles only takes recruits.
+
 Each house has its own names for recruits, veterans and elites, and favors one kind of troop: Tide archers, Thorn cavalry and Ash mages. Each rank adds 2 power, 3 skill, 1 focus and 12 health, with better armor. Tide adds 5 more health per rank, Thorn 1 more power and Ash 1 more focus. A veteran costs 14 crowns and one training point, an elite 30 crowns and two. Recruits die first when losses are counted.
 
 ### Campaign
@@ -169,6 +202,10 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Contract terms:** Finishing one gives 10 standing and 35 experience. Letting one expire costs 6 standing. Offers change every three days. Every 10 standing lowers prices by 1 crown, up to 3.
 * **Visits:** walking around a settlement takes no time, and nobody can be hurt there. Towns, villages and keeps have different layouts and an interior. The innkeeper sells drinks, mercenaries and news. Town smiths improve gear up to fine for 80 crowns.
 * **Trade:** six goods, worth 12 (grain), 23 (iron), 34 (silk), 17 (timber), 20 (salt) and 40 (wine) before local changes. Every two loads sold in one place lower its price by 1 for a while. A place sells its own goods a third cheaper, and at least 5. Wagons hold 24, plus 1 per two soldiers and 4 per trade skill.
+* **Price book** on the Market page records all six local buy prices on arrival, trade and departure. Sales bring two crowns less. It lists visited markets by price with the observation date and a travel estimate. You can order a march from the book outside a settlement visit. Distant quotes can go stale.
+* **Guild bank** in friendly towns shares one account. Deposit or withdraw up to 100 crowns per action. Each 700 crown-days pays one crown, with interest limited to the first 1,000 on deposit and a vault cap of 10,000. With an empty vault, borrow 200 once and repay 220 within 14 days. Repayments accept a partial purse. Overdue balances take up to 10 a day after wages. Deposits are closed until the loan clears.
+* **Forge** in a friendly town makes one weapon per day. A sword or maul costs two iron and one timber. A pike or axe costs one iron and two timber. The first four pieces are plain, then fine. Keep the weapon or fill a town order directly for 20 XP, 4 local standing and the base cost of the goods plus 35 crowns for plain work or 55 for fine. Each town posts one order per four-day period starting on day one. Confirm twice in Pack to smelt a spare melee weapon into one iron. Master gear stays exclusive to loot and tournaments.
+* **Warehouse** in Market holds 12 loads per workshop. Choose Make goods to process one load daily. A smithy uses timber as fuel to produce iron, a weavery uses salt in dyeing silk, and a winery uses timber for barrels of wine. Goods replace cash income on production days. Production stops during hostilities and when materials run out. Empty the warehouse before selling the workshop.
 * **Ambushes:** apart from the bands on the map, raiders attack on 38% of days on the road with an escort, and 14% when you carry more than 12 loads. Fight, pay 25 crowns plus 5 per raider, or lose half the goods.
 * **Workshops and caravans:** a workshop costs 260 crowns in a friendly town, one in each, and earns 6 plus prosperity a day, with 4 more for the town's best trade. It sells for 130. Up to two caravans, at 220 crowns, trade between friendly towns and pay on arrival. Each has a 14% chance of being lost on every step near an enemy lord.
 * **Tournaments:** three rounds in a town, on foot. Each win pays 25 crowns and the champion gets a master piece. Entering takes a day, with four days between entries.
@@ -189,7 +226,7 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Formation:** set on the Company page. Each companion can lead one division. Troops can use their standard kit and any equipment type the captain has bought.
 * **Each day** costs wages and grain. Running short of either loses soldiers. Rest and battles take a day.
 * **First steps:** a guide on the map suggests nine things to do, in order, and can be hidden. **Help** explains the campaign in eight topics.
-* **Winning** gives crowns, renown, experience, training points and loot. The pack holds 12 pieces. **Losing**, or leaving a battle, costs 40 crowns and returns the company to a friendly settlement. If the captain falls, except when hunting raiders, they are also held for three days and lose a third of their crowns and one fine or master piece. Dead soldiers stay dead, except one that the surgeon rescues per battle.
+* **Winning** gives crowns, renown, experience, training points and loot. The pack holds 12 pieces. **Losing**, or leaving a battle, costs 40 crowns and returns the company to a friendly settlement. If the captain falls, except when hunting raiders, they are also held for three days and lose a third of their crowns and one fine or master piece. Every third company casualty survives, plus one per level of Surgery and one with Sela. Wounded troops keep their rank, draw wages, eat and count towards the company limit. They return three days after the battle began, including the battle day. Only fit troops deploy, train or count towards forcing surrender. A small detachment can lose only soldiers it brought.
 * **Saves:** custom battle settings are in `Briarwatch-setup.json`. Campaigns have three slots, `Briarwatch-1.json` to `Briarwatch-3.json`, in Unity's persistent data folder, each with a `.bak` of the previous save. Saves from the map of nine settlements still load and gain the new villages. The game saves after every campaign action and before each battle.
 
 ## Scope

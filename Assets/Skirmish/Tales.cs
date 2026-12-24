@@ -261,9 +261,9 @@ namespace Briarwatch
 
         internal bool Sound()
         {
-            if(formation?.Length!=4 || Array.Exists(formation,f=>f==null) || standing?.Length!=Sites) return false;
+            if(formation?.Length!=4 || Array.Exists(formation,f=>f==null || !f.field.Valid || !f.veteran.Valid || !f.elite.Valid) || standing?.Length!=Sites) return false;
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
-            return chapter is >=0 and <=7 && ending is >=0 and <=9 && Stocked() && Governed() && Bound() && Known() && Charted() && Wild();
+            return chapter is >=0 and <=7 && ending is >=0 and <=9 && Stocked() && SkillsValid() && InfirmaryValid() && ExchangeValid() && ForgeValid() && Governed() && WarehousesValid() && Bound() && Known() && Charted() && Wild();
         }
     }
 }

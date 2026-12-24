@@ -2,34 +2,46 @@
 
 ## Verification record
 
-Version 2, 2026-12-24, Unity 6000.3.2f1. Checked by Claude in this repository. Results and dates are in [STATUS.md](Agents/STATUS.md). **Nobody has recorded a manual playthrough yet.**
+Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after the promotion, field equipment and spell changes. Of 122 tests, 119 passed and the three optional ones were skipped. The optional ones, both previews and SiegeProbe with and without `-second`, passed in separate runs. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+
+The automated checks use temporary save slots and a process-specific preferences profile.
 
 Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering.
 
-`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24:
+`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24, with limited ammunition and two spells for each soldier:
 
 | Battle | Your side vs enemy | Gate broken | Result | Your side left |
 | --- | --- | --- | --- | --- |
 | Siege | 6 vs 6 | 61 s | Unfinished after 240 s | The captain only |
-| Siege | 21 vs 18 | 44 s | Won in 61 s | 17 |
+| Siege | 21 vs 18 | 44 s | Won in 61 s | 16 |
 | Siege | 47 vs 44 | 38 s | Unfinished after 240 s | The captain only |
-| Hold | 8 vs 13 | 46 s | Unfinished after 240 s | The captain only |
-| Hold | 19 vs 18 | 46 s | Won in 70 s | 8 |
-| Hold | 19 vs 28 | 39 s | Lost in 59 s | 2 |
-| Hold | 37 vs 50 | 36 s | Lost in 65 s | 7 |
+| Hold | 8 vs 13 | 46 s | Lost in 68 s | The captain only |
+| Hold | 19 vs 18 | 46 s | Lost in 69 s | 5 |
+| Hold | 19 vs 28 | 39 s | Lost in 59 s | The captain only |
+| Hold | 37 vs 50 | 36 s | Won in 59 s | 19 |
 
 Adding `-second` runs sieges without engines, and open battles against the enemy commander:
 
 | Battle | Your side vs enemy | Result | Your side left |
 | --- | --- | --- | --- |
-| Siege, no engines | 21 vs 18 | Won in 219 s | 8 |
-| Siege, no engines | 38 vs 18 | Won in 125 s | 19 |
-| Open field | 21 vs 21 | Won, the enemy withdrew | 7 |
-| Open field, many enemy archers | 21 vs 21 | Unfinished after 240 s, four enemies left | The captain only |
-| Open field, many enemy riders | 21 vs 21 | Won | 2 |
-| Open field | 50 vs 50 | Won | 12 |
+| Siege, no engines | 21 vs 18 | Won in 166 s | 5 |
+| Siege, no engines | 38 vs 18 | Won in 125 s | 20 |
+| Open field | 21 vs 21 | Unfinished after 240 s, nine enemies left | The captain only |
+| Open field, many enemy archers | 21 vs 21 | Unfinished after 240 s, five enemies left | The captain only |
+| Open field, many enemy riders | 21 vs 21 | Unfinished after 240 s, one enemy left | 2 |
+| Open field | 50 vs 50 | Won | 16 |
 
-One run says little, because changing one or two soldiers can turn a result around. With five slightly different enemy armies each, a siege of 21 vs 18 was won five times out of five with 10 to 17 left, and a hold of 37 vs 50 once out of five. An active captain should change most of these.
+One run says little, because changing one or two soldiers can turn a result around. To see whether field equipment had changed the balance, Claude fought the same slightly varied armies with the code of `bcec69d` and with the new code. Battles won, or with your side ahead when time ran out in the open field:
+
+| Battles | Before field equipment | With field equipment |
+| --- | --- | --- |
+| Open field, four line-ups with seven variations each | 14 of 28 | 13 of 28 |
+| Siege, 21 or 25 vs 18 | 12 of 12 | 12 of 12 |
+| Hold, 19 vs 18 | 14 of 27 | 10 of 27 |
+| Hold, 25 vs 28 | 1 of 5 | 0 of 5 |
+| Hold, 37 vs 45 | 5 of 5 | 5 of 5 |
+
+Only the even keep defence may have become harder, and the difference is still within what chance produces. The results come from an idle captain who is healed at every step, so an active one should change most of them.
 
 ## Automated checks
 
@@ -69,7 +81,7 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | HundredUnitDeployment | Fifty a side deploy inside the arena and move. |
 | WorldTests (four checks) | Food and morale, travel and trade, sieges and diplomacy, and save files with backups. |
 | TaleTests (five checks) | The story reaches all three endings. Contracts pay and expire. Saves from before the story still load. |
-| RealmTests (ten checks) | Lords, wars, meetings, capture, allegiance, marriage, ranks, gear, crime, old saves, and 25 random campaigns of 400 actions. |
+| RealmTests (ten checks) | Lords, wars, meetings, capture, allegiance, marriage, ranks, gear, crime, old saves, and 25 random campaigns of 400 actions. After every 20 actions, the choices on the map must still lead to the next day. |
 | EnemyArmiesFollowACommander, WaterWeatherAndNightChangeTheFight, ArrowsAndWeaponsCanBePickedUp | The enemy commander changes plans. Rivers, weather and darkness have their effects. Dropped items can be used. |
 | KeepsCanBeStormedWithoutEngines, DifficultyChangesDamageToTheCaptain | Climbers open the gate from inside. Difficulty scales damage to the captain. |
 | NewCampaignsAskWhoYouAre, TheGameCanBeShownInAnotherLanguage | A new campaign opens character creation. Every screen and lesson is translated. |
@@ -83,11 +95,22 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | TheCompanyCanFightWithoutTheCaptain, HousesUniteAgainstAStrongRuler | Sent battles match their odds. An alliance forms and falls apart. |
 | EveryHouseHasAStory, CompanionsHaveStoriesAndCanRide, PlacesOnTheMapCanBeCleared, TheGuideFollowsTheFirstSteps | All stories can be finished. Companions ride. Landmarks and the guide work. |
 | SavesFromTheOldMapGainTheNewVillages | A save with nine settlements loads and grows to 15. |
+| CasualtiesRecoverWithTheirRankAndKeepDrawingPay, RescueDetachmentOnlyLosesPeopleWhoActuallyWent | Fit troops, wounded ranks, daily wages, deployment eligibility and detachment losses. |
+| GuildAndForgeUseTheCampaignSlot, InfirmaryAndLedgerSurviveReloadAndRejectInvalidData | Click through town actions, confirm smelting, march from the price book, reload the isolated slot and reject corrupt records. |
+| DepositsEarnOnlyForDaysHeldAndCannotFundAnotherLoan, OverdueInstalmentsStopWhenTheLoanIsClear | Interest accounts for days held. There is no double borrowing, early collection or charge after repayment. |
+| QuotesAreLocalDatedAndCannotSeeUnvisitedMarkets, CraftOrdersConsumeMaterialsOnceAndUnlockFineGear, GuildRefusesUnsafeTransactionsAndFullWagons | Dated prices, order rotation, training, ingredient consumption and access limits. |
+| WorkshopMakesGoodsOrMoney, WarehousePausesDuringWarAndCannotOverfill | Check all three production recipes, the income tradeoff, storage limits, sale safeguards and wartime access. |
+| PointedChargeProtectsTheFlankAndClearsAfterContact, AimRespectsTheGateAndFog, ShieldwallRaisesGuardsUntilTheCharge | Selected divisions, nearby threats, target loss, obscured targets, shield wear and returning to a charge. |
+| EarnedWeaponPracticeFollowsTheHitAndPersists, WeaponBonusAppliesOnlyToItsTrack, PracticeIsCappedPerWeaponAndIgnoresQuickBattles | Real sword and bow hits, full blocks, mounts, range bonus, rank cap, save and quick-play isolation. |
+| PromotionTests, TrainAlongTheTreeThenDeploy | Check every path for each house, verify exact deductions, reject invalid or wounded sources, save a cross-role promotion and deploy the result. |
+| FieldKitTests, KitScreenSavesCaptainCompanionAndSeparateRanks | Check slot limits, ammunition, gear quality, full packs, power thresholds and independent issues for each rank and companion. |
+| KitCaptainPowerAndCycleAreEnforcedInBattle, KitInvalidOrLegacyDataCannotUnlockSpells, KitCustomEquipmentPersistsAndDoesNotGrantFreeAmmunition | Check two-spell cycling, insufficient power, old and damaged data, and custom battle settings. |
+| KitBackupAndShieldDoNotRefreshResources, KitNonMageCastsOnlyPreparedMagicAndRespectsFireControl, KitArcherUsesLastShotThenClosesForMelee, KitSoldierStandsAndFacesTheTargetForStarbolt | Exercise switching weapons, casting as infantry, hold fire, last shots, melee fallback and preparing Starbolt in the scene. |
 | SiegeProbe | Optional balance report. Pass `-siegeProbe`, with or without `-second`, and look for `##` lines in the log. |
-| PreviewFrontier | Optional graphics test. Captures the open map, help, stories, lords and a battle without its captain. |
+| PreviewFrontier | Optional graphics test. Captures the open map, help, stories, lords, new town and village menus, weapon practice, promotion trees, field equipment, spell requirements, directed charges and a battle without its captain. |
 | Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, maps, weather, close combat, siege, Chinese text, the largest text size and lower quality. Restores the previous quality tier. |
 
-The graphics tests are skipped during normal runs. To include it, close the editor for this project and run this PowerShell block from the project root. The editor writes the results under Logs. The batch test needs a graphics device for the captures.
+The graphics tests are skipped during normal runs. To include them, close the editor for this project and run this PowerShell block from the project root. The editor writes the results under Logs. The batch test needs a graphics device for the captures. Use `-screen-width 1280 -screen-height 720 -siegeProbe` alongside `-battlePreviews` to reproduce the full run. Repeat with `-testFilter SiegeProbe -siegeProbe -second` to collect the alternate cases. Use a separate log and XML filename for each run.
 
 ```powershell
 $editor = 'C:\Program Files\Unity\Hub\Editor\6000.3.2f1\Editor\Unity.exe'
@@ -119,4 +142,9 @@ $run.ExitCode
 16. March across the open map. Hunt a band, run from one, follow a lord and visit a landmark. Note whether marches feel too long or are interrupted too often.
 17. Fall in a battle and watch the rest. Send the company into a fight without you. Note whether the odds felt fair.
 18. Play past day 60. Note whether enemy lords, the size limit and the alliance keep the war interesting.
-19. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+19. Take casualties with a surgeon. Compare the deployed ranks with Company and rest until the wounded return. Check that weapon ranks survive reloading.
+20. Buy a workshop, supply a batch, check the next day's goods and collect them. Try a guild loan and a forge order. Compare price reports after a round trip.
+21. Select foot troops, form a shield wall and advance under fire. Aim at archers and order a charge. Open the map to check the gold outlines, then order a charge into empty ground.
+22. Train a Levy into a Longbow and then a Tidecaller. In Field equipment compare the recruit and elite, assign a different spell to each and verify the rank shown in battle.
+23. Carry a sword, bow, ammunition and shield. Replace the shield with a spare pike and switch weapons repeatedly. Try to prepare Starbolt at power 2, train Focus and check it unlocks at power 3. Verify Tab cycles only the two selected spells.
+24. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

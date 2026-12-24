@@ -13,7 +13,8 @@ namespace Briarwatch
             public Vector3 Velocity;
             public bool Magic, Stone;
             public Art Art;
-            public int Damage;
+            public int Damage, Track;
+            public Vector3 Origin;
             public float Life = 3;
         }
         readonly List<Shot> active = new();
@@ -84,7 +85,7 @@ namespace Briarwatch
             var shot = new Shot {
                 Root = Node(null, magic ? "Ember" : "Arrow", start),
                 Velocity = delta / flight + Vector3.up * (magic ? 0 : 4.9f * flight),
-                Magic = magic, Owner = owner, Art=art,
+                Magic = magic, Owner = owner, Art=art, Origin=start, Track=Marches.Track(owner.Gear.ranged),
                 Damage=Mathf.RoundToInt(Item.Scale(owner.Gear.rangedGrade)*(owner==battle.Player ? owner.Gear.ranged switch {Launcher.Crossbow=>70,Launcher.Javelin=>60,_=>48} :
                     owner.Gear.ranged switch {Launcher.Crossbow=>19,Launcher.Javelin=>16,_=>12}))
             };
@@ -175,7 +176,8 @@ namespace Briarwatch
                     float y=impact.y-victim.Position.y;
                     Zone zone=y>(victim.Mounted?2.34f:1.58f)?Zone.Head:
                         victim.Mounted && y<1.36f?Zone.Mount:y<.66f?Zone.Legs:Zone.Torso;
-                    battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,Wound.Pierce,zone);
+                    battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,Wound.Pierce,zone,
+                        track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225);
                 }
                 else if (shot.Owner==battle.Player && collided) battle.Spent(impact);
                 Object.Destroy(shot.Root.gameObject);

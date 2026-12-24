@@ -41,6 +41,98 @@ namespace Briarwatch.Tests
         }
 
         [UnityTest]
+        public IEnumerator EarnedWeaponPracticeFollowsTheHitAndPersists()
+        {
+            game.ChooseSlot(1);
+            var w=game.World;
+            w.troops=new Roster(0,0);
+            game.Depart(Operation.Patrol);
+            int bow=Marches.Track(Launcher.Bow);
+            var foe=game.Units.First(u=>u.Team==Company.Raider && u.Job==Role.Infantry);
+            foe.Teleport(game.Field.Point(0,-10.25f),180);
+            foe.Stun(2);
+            game.Controls.Attack=true;
+            Tick(18);
+            Assert.Greater(w.experience[(int)Weapon.Sword],0);
+            int sword=w.experience[0],remaining=foe.Health;
+            foe.Blocking=true;foe.GuardLine=Line.Right;
+            game.Damage(game.Player,foe,8,Wound.Cut,Zone.Torso,Line.Right,0);
+            Assert.AreEqual(remaining,foe.Health);
+            foe.Blocking=false;
+            game.Damage(game.Player,foe,5,Wound.Fire);
+            Assert.AreEqual(sword,w.experience[0]);
+            Assert.Zero(w.experience[bow]);
+            game.Damage(game.Player,foe,999);
+            var victim=game.Units.First(u=>u.Team==Company.Raider && u.Job==Role.Archer);
+            var rider=game.Units.FirstOrDefault(u=>u.Team==Company.Raider && u.Mounted);
+            if(rider)
+            {
+                game.Damage(game.Player,rider,18,Wound.Pierce,Zone.Mount,track:bow);
+                Assert.Zero(w.experience[bow],"The horse absorbed this shot");
+            }
+            foreach(var u in game.Units)
+                if(u!=victim && u.Team==Company.Raider && u.Alive)game.Damage(game.Player,u,999);
+            victim.Teleport(game.Field.Point(0,7),180);
+            victim.Stun(5);
+            Physics.SyncTransforms();
+            int hp=victim.Health;
+            Tick(28);
+            game.Controls.Bow=true;
+            Tick(1);
+            game.Controls.Pointer=new Vector2(-18,88);
+            game.Controls.Attack=true;
+            Tick(65);
+            int dealt=hp-victim.Health;
+            Assert.AreEqual(17,game.Ammo);
+            Assert.Greater(dealt,0,"Aimed shot must reach the archer on foot");
+            Assert.AreEqual(dealt+dealt/2,w.experience[bow]);
+            if(victim.Alive)game.Damage(game.Player,victim,999);
+            Tick(2);
+            Assert.AreEqual(Phase.Won,game.State);
+            var saved=Chronicle.Read(game.CampaignPath);
+            CollectionAssert.AreEqual(w.experience,saved.experience);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator WeaponBonusAppliesOnlyToItsTrack()
+        {
+            game.ChooseSlot(1);
+            var w=game.World;
+            w.Practise(0,600,false);
+            game.Depart(Operation.Patrol);
+            var foe=game.Units.First(u=>u.Team==Company.Raider && u.Job==Role.Infantry);
+            int hp=foe.Health;
+            game.Damage(game.Player,foe,10,track:0);
+            Assert.AreEqual(hp-12,foe.Health);
+            game.Damage(game.Player,foe,10,track:1);
+            Assert.AreEqual(hp-22,foe.Health);
+            Assert.AreEqual(612,w.experience[0]);
+            Assert.AreEqual(10,w.experience[1]);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator PracticeIsCappedPerWeaponAndIgnoresQuickBattles()
+        {
+            game.ChooseSlot(2);
+            var w=game.World;
+            w.Practise(0,199,false);
+            Assert.Zero(w.Proficiency(0));
+            Assert.IsTrue(w.Practise(0,1,false));
+            Assert.AreEqual(1,w.Proficiency(0));
+            w.Practise(0,5000,false);
+            Assert.AreEqual(5,w.Proficiency(0));
+            Assert.AreEqual(3000,w.experience[0]);
+            Assert.Zero(w.Proficiency(1));
+            game.Quick(true);
+            game.Damage(game.Player,game.Dummy,20,track:1);
+            Assert.AreEqual(80,game.Dummy.Health);
+            Assert.Zero(w.experience[1]);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator WeaponAndArmorChoicesChangeCombat()
         {
             game.Plan.captain.weapon=Weapon.Pike;
@@ -96,6 +188,80 @@ namespace Briarwatch.Tests
         }
 
         [UnityTest]
+        public IEnumerator PointedChargeProtectsTheFlankAndClearsAfterContact()
+        {
+            game.Plan.friends=new Roster(1,1);
+            game.Plan.enemies=new Roster(1,1);
+            game.Begin(false);
+            var guard=game.Units.First(u=>u.Team==Company.Guard && u.Job==Role.Infantry);
+            var archer=game.Units.First(u=>u.Team==Company.Raider && u.Job==Role.Archer);
+            var foe=game.Units.First(u=>u.Team==Company.Raider && u.Job==Role.Infantry);
+            archer.transform.position=game.Field.Point(.64f,8);
+            foe.transform.position=game.Field.Point(-5,1);
+            Physics.SyncTransforms();
+            game.Controls.GroupNext=true;
+            game.Controls.Pointer=new Vector2(0,90);
+            Tick(1);
+            game.Controls.Command=0;
+            Tick(1);
+            Assert.AreEqual(Group.Bows,game.Orders(Group.Foot).Priority);
+            Assert.AreEqual(Group.All,game.Orders(Group.Bows).Priority);
+            Assert.AreSame(archer,guard.Target);
+            foe.transform.position=guard.Position+Vector3.forward*1.65f;
+            Physics.SyncTransforms();
+            guard.Brain.Think=0;Tick(1);
+            Assert.AreSame(foe,guard.Target,"Defend against the closer threat");
+            game.Damage(game.Player,archer,999);
+            Tick(1);
+            Assert.AreEqual(Group.All,game.Orders(Group.Foot).Priority);
+            game.Issue(Group.All,Order.Charge,game.Player.Position,Group.Foot);
+            game.Issue(Group.All,Order.Follow,game.Player.Position);
+            Assert.AreEqual(Group.All,game.Orders(Group.Foot).Priority);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AimRespectsTheGateAndFog()
+        {
+            game.Plan.goal=Goal.Siege;
+            game.Plan.enemies=new Roster(1,0);
+            game.Begin(false);
+            var target=game.Units.Last();
+            var ray=new Ray(game.Player.Chest,target.Chest-game.Player.Chest);
+            var at=target.Position;
+            target.Teleport(game.Player.Position-Vector3.forward*2,0);
+            Assert.AreEqual(Group.All,game.AimDivision(new Ray(game.Player.Chest-Vector3.forward*4,Vector3.forward)));
+            target.Teleport(at,180);
+            Assert.AreEqual(Group.All,game.AimDivision(ray));
+            game.Field.Batter(5000);
+            Assert.AreEqual(Group.Foot,game.AimDivision(ray));
+            game.Plan.weather=Weather.Fog;
+            Assert.AreEqual(Group.All,game.AimDivision(ray));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ShieldwallRaisesGuardsUntilTheCharge()
+        {
+            game.Plan.deploy=true;
+            game.Plan.formation[0].order=Order.Hold;
+            game.Plan.formation[0].rank=Rank.Shieldwall;
+            game.Begin(false);
+            Tick(3);
+            var foot=game.Units.First(u=>u.Team==Company.Guard && u.Job==Role.Infantry);
+            Assert.IsTrue(foot.Blocking);
+            var order=game.Orders(Group.Foot);
+            Assert.AreEqual(1.1f,(order.Offset(1,3)-order.Offset(0,3)).magnitude,.001f);
+            int before=foot.Shield;
+            game.Damage(game.Units.Last(),foot,16,Wound.Pierce);
+            Assert.Less(foot.Shield,before);
+            game.Issue(Group.Foot,Order.Charge,game.Player.Position);
+            Tick(1);
+            Assert.IsFalse(foot.Blocking);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator SiegeGateOpensAPath()
         {
             game.Plan.goal=Goal.Siege;
@@ -136,8 +302,9 @@ namespace Briarwatch.Tests
         [UnityTest]
         public IEnumerator StarboltCanBeInterruptedThenCast()
         {
-            game.Begin(true);
+            game.Plan.captain.focus=1;
             game.SelectArt(Art.Starbolt);
+            game.Begin(true);
             game.Controls.Fire=true;Tick(15);
             Assert.Greater(game.CastTime,0);
             game.Player.Hit(5,game.Dummy.Position);
@@ -155,6 +322,7 @@ namespace Briarwatch.Tests
         [UnityTest]
         public IEnumerator HealingAndFrostWork()
         {
+            game.Plan.captain.field=FieldKit.Standard(Role.Captain,Art.Rime);
             game.Begin(true);
             game.Player.Hit(60,game.Dummy.Position);
             game.SelectArt(Art.Mend);
@@ -324,7 +492,8 @@ namespace Briarwatch.Tests
             Assert.IsTrue(w.Plan(Operation.Claim,plan));
             Assert.AreEqual(Goal.Siege,plan.goal);
             w.Finish(Operation.Claim,true,3,1,new Roster(2,0));
-            Assert.AreEqual(4,w.troops.foot);
+            Assert.AreEqual(3,w.troops.foot,"Two down, only the fit three can fight immediately");
+            Assert.AreEqual(1,w.wounded.Count,"Sela rescued a fourth infantryman");
             Assert.IsTrue(w.Home);
             w.Promote(2);Assert.AreEqual(1,w.troops.riders);
             w.Ransom();Assert.AreEqual(0,w.captives);

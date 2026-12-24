@@ -114,12 +114,13 @@ namespace Briarwatch
         {
             Overlay=true;
             battle.FreePointer(true);
-            var card=Page(title,Middle,0,0,760,500);
+            bool more=choices.Length>4;
+            var card=Page(title,Middle,0,0,760,more?566:500);
             Write(card,-46,title.ToUpperInvariant(),30);
             Write(card,-88,World.crowns+" crowns",16,Quiet);
             Wrap(card,-140,about,18,Cream,680,64);
             for(int i=0;i<choices.Length;i++) Button(card,choices[i].text,Top,0,-208-i*60,660,choices[i].act,i==0);
-            Button(card,"Leave",Top,0,-460,300,Dismiss);
+            Button(card,"Leave",Top,0,more?-522:-460,300,Dismiss);
         }
         void Tavern(string news=null)
         {
@@ -134,7 +135,8 @@ namespace Briarwatch
             void Do(int slot){World.Reforge(slot);battle.SaveWorld();Smith(World.message);}
             Desk("The smithy",news??"Eighty crowns improves one piece by a grade, up to fine work.",
                 ("Weapon   /   "+World.Wearing(0),()=>Do(0)),("Ranged weapon   /   "+World.Wearing(1),()=>Do(1)),
-                ("Armor   /   "+World.Wearing(2),()=>Do(2)),("Horse tack   /   "+World.Wearing(3),()=>Do(3)));
+                ("Armor   /   "+World.Wearing(2),()=>Do(2)),("Horse tack   /   "+World.Wearing(3),()=>Do(3)),
+                ("Forge",()=>ForgePage(true)));
         }
         public void Arena()
         {

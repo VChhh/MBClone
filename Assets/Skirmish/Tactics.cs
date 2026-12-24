@@ -6,6 +6,8 @@ namespace Briarwatch
     public sealed class Directive
     {
         public Order Order;
+        public Group Priority;
+        public float Interval=>Shape==Rank.Shieldwall?1.1f:Gap;
         public Rank Shape;
         public float Gap=1.65f;
         public Vector3 Point, Forward=Vector3.forward;
@@ -28,7 +30,7 @@ namespace Briarwatch
                 row=(i/11)*2+flank;
                 x=i%11%2==0?flank:-flank;
             }
-            return (Vector3.Cross(Vector3.up,Forward)*x-Forward*row)*Gap;
+            return (Vector3.Cross(Vector3.up,Forward)*x-Forward*row)*Interval;
         }
     }
 
@@ -37,6 +39,8 @@ namespace Briarwatch
         public readonly NavMeshPath Route=new();
         public float Think, Retaliate, Defend, Repath, Flank, Magic;
         public int StrikeIndex;
+        public bool UseReserve;
+        public float Charging;
         public Vector3 Waypoint;
         public bool Fleeing;
         public string Intent {get; private set;}
@@ -56,17 +60,27 @@ namespace Briarwatch
             if(Think>0 && unit.Target && unit.Target.Present) return;
             Think=.23f;
             float best=float.PositiveInfinity;
+            var marked=unit.Team==Company.Guard?game.Orders(unit.Division).Priority:Group.All;
+            int chosen=-1;
             unit.Target=null;
             foreach(var other in game.Units)
             {
                 if(!other.Present || unit.Team==other.Team) continue;
                 float distance=(other.Position-unit.Position).sqrMagnitude;
-                if(unit.Mounted && other.Job is Role.Archer or Role.Mage) distance*=.56f;
-                if(other.Perched && unit.Job is not (Role.Archer or Role.Mage)) continue;
+                if(other.Perched && !unit.CanShoot) continue;
                 // While the gate stands, prefer enemies on the same side of the wall.
-                if(game.Field.GateHP>0 && !unit.Perched && game.Field.Inside(unit.Position)!=game.Field.Inside(other.Position)) distance*=9;
-                if(distance>=best) continue;
-                best=distance;
+                bool separated=game.Field.GateHP>0 && !unit.Perched && game.Field.Inside(unit.Position)!=game.Field.Inside(other.Position);
+                int priority=0;
+                if(marked!=Group.All && !separated)
+                {
+                    // A soldier in contact must survive the melee before chasing the marked division.
+                    if(distance<6.25f && !game.Field.Blocked(unit.Chest,other.Chest)) priority=2;
+                    else if(other.Division==marked) priority=1;
+                }
+                if(unit.Mounted && other.Job is Role.Archer or Role.Mage) distance*=.56f;
+                if(separated) distance*=9;
+                if(priority<chosen || priority==chosen && distance>=best) continue;
+                chosen=priority;best=distance;
                 unit.Target=other;
             }
         }

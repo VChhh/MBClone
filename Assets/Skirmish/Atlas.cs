@@ -153,6 +153,7 @@ namespace Briarwatch
         bool Leave(Vector2 goal)
         {
             if(Halted()) return false;
+            NotePrices();
             Stop();
             Chart(goal,route);
             return true;
@@ -416,6 +417,8 @@ namespace Briarwatch
             Extend(ref places,fresh.places);Extend(ref standing,fresh.standing);Extend(ref fief,fresh.fief);Extend(ref grant,fresh.grant);
             Extend(ref governor,fresh.governor);Extend(ref works,fresh.works);Extend(ref rising,fresh.rising);Extend(ref ready,fresh.ready);
             Extend(ref shops,fresh.shops);Extend(ref glut,fresh.glut);
+            Extend(ref marketDays,fresh.marketDays);Extend(ref quotes,fresh.quotes);Extend(ref supplied,fresh.supplied);
+            Extend(ref stores,fresh.stores);Extend(ref processGoods,fresh.processGoods);
             return places.Length==Sites;
         }
         bool Charted()

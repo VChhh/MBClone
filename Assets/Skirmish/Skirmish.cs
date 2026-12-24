@@ -23,7 +23,7 @@ namespace Briarwatch
         public Battlefield Field { get; private set; }
         public Phase State { get; private set; }
         public BattleInput Controls { get; private set; }
-        public int Ammo { get; private set; }
+        public int Ammo { get=>Player.Shots; private set=>Player.Shots=value; }
         public int Kills { get; private set; }
         public float Mana { get; private set; }
         public float SpellDelay { get; private set; }
@@ -64,7 +64,6 @@ namespace Briarwatch
             cues.Ear = Player.transform;
             Horse = new Steed(models, Field.Point(2.45f, -11.5f));
             Horse.Root.gameObject.SetActive(false);
-            Ammo = 18;
             Mana = 100;
             hud = new BattleHud(this, worldCamera);
             SetPhase(Phase.Ready);
@@ -82,8 +81,21 @@ namespace Briarwatch
             if (role==Role.Cavalry) gear.Choose(Calling.Lancer);
             if (role==Role.Mage) gear.Choose(Calling.Seer);
             if (role==Role.Infantry && units.Count%4==0) gear.weapon=Weapon.Pike;
-            if(team==Company.Guard && Plan.deploy && role!=Role.Captain)
-                gear=Plan.formation[CompanySetup.Index(role)].Outfit();
+            if(team==Company.Guard && role!=Role.Captain)
+            {
+                var group=Plan.formation[CompanySetup.Index(role)];
+                if(Plan.deploy)gear=group.Outfit(tier);
+                else
+                {
+                    var issue=group.Equipment(tier);
+                    if(issue.field.chosen)
+                    {
+                        gear.field=issue.field;
+                        gear.weapon=issue.weapon;
+                        gear.ranged=issue.missile;
+                    }
+                }
+            }
             var house=team==Company.Guard?Plan.allied:Plan.opposing;
             if(kit!=null) gear=kit.Copy();
             else if(tier>0)
@@ -91,7 +103,7 @@ namespace Briarwatch
                 // Rank brings skill and better armor. Houses differ from veteran rank up.
                 gear.power+=2*tier+(house==House.Thorn?tier:0);
                 gear.skill+=3*tier;
-                gear.focus+=house==House.Ash?2*tier:tier;
+                gear.focus+=Loadout.RankFocus(house,tier);
                 gear.weaponGrade=gear.rangedGrade=tier==2?Grade.Fine:Grade.Plain;
                 if(role==Role.Infantry && gear.mail==Mail.Leather) gear.mail=tier==2?Mail.Plate:Mail.Chain;
                 if(role==Role.Cavalry && tier==2) gear.breed=Breed.Destrier;
@@ -180,8 +192,8 @@ namespace Briarwatch
                 chase.Face(180);
             }
             if(Plan.arena && !practice) Player.Teleport(Field.Point(0,-7),0);
-            Ammo=Plan.captain.ranged switch {Launcher.Crossbow=>12,Launcher.Javelin=>8,_=>18};
-            if(Plan.captain.calling==Calling.Hunter) Ammo+=6;
+            Spell=Player.Gear.field.opening;
+            Ammo=Player.Gear.field.Capacity(Player.Gear.ranged,Player.Gear.calling);
             quiver=Ammo;
             Horse.Root.gameObject.SetActive(Plan.goal!=Goal.Duel || practice);
             if (practice)

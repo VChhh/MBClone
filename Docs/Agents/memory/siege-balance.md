@@ -19,7 +19,7 @@ Even sieges were first won with almost no losses. The numbers for damage and hea
 
 After changing siege rules, soldier decisions or morale, run the `SiegeProbe` test with `-siegeProbe`. It prints losses and timing for three sieges and four keep defences. Add `-second` for sieges without engines and for open battles against the enemy commander. Compare both with the tables in [Playtesting.md](../../Playtesting.md).
 
-One run proves little: moving one soldier from one troop type to another can turn a win into a loss. Compare several slightly different armies before drawing a conclusion.
+One run proves little: moving one soldier from one troop type to another can turn a win into a loss. Compare several slightly different armies before drawing a conclusion. Even seven can mislead: after field equipment was added, an even keep defence went from 5 wins in 7 to 1 in 7, but over 27 battles it was 14 against 10. Fight the same armies with the old and the new code.
 
 A siege without engines is meant to need about twice the garrison's numbers. That is why engines and starving the garrison are worth the time.
 

@@ -4,6 +4,12 @@ An original single-player, third-person battle game for Unity 6000.3.2f1, inspir
 
 ## Play
 
+Open **Company → Promotion tree** to train fit soldiers. Each recruit has two veteran paths and each veteran has two elite paths. Choose the destination directly, even if recruits remain in the source division.
+
+Choose **Field equipment** on Company, Captain or Custom battle. Select the captain, a companion or a division. In the campaign, use the **Rank** button to customize a division's veterans and elites. Each fighter carries four items and prepares two spells. A typical set is a sword, bow, ammunition and shield. Armor, horses and the pack have separate space. **Spell 1** and **Spell 2** show each spell's power requirement. Raise Focus or promote soldiers to unlock more spells. Choosing a spell enables automatic casting for that troop or companion.
+
+In **Campaign**, check **Company** for fit and wounded troops and **Captain → Weapon practice** for weapon ranks. **Market → Price book** compares prices you have seen and lets you march to a market. In friendly towns, open **Guild bank** to deposit or borrow, or take iron and timber to the **Forge** to outfit the company or fill an order. An owned workshop also has a **Warehouse** for supplies and daily production.
+
 Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unity) and press Play. This is also the first enabled build scene. The terrain, characters and interface appear when the scene runs.
 
 | Mode | What it is |
@@ -23,13 +29,13 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Move and look | WASD and mouse |
 | Sprint or gallop | Hold Left Shift |
 | Dodge | Left Ctrl |
-| Melee or ranged weapon | 1 or 2 |
+| Melee or ranged weapon | 1 or 2. Repeat 1 to cycle carried melee weapons. |
 | Strike or shoot | Left click |
 | Charged strike | Hold left click, move the mouse to choose a direction, release |
 | Cancel a charged strike | Right click |
 | Guard, or zoom with a ranged weapon | Hold right click; move the mouse to choose the guard direction |
 | Heavy strike | F |
-| Cast, change spell | Q, Tab |
+| Cast, switch between equipped spells | Q, Tab |
 | Mount or dismount | E near your horse |
 | Climb a ladder or fire the mangonel, in a siege | E beside it |
 | Take a weapon from the ground. Arrows are picked up by walking over them. | E beside it |
@@ -39,8 +45,9 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Show the map and orders | M |
 | Choose a troop group | G |
 | Charge, follow, hold, advance, back, retreat | F1 to F6 |
+| Target an enemy division | Aim at a visible enemy and press F1. Aim at open ground and press F1 to clear the target. |
 | Hold the point under the crosshair | Z |
-| Formation shape, spacing | V, B |
+| Formation shape, spacing | V, B. Choose Shieldwall with a movement or hold order to raise shields. |
 | Hold fire, dismount or remount troops | H, J |
 | Pause or resume | Escape |
 | Leave the battle | R. In a campaign battle the first press pauses, because leaving counts as a defeat. |
@@ -53,4 +60,4 @@ On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold,
 
 ## Develop
 
-The [implementation notes](Docs/Skirmish.md) describe the systems, tunable values and tests. The original [terrain showcase](Assets/Scenes/TerrainShowcase.unity) and [loader test](Assets/Scenes/TestTerrainLoaderScene.unity) remain separate examples.
+The [implementation notes](Docs/Skirmish.md) describe the systems and tuning. See the [reference comparison](Docs/ReferenceComparison.md) for remaining gaps and the [playtesting guide](Docs/Playtesting.md) for verification. The original [terrain showcase](Assets/Scenes/TerrainShowcase.unity) and [loader test](Assets/Scenes/TestTerrainLoaderScene.unity) remain separate examples.
