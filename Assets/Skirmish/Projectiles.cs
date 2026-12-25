@@ -12,6 +12,10 @@ namespace Briarwatch
             public Transform Root;
             public Vector3 Velocity;
             public bool Magic, Stone, Returning;
+            // Casters behind a comet.
+            public int Casters;
+            // Thrown down by hand from a wall.
+            public bool Small;
             public Launcher? Kind;
             // Enemies a chakram has already passed through.
             public List<Fighter> Cut;
@@ -128,6 +132,31 @@ namespace Briarwatch
             active.Add(shot);
         }
 
+        // A stone thrown down from a wall by hand.
+        public void Drop(Fighter owner, Vector3 from, Vector3 target)
+        {
+            float flight = .3f + (target-from).magnitude*.045f;
+            var shot = new Shot {
+                Root = Node(null, "Stone", from), Stone = true, Small = true, Owner = owner, Life = 3,
+                Velocity = (target-from)/flight - Physics.gravity*(.5f*flight)
+            };
+            models.Part(shot.Root, "6C7470", Vector3.zero, Vector3.one*.42f, 'g');
+            active.Add(shot);
+        }
+
+        // What a ritual calls down. It lands where the sign on the ground was.
+        public void Comet(Fighter owner, Vector3 target, int casters)
+        {
+            var from = target + new Vector3(6,30,-9);
+            var shot = new Shot { Root = Node(null, "Comet", from), Magic = true, Casters = casters, Owner = owner, Origin = from, Art = Art.Comet, Life = 4, Velocity = (target-from)/.8f };
+            models.Part(shot.Root, "+FFB347", Vector3.zero, Vector3.one*2.2f, 'g');
+            models.Part(shot.Root, "+E07BFF", new(0,0,-1.1f), new(1.3f,3.2f,1.3f), 'c', -90);
+            var trail = shot.Root.gameObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = models.Paint("+FFD98A");
+            trail.startWidth = 1.6f; trail.endWidth = 0; trail.time = .4f;
+            active.Add(shot);
+        }
+
         // A ballista bolt. It strikes one target hard and earns nobody any practice.
         public void Bolt(Fighter owner, Vector3 from, Vector3 target)
         {
@@ -171,7 +200,7 @@ namespace Briarwatch
         void Shatter(Shot shot,Vector3 impact)
         {
             const float radius=2.7f;
-            bool walled = battle.Field.GateHP>0, inside = battle.Field.Inside(impact);
+            bool walled = battle.Field.Closed, inside = battle.Field.Inside(impact);
             foreach (var unit in battle.Units)
                 if (unit.Present && (unit.Chest-impact).sqrMagnitude<=radius*radius && !battle.Field.Blocked(impact,unit.Chest,.01f) &&
                     (!walled || unit.Perched || battle.Field.Inside(unit.Position)==inside))
@@ -179,6 +208,7 @@ namespace Briarwatch
                     battle.Damage(shot.Owner,unit,shot.Damage+shot.Owner.Gear.skill,Wound.Fire,track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225);
                     if (unit.Present && (unit.Team!=shot.Owner.Team || battle.Plan.friendlyFire)) unit.Ignite(shot.Owner,shot.Owner==battle.Player?6:3);
                 }
+            battle.Wreck(impact,radius,shot.Damage*3/2,shot.Owner.Team);
             Burst(impact,radius);
         }
 
@@ -219,17 +249,28 @@ namespace Briarwatch
                 shot.Life -= dt;
                 if (shot.Cut!=null && !collided && (shot.Root.position-shot.Origin).sqrMagnitude>676) shot.Life = 0;
                 if (!collided && shot.Life > 0) continue;
-                if (shot.Stone)
+                if (shot.Stone && shot.Small)
+                {
+                    foreach (var unit in battle.Units)
+                        if (unit.Present && (unit.Chest-impact).sqrMagnitude<=2.4f)
+                            battle.Damage(shot.Owner, unit, shot.Owner==battle.Player?50:32, Wound.Blunt);
+                    battle.Wreck(impact, .6f, 25, shot.Owner.Team);
+                    Burst(impact, 1.2f, "+C9BCA0");
+                }
+                else if (shot.Stone)
                 {
                     // A standing wall shields everyone on its far side from the blast.
-                    bool walled = battle.Field.GateHP>0, inside = battle.Field.Inside(impact);
+                    bool walled = battle.Field.Closed, inside = battle.Field.Inside(impact);
                     foreach (var unit in battle.Units)
                         if (unit.Present && (unit.Chest-impact).sqrMagnitude<=6 &&
                             (!walled || unit.Perched || battle.Field.Inside(unit.Position)==inside))
                             battle.Damage(shot.Owner, unit, 60, Wound.Blunt);
+                    battle.Wreck(impact, 1.4f, Skirmish.StoneForce, shot.Owner.Team);
                     if ((impact-battle.Field.Door).sqrMagnitude<14) battle.HitGate(60);
+                    else if (battle.OnWall(impact)) battle.HitWall(Skirmish.StoneForce);
                     Burst(impact, 3, "+C9BCA0");
                 }
+                else if (shot.Casters>0) battle.Crash(shot.Owner,impact,shot.Casters);
                 else if (shot.Magic)
                 {
                     float radius=shot.Art==Art.Starbolt ? 1.25f : 3.9f;
@@ -241,6 +282,7 @@ namespace Briarwatch
                             !battle.Field.Blocked(impact,unit.Chest,.01f))
                             battle.Damage(shot.Owner,unit,(shot.Owner==battle.Player ? force : force/2)+shot.Owner.Gear.focus*3,
                                 shot.Art==Art.Rime ? Wound.Frost : Wound.Fire);
+                    if (shot.Art!=Art.Rime) battle.Wreck(impact,radius*.7f,shot.Owner==battle.Player ? force : force/2,shot.Owner.Team);
                     Burst(impact,radius,shot.Art==Art.Rime?"+72D5E6":shot.Art==Art.Starbolt?"+CA8BFF":"+FF7837");
                 }
                 else if (shot.Kind==Launcher.Firepot) Shatter(shot,impact);
@@ -249,12 +291,14 @@ namespace Briarwatch
                     battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,shot.Kind.HasValue?Weaponry.Of(shot.Kind.Value).wound:Wound.Pierce,
                         Struck(victim,impact.y-victim.Position.y),track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225,
                         trait:shot.Kind==Launcher.Hatchet?Trait.Splits:Trait.None);
+                    if (shot.Track<0 && !shot.Kind.HasValue) battle.Wreck(impact,1,60,shot.Owner.Team);
                     if (shot.Cut!=null)
                     {
                         shot.Cut.Add(victim);
                         if (shot.Cut.Count<3 && shot.Life>0) continue;
                     }
                 }
+                else if (shot.Track<0) battle.Wreck(impact,1,60,shot.Owner.Team);
                 else if (shot.Owner==battle.Player && collided && shot.Track>=0 && shot.Kind is not (Launcher.Sling or Launcher.Chakram or Launcher.Wand)) battle.Spent(impact);
                 if (shot.Cut!=null)
                 {

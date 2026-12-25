@@ -103,7 +103,7 @@ namespace Briarwatch
             Reign();
             Unite();
             MarchLords();
-            Guards();PayDay();Sue();
+            Guards();PayDay();Sue();Embassies();
             Stir();
             Blockade();
             Quarter();
@@ -203,7 +203,8 @@ namespace Briarwatch
                     Hostile(house)?"House "+house+" is at war with the house that pays you.":"You have no quarrel with House "+house+".";
                 return;
             }
-            if(peaceUntil[i]>day){peaceUntil[i]=0;message="Hostilities resumed.";return;}
+            if(Allied(house) || Trading(house)){Declare(house);return;}
+            if(peaceUntil[i]>day){peaceUntil[i]=0;Regard(house,-10);message="Hostilities resumed.";return;}
             if(!Pay(TruceCost(house)))return;
             Learn(Lesson.Truce);
             if(offer==i) offer=-1;
@@ -314,6 +315,8 @@ namespace Briarwatch
             plan.engines=op==Operation.Claim?Siegeworks:Engines.All;
             plan.ballista=Site.type==SiteType.Keep || Built(here,Works.Walls);
             plan.gate=Built(here,Works.Walls)?1.3f:1;
+            plan.wall=op==Operation.Claim?1-WallWear*.01f:1;
+            plan.hall=Site.type==SiteType.Keep;
             plan.livery=Shade(House.Free);
             plan.captain.cloak=banner+1;
             plan.allied=side;
@@ -377,7 +380,7 @@ namespace Briarwatch
                     if(fief[here]) message+="   /   Granted to you as a fief";
                 }
                 if(op==Operation.Guard) Site.troops+=2;
-                if(op==Operation.Raid) Pillage();
+                if(op==Operation.Raid){Slight(Site.owner,5);Pillage();}
                 if(op==Operation.Sortie){Site.troops=Mathf.Max(2,Site.troops-Site.troops/2);sortie=false;}
                 if(op==Operation.Rescue) bounty[(int)Site.owner]+=30;
                 if(op is Operation.Meet or Operation.Sally && beaten>=0)
@@ -387,6 +390,7 @@ namespace Briarwatch
                     if(caught){Take(lords[beaten]);lords[beaten].at=here;prisoner=beaten;}
                     else message+="   /   "+lords[beaten].name+" got away";
                     foe=-1;quietUntil=day+3;
+                    Slight(lords[beaten].house,2);
                     Tell("You defeated "+lords[beaten].name+" near "+Site.name+".");
                 }
             }

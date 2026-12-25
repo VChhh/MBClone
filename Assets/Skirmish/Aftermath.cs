@@ -75,7 +75,7 @@ namespace Briarwatch
             int fought=0,fell=0;
             foreach(var u in units)
             {
-                if(u==Player || u.Team!=team || u.Division!=group) continue;
+                if(u==Player || u.Team!=team || u.Division!=group || u.Summoned) continue;
                 fought++;if(!u.Alive) fell++;
             }
             return (fought,fell);

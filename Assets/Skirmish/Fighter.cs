@@ -55,7 +55,9 @@ namespace Briarwatch
         public Grade PrimaryGrade {get;private set;}
         int mainBlade, mainGrip;
         public bool Routed { get; private set; }
-        public bool Present => Alive && !Routed;
+        public bool Present => Alive && !Routed && !Away;
+        // Waiting outside a hall for a place in the fight.
+        public bool Away { get; private set; }
         public string Cloth { get; private set; }
         public Steed Ride;
         public SoldierBrain Brain;
@@ -65,6 +67,10 @@ namespace Briarwatch
         public int Tier, Champion=-1, Lord=-1;
         public string Title;
         public bool Sheathed;
+        // A spirit belongs to whoever called it and fades after a while.
+        public Fighter Master;
+        public float Lasting;
+        public bool Summoned => Master is not null;
         public bool Perched { get; private set; }
         public bool Climbing => climb>0;
         float climb;
@@ -161,6 +167,27 @@ namespace Briarwatch
             Aloft=!landed && ((touch & CollisionFlags.Below)==0 || lift>0);
             if (Aloft) return;
             lift=0;gliding=Floating=false;
+        }
+
+        // Thrown down from a wall or a tower.
+        public void Tumble(Vector3 ground)
+        {
+            climb=0;
+            Descend(ground);
+        }
+        public void StepOut()
+        {
+            Away=true;climb=0;Perched=false;
+            body.enabled=false;
+            gameObject.SetActive(false);
+        }
+        public void StepIn(Vector3 spot, float yaw)
+        {
+            Away=false;
+            gameObject.SetActive(true);
+            Crouch(false);
+            Cancel();
+            Teleport(spot,yaw);
         }
 
         public void StartClimb(Vector3 foot, Vector3 landing)
@@ -281,6 +308,12 @@ namespace Briarwatch
             bite=burning>0?1:0;
             return heat;
         }
+
+        // A shield of light takes harm before the body does.
+        int shell;
+        float shellTime;
+        public bool Sheltered => shell>0 && shellTime>0;
+        public void Shelter(int amount,float seconds){shell=Mathf.Max(shell,amount);shellTime=seconds;}
 
         public void Heal(int amount)
         {
@@ -426,6 +459,7 @@ namespace Briarwatch
             Fallen=Mathf.Max(0,Fallen-dt);
             Chill=Mathf.Max(0,Chill-dt);
             Haste=Mathf.Max(0,Haste-dt);
+            shellTime=Mathf.Max(0,shellTime-dt);
             DodgeTime=Mathf.Max(0,DodgeTime-dt);
             comboWindow = Mathf.Max(0,comboWindow - dt);
             Stagger = Mathf.Max(0,Stagger - dt);
@@ -474,6 +508,12 @@ namespace Briarwatch
             int armor=Armory.Protection(Gear,zone,wound);
             if ((trait & Trait.Crushes)!=0) armor/=2;
             damage=Mathf.Max(1,Mathf.RoundToInt(damage*multiplier)-armor);
+            if (Sheltered)
+            {
+                int soaked=Mathf.Min(shell,damage);
+                shell-=soaked;damage-=soaked;
+                if (damage==0) { Flash=.08f; return 0; }
+            }
             int taken = Mathf.Min(Health, damage);
             Health -= taken;
             Flash = .16f;

@@ -72,7 +72,7 @@ namespace Briarwatch
         float? river;
         const float Bank=2.4f, Bridge=2.6f;
         public bool Wading(Vector3 p)=>river.HasValue && Mathf.Abs(p.z-Center.z-river.Value)<Bank && Mathf.Abs(p.x-Center.x)>Bridge;
-        public float Footing(Vector3 p)=>(weather==Weather.Snow?.9f:1)*(Wading(p)?.6f:1);
+        public float Footing(Vector3 p)=>indoors?1:(weather==Weather.Snow?.9f:1)*(Wading(p)?.6f:Rubble(p)?.7f:1);
 
         void Flood(float z)
         {

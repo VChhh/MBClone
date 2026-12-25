@@ -15,7 +15,7 @@ namespace Briarwatch
     // The encyclopedia. It reads the rules and the current campaign, so it cannot fall out of date.
     public sealed partial class BattleHud
     {
-        static readonly string[] chapters={"Settlements","Lords","Houses","Soldiers","Goods","Weapons","Armor","Companions"};
+        static readonly string[] chapters={"Settlements","Lords","Houses","Soldiers","Goods","Weapons","Spells","Armor","Companions"};
         static readonly House[] great={House.Tide,House.Thorn,House.Ash};
         const string Bar3="   /   ";
 
@@ -26,7 +26,8 @@ namespace Briarwatch
             3=>Enumerable.Range(0,16).Select(i=>Marches.RankName((House)(i/4),i%4,2)).ToArray(),
             4=>Enumerable.Range(0,Marches.Goods).Select(i=>((TradeGood)i).ToString()).ToArray(),
             5=>Enumerable.Range(0,Weaponry.Melee+Weaponry.Ranged).Select(ArmName).ToArray(),
-            6=>Enumerable.Range(0,13).Select(i=>i<4?(Mail)i+" armor":Item.Pieces[(i-4)/3,(i-4)%3]).ToArray(),
+            6=>Enumerable.Range(0,Arts.Count).Select(i=>((Art)i).ToString()).ToArray(),
+            7=>Enumerable.Range(0,13).Select(i=>i<4?(Mail)i+" armor":Item.Pieces[(i-4)/3,(i-4)%3]).ToArray(),
             _=>Enumerable.Range(0,4).Select(i=>Notables.Name(Notables.Companion+i)).ToArray()
         };
         static string ArmName(int i)=>i<Weaponry.Melee?((Weapon)i).ToString():((Launcher)(i-Weaponry.Melee)).ToString();
@@ -92,7 +93,15 @@ namespace Briarwatch
                         TradeGood.Wine=>"Feasts, and orders from lords.",_=>"Trade, workshops and orders."});
                     break;
                 case 5: if(n<Weaponry.Melee) Describe(0,n,Add);else Describe(1,n-Weaponry.Melee,Add);break;
-                case 6: Protection(n,Add);break;
+                case 6:
+                    var art=(Art)n;
+                    Add("Effect",Arts.Note(art));
+                    Add("Magic power",Arts.Required(art).ToString());
+                    Add("Mana",Arts.Cost(art)+(art==Art.Float?" and more every second":""));
+                    Add("Next spell after",Arts.Rest(art).ToString("0.#")+" seconds");
+                    Add("Known to",Arts.Alone(art)?"Only for the captain":"The captain, mages and trained soldiers");
+                    break;
+                case 7: Protection(n,Add);break;
                 default:
                     int who=Notables.Companion+n;
                     Add("Work",Notables.Title(who));
@@ -168,7 +177,7 @@ namespace Briarwatch
             for(int i=0;i<chapters.Length;i++)
             {
                 int n=i;
-                Slim(Button(r,chapters[i],Top,-479+i*137,-86,132,()=>Almanac(n),i==chapter),42);
+                Slim(Button(r,chapters[i],Top,-482+i*120.5f,-86,116,()=>Almanac(n),i==chapter),42);
             }
             var names=Entries(chapter);
             // Long chapters use two columns.

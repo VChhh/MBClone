@@ -73,7 +73,7 @@ namespace Briarwatch
             var losses=new Roster(0,0);
             foreach(var unit in units)
             {
-                if(unit.Team!=Company.Guard || unit==Player || unit.Alive) continue;
+                if(unit.Team!=Company.Guard || unit==Player || unit.Alive || unit.Summoned) continue;
                 if(unit.Champion>=0) World.Injured(unit.Champion);
                 else if(unit.Lord>=0) World.Wounded(unit.Lord);
                 else losses[(int)unit.Division-1]++;
@@ -373,10 +373,12 @@ namespace Briarwatch
                 for(int i=0;i<cells.Length;i++)
                 {
                     var act=cells[i].act;
-                    Slim(Button(left,cells[i].text,Top,-264+w*.5f+i*(w+8),-106-row*50,w,()=>Change(act),cells[i].on),45);
+                    bool page=act==(Action)EnvoyPage;
+                    Slim(Button(left,cells[i].text,Top,-264+w*.5f+i*(w+8),-106-row*50,w,()=>{if(page) act(); else Change(act);},cells[i].on),45);
                 }
                 row++;
             }
+            (string,Action,bool) envoys=("Envoys and votes",EnvoyPage,World.motion!=Motion.None || World.call>=0);
             for(int i=0;i<3;i++)
             {
                 var house=(House)i;
@@ -385,14 +387,15 @@ namespace Briarwatch
                 if(World.Hired && World.Employer==house){Row(($"Contract until day {World.hiredUntil}   /   {World.hirePay} daily",()=>World.message=World.StoryGoal,true),("Break the contract",World.Quit,false));continue;}
                 if(rover){Row(($"House {house}   /   "+(World.Hostile(house)?"Hostile":"No quarrel"),()=>World.Diplomacy(house),false));continue;}
                 if(World.offer==i && calm<=0){Row(("Peace   /   "+(World.offerCrowns>0?$"they pay {World.offerCrowns}":World.offerCrowns<0?$"you pay {-World.offerCrowns}":"no payment"),World.Accept,true),("Refuse",World.Refuse,false));continue;}
+                if(World.Allied(house) || World.Trading(house)){Row(($"House {house}   /   "+(World.Allied(house)?$"Allied until day {World.alliedUntil[i]}":$"Trade pact until day {World.tradeUntil[i]}"),EnvoyPage,false));continue;}
                 Row(($"House {house}   /   "+(calm>0?$"Break truce ({calm} days)":"At war. Buy truce   "+World.TruceCost(house)),()=>World.Diplomacy(house),false));
             }
             if(World.Ruler)
             {
                 Row(("Law   /   "+World.law,World.Decree,false),("Tax rate   /   "+World.tax,World.marshal?World.Govern:()=>{World.marshal=true;World.Govern();},false));
-                Row(("Hold a feast   100 and 2 wine",World.Host,false));
+                Row(("Hold a feast   100 and 2 wine",World.Host,false),envoys);
             }
-            else if(!rover) Row(($"Become marshal   /   {Marches.MarshalAt} renown",World.Govern,World.renown>=Marches.MarshalAt));
+            else if(!rover) Row(($"Become marshal   /   {Marches.MarshalAt} renown",World.Govern,World.renown>=Marches.MarshalAt),envoys);
             bool other=!World.afield && World.Site.owner!=World.side && World.Site.owner!=House.Free;
             // Oaths cannot be taken back, so both are asked for twice.
             (string,Action,bool) Oath(House h,string text)=>(World.Vowed(h)?"Really?   "+text:text,()=>World.Vow(h),World.Vowed(h));

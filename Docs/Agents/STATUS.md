@@ -8,19 +8,26 @@ Claim an area here before editing it; remove the row when done.
 
 | Agent | Area or files | Task | Since |
 | --- | --- | --- | --- |
-| | | | |
+| | | None | |
 
 The [handover](HANDOVER.md) records the previous release. This page covers the latest changes. This repository is the only place to continue the work. Codex's old working copy, `Documents/ChatGPT/MBClone` under the user's home folder, lacks later fixes. Do not copy files from it over this repository.
 
 ## Current state
 
-**Playable in the Unity Editor.** All work is committed on the local branch `briarwatch-v2`. The changes under *Newest changes* are Claude's, in the commit after `a080716`. Nothing has been pushed or built.
+**Playable in the Unity Editor.** Everything is committed on the local branch `briarwatch-v2`, including *Newest changes*. Nothing has been pushed or built.
 
 The user chose to keep the same captain for each campaign. Single-player and magic remain the focus. Art and builds are deferred.
 
 The [reference comparison](../ReferenceComparison.md) traces the changes to the three reference games and lists what still differs.
 
-**Newest changes**, in the commit after `a080716`:
+**Newest changes**, committed on 2026-12-24 after `291d8e1`:
+
+- **Spells:** Ward, Lightning, Icewall, Blink and Summon, and Comet, a ritual for three to five casters. Enemy mages use them too. See `Sorcery.cs`.
+- **Sieges:** an old stretch of wall that can be breached, engines that can be destroyed, stones thrown from the wall, and a last fight in the great hall of a keep. A mangonel in a siege camp wears the wall down from day to day. See `Breach.cs`.
+- **Diplomacy:** regard, gifts, trade pacts, alliances with calls to war, and a council of lords that votes on war, peace, pacts, laws and land. Opened from Council. See `Envoys.cs`.
+- **Soldiers:** when only a few are left on both sides, a mage who only knows frost closes in. Such fights could go on forever before.
+
+**Before that, in `291d8e1`:**
 
 - **Weapons:** 16 melee and 12 ranged weapons, eight of them magic, each with its own trait. They are sold on the new Arms page, opened from Captain. Veterans and elites of every house carry some of them.
 - **Movement:** ride any horse without a rider, jump, crouch, and first-person view.
@@ -31,7 +38,7 @@ The [reference comparison](../ReferenceComparison.md) traces the changes to the 
 - **Film:** the optional test `CampaignFilm` records an ambush and its battle. See [memory/battle-film.md](memory/battle-film.md).
 - **Keys:** Space now jumps, and rallying the company moved from Space to T.
 
-**Before that, in `a080716`:** the 19 gaps from the first review were closed.
+**Earlier, in `a080716`:** the 19 gaps from the first review were closed.
 
 - **Start:** character creation offers House Tide or an independent captain, who can take paid contracts from any house.
 - **Battles:** enemy soldiers carry the arms of their house. Kicks and shield bashes, breaking off with your survivors, reinforcements, and divisions that can be split.
@@ -70,10 +77,10 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 | Check | Result | Source |
 | --- | --- | --- |
-| Play Mode suite | 188 tests: 181 passed, 0 failed, seven optional ones skipped. Run in two halves, one in this checkout and one in a copy. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
-| Optional tests | `Preview`, `PreviewFrontier`, `NewPagePreviews`, `SiegePreviews`, `ArsenalPreviews`, `CampaignFilm`, and `SiegeProbe` with and without `-second` passed | Verified by Claude on 2026-12-24. They ran before a last small change to the rule for crouching behind stakes and one help text |
-| Battle balance | Open field, siege and keep defence gave the same wins as `a080716` over 49 battles, measured before the change to Hold. A fortified camp is a little better than the open field when outnumbered. See [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
-| Screen review | The Arms and Captain pages in English, large text and Simplified Chinese, all weapons, the new movements, the camp, and stills from the film | Claude, on 2026-12-24, from screenshots |
+| Play Mode suite | 215 tests: 207 passed, 0 failed, eight optional ones skipped. Run in two halves, one in this checkout and one in a copy. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
+| Optional tests | `PreviewFrontier`, `NewPagePreviews`, `SiegePreviews`, `SpellPreviews`, and `SiegeProbe` with and without `-second` passed. `Preview`, `ArsenalPreviews` and `CampaignFilm` were not repeated | Verified by Claude on 2026-12-24. `SiegeProbe` ran on the current code, the pictures before a last small change to frost mages |
+| Battle balance | Even sieges may be slightly easier on both sides: 7 wins of 7 instead of 5, and 6 instead of 4 in defence. `SiegeProbe` gives the same open battles as before. See [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
+| Screen review | The envoys page in English, large text and Simplified Chinese, the spell chapter, the grid of spells, the old wall, the breach, the great hall, and every new spell | Claude, on 2026-12-24, from screenshots |
 | Campaign balance | Simulated only: see *Balance* below | Measured by Claude, 2026-12-24, with temporary probes that are not in the project |
 | Windows x64 build, in `Builds/Briarwatch/` | **Out of date.** Built before the current changes. Do not rebuild until the user asks | |
 | Sounds and music | Generated and loaded. Nobody has listened to them | |
@@ -87,7 +94,9 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 - Open battles may be slightly harder since enemies carry the arms of their house: 9 wins in 28 instead of 13, with an idle captain. This could be chance.
 - At the largest text size, buttons with a name and a price wrap onto two lines in the Market.
 - Saves written by the new code hold weapons and skill progress that older code does not know. Going back to `a080716` with such a save has not been tried.
-- In first person, allies who stand close can fill the view.
+- In first person, allies who stand close can fill the view. In the great hall this also happens in third person.
+- Rime hardly hurts anyone in armor when a soldier casts it, about 1 damage. It mostly slows.
+- Saves written now hold regard, pacts and votes that `291d8e1` does not know. Going back with such a save has not been tried.
 - House Ash often leads around day 100 in simulated wars, with about 8 of 15 settlements. It evens out later.
 
 ### Balance
@@ -95,7 +104,7 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 No manual playthrough has been recorded. These are Claude's simulation results from 2026-12-24, with the current rules.
 
 - **Growth:** a captain who wins a fight every day has 30 renown by about day 18, 60 by day 29 and 100 by day 42.
-- **War:** about 90 to 110 settlements change hands in 300 days, no house is eliminated, and the largest army has 16 to 53 men.
+- **War:** about 85 to 110 settlements change hands in 300 days, or 53 to 70 if a vassal always asks the council for peace and alliances, no house is eliminated, and the largest army has 16 to 53 men.
 - **Marches:** 1.5 to 2.1 days for an average journey, with an interruption every three to five days.
 - **Trade:** 400 crowns become 760 to 1,110 in 60 days after wages.
 - **Theft** at home for 30 days: 240 crowns become 0, or 390 with high scouting, and renown falls to 0.
@@ -108,7 +117,7 @@ Suggestions, not yet agreed with the user:
 
 1. Play through the manual checks in [Playtesting.md](../Playtesting.md) and tune the balance. This is now the most useful step.
 2. Decide from play whether the ballista should shoot less often, and whether open battles are too hard.
-3. Close the remaining 14 gaps under *Gaps still open* in the [reference comparison](../ReferenceComparison.md), once the user has chosen. Claude suggests the first four.
+3. Close the gaps left under *Gaps still open* in the [reference comparison](../ReferenceComparison.md), once the user has chosen. Do not suggest what the user called "too rpg"; see [memory/product-direction.md](memory/product-direction.md).
 4. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
 5. Build the player, when the user asks.
 6. Real art, animation and sound. The user said the art can wait.

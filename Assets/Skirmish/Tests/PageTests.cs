@@ -66,6 +66,26 @@ namespace Briarwatch.Tests
             yield return Shot("council-peace");
             w.offerCrowns=-80;Press("Council");Press("Refuse");
             w.offer=-1;
+            // Envoys, votes and an ally's call.
+            int[] calm=w.peaceUntil;
+            w.peaceUntil=new[]{0,w.day+9,0};w.regard=new[]{0,45,-12};w.crowns=4000;
+            foreach(var l in w.lords) l.held=0;
+            Press("Envoys");
+            yield return Shot("envoys");
+            Press("Law   /");Press("Land   /");Press("Gift");
+            Press("Trade");
+            yield return Shot("envoys-vote");
+            Press("Persuade");Press("Call the vote");
+            yield return Shot("envoys-pact");
+            w.councilDay=0;w.alliedUntil[1]=w.day+30;w.call=1;w.callOn=2;w.callEnds=w.day+3;w.marshal=true;
+            w.motion=Motion.War;w.subject=2;w.asker=1;w.voteEnds=w.day+2;w.peaceUntil[2]=w.day+5;
+            Press("Back");Press("Envoys");
+            yield return Shot("envoys-call");
+            Press("Vote against");Press("Stay out");Press("Send them home");
+            w.councilDay=0;Press("For   /");Press("Ask to grant");
+            yield return Shot("envoys-land");
+            Press("Withdraw");Press("Back");
+            w.marshal=false;w.alliedUntil=new int[3];w.tradeUntil=new int[3];w.regard=new int[3];w.peaceUntil=calm;w.councilDay=0;w.call=-1;
             Press("Leave House");
             yield return Shot("council-parting");
             w.unsworn=false;w.side=House.Tide;
@@ -157,15 +177,15 @@ namespace Briarwatch.Tests
             yield return Shot("guide");
             Press("Encyclopedia");
             w.lords[3].seen=w.day;w.lords[3].count=22;w.lords[3].sx=100;
-            foreach(string chapter in new[]{"Settlements","Lords","Houses","Soldiers","Goods","Weapons","Armor","Companions"})
+            foreach(string chapter in new[]{"Settlements","Lords","Houses","Soldiers","Goods","Weapons","Spells","Armor","Companions"})
             {
                 Press(chapter);
                 yield return null;
-                var names=GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Select(b=>b.name).Skip(8).Where(n=>n!="Back").ToArray();
+                var names=GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Select(b=>b.name).Skip(9).Where(n=>n!="Back").ToArray();
                 Assert.Greater(names.Length,2,chapter);
                 foreach(string name in names)
                 {
-                    GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Skip(8).First(b=>b.name==name).onClick.Invoke();
+                    GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Skip(9).First(b=>b.name==name).onClick.Invoke();
                     yield return null;
                 }
                 yield return Shot("book-"+chapter.ToLowerInvariant());
@@ -245,7 +265,10 @@ namespace Briarwatch.Tests
                 Options.Language=1;Options.Text=1.2f;
                 yield return Reload();
                 yield return Tour(_=>missing.UnionWith(Words.Missing));
-                foreach(string notice in new[]{"Guard broken","Too few to split","Both detachments are in use","Select a division to split","Vanguard   /   Rejoined","Reserve   /   7 split off","That perk is out of reach."}) Words.Say(notice);
+                foreach(string notice in new[]{"The ram is destroyed","The mangonel is destroyed","The siege tower is destroyed","The ballista is destroyed","The wall is cracking","The wall is breached","No stones left","Their last men stand in the great hall",
+                    "Hold the great hall. There is nowhere left to go","The enemy gives up the hall","Drop a stone   /   7 left","Clear the great hall   7 left","Last stand in the great hall   7 left","Break the gate   50%   or the old wall   40%","They are inside   Breach 3 / 12","Last stand",
+                    "A ritual needs two mages near you","A spirit joins you","Company shielded","No room for a wall of ice","No room to land","Nobody there to strike","Not under a roof","The enemy begins a ritual. Strike their mages","The enemy ritual is broken","The mages must rest first","The ritual begins   /   Mages 4","The ritual is broken","Too far away","Your spirits are still here","Ritual",
+                    "The old wall has come down. The way in is open.","wall breached","wall 40%","Guard broken","Too few to split","Both detachments are in use","Select a division to split","Vanguard   /   Rejoined","Reserve   /   7 split off","That perk is out of reach."}) Words.Say(notice);
                 foreach(Perk p in System.Enum.GetValues(typeof(Perk))){Words.Say(Marches.PerkName(p));Words.Say(Marches.PerkEffect(p));}
                 for(int slot=0;slot<2;slot++) for(int i=0;i<Weaponry.Kinds(slot);i++)
                 {
@@ -302,6 +325,61 @@ namespace Briarwatch.Tests
                 View("tower-side",tower+new Vector3(-17,5,5),tower);
                 if(game.Scorpion!=null) View("ballista",gate+new Vector3(9,5,9),gate+new Vector3(3,2,0));
                 View("inside",gate+new Vector3(2,14,30),gate);
+                var weak=game.Field.Weak+Vector3.up*2;
+                View("old-wall",weak+new Vector3(-6,3,-14),weak);
+                game.HitWall(9999);
+                if(game.Ram!=null) game.Wreck(game.Ram.Position,1,9999,Company.Raider);
+                yield return null;
+                View("breach",weak+new Vector3(-7,4,-13),weak);
+                if(town) continue;
+                // The last fight in the hall, as the captain sees it.
+                TakeTheCourtyard();
+                for(int i=0;i<40 && game.Playing && !game.InHall;i++){Tick(30);game.Player.Heal(200);}
+                Tick(20);
+                yield return null;yield return null;
+                Capture(name+"hall");
+            }
+        }
+        // The new spells, one after another.
+        [UnityTest]
+        public IEnumerator SpellPreviews()
+        {
+            yield return Render(SpellReview);
+        }
+        IEnumerator SpellReview()
+        {
+            foreach(var art in new[]{Art.Ward,Art.Lightning,Art.Icewall,Art.Summon,Art.Comet})
+            {
+                yield return Reload();
+                Study(art,Art.Ember,new Roster(5,0,0,3),new Roster(10,0));
+                var me=game.Player;
+                int n=0,m=0;
+                foreach(var u in game.Units)
+                {
+                    if(u==me) continue;
+                    if(u.Team==Company.Guard) u.Teleport(me.Position+new Vector3((n%2*2-1)*(2.6f+n/2*1.5f),0,1),0);
+                    else {u.Teleport(me.Position+new Vector3((m%5-2)*1.8f,0,(art==Art.Icewall?15:11)+m/5*2),180);m++;}
+                    n+=u.Team==Company.Guard?1:0;
+                    // Mages have to be awake for a ritual.
+                    if(u.Team==Company.Raider || u.Job!=Role.Mage) u.Stun(20);
+                }
+                Physics.SyncTransforms();
+                Tick(1);
+                Aim(me.Position+new Vector3(0,art==Art.Icewall?0:1,art==Art.Icewall?8:11));Tick(20);
+                game.Controls.Fire=true;Tick(1);
+                Assert.Less(game.Mana,100,art+": "+game.Notice);
+                Tick(art==Art.Lightning?2:art==Art.Comet?100:20);
+                yield return null;
+                Capture("spell-"+art.ToString().ToLowerInvariant());
+                if(art!=Art.Comet) continue;
+                for(int i=0;i<700 && game.Ritual(Company.Guard)!=null;i++) Tick(1);
+                Tick(20);
+                yield return null;
+                Capture("spell-comet-falls");
+                for(int i=0;i<200 && Foes().All(u=>u.Health==u.MaxHealth);i++) Tick(1);
+                Tick(3);
+                yield return null;
+                Capture("spell-comet-lands");
             }
         }
         IEnumerator PageReview()

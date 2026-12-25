@@ -68,7 +68,7 @@ namespace Briarwatch
         {
             if(!CanBreakOff || Pressed || brokenOff) return;
             int down=0;
-            foreach(var u in units) if(u.Team==Company.Raider && !u.Alive) down++;
+            foreach(var u in units) if(u.Team==Company.Raider && !u.Alive && !u.Summoned) down++;
             World.BreakOff(operation,down,Kills,Losses(),100*Player.Health/Player.MaxHealth);
             SaveWorld();
             brokenOff=true;

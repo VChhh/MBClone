@@ -1,7 +1,7 @@
 ---
 type: decision
 updated: 2026-12-24
-by: codex
+by: codex, claude
 ---
 
 # The goal is a single-player, Mount & Blade-style game with magic instead of firearms
@@ -23,6 +23,8 @@ On 2026-12-24 the user requested branching promotions, four carried items and tw
 On 2026-12-24 the user asked for all the gaps in [ReferenceComparison.md](../../ReferenceComparison.md) to be closed, and decided how a campaign starts: character creation offers House Tide or an independent captain. A Tide start plays as before. An independent captain takes paid contracts from any house, and the Tide story opens if they swear to Tide.
 
 On 2026-12-24 the user asked for more weapon types and said they need not be limited to *Mount & Blade*: other medieval and magic weapons are welcome. They also asked for a spell that lets the captain float anywhere while it constantly uses mana, so that it cannot be permanent. Keep the drain.
+
+On 2026-12-24 Claude suggested ten features. The user chose more spells, deeper sieges and diplomacy, and said the others are "too rpg": the game should feel more like *Mount & Blade*. Turned down: creatures and undead, dungeons to explore, enchanting and potions, a late-game undead threat, soldiers with names and traits, story events on the road, and stealth. Do not suggest them again. Prefer systems about armies, sieges and houses, and make new magic a tool for the battlefield.
 
 **Codex's order of work**
 

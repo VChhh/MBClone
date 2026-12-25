@@ -273,6 +273,7 @@ namespace Briarwatch
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
             vigor=Mathf.Clamp(vigor,20,100);PerksValid();
             if(!Independent() || !Courtly() || !Peopled()) return false;
+            Embassy();
             return chapter is >=0 and <=7 && ending is >=0 and <=9 && Stocked() && SkillsValid() && EffortValid() && InfirmaryValid() && ExchangeValid() && ForgeValid() && Governed() && Accounted() && WarehousesValid() && Bound() && Known() && Charted() && Wild();
         }
     }

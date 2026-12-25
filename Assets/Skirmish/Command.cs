@@ -42,7 +42,7 @@ namespace Briarwatch
                 if(role==Role.Archer || role==Role.Mage) z+=3.6f;
                 if(role==Role.Cavalry) x+=(i%span>=width*.5f ? 4 : -4);
                 if(ally && Mathf.Abs(x)<1.35f && Mathf.Abs(z-12)<2) x-=1.75f;
-                if(Plan.Walled && team!=Stormers && role==Role.Archer && Field.GateHP>0 && perches<RampartSpots)
+                if(Plan.Walled && team!=Stormers && role==Role.Archer && Field.Closed && perches<RampartSpots)
                 {
                     // Skip the stretch above each ladder.
                     int k=perches++/2;
@@ -203,7 +203,7 @@ namespace Briarwatch
             if(planTimer>0) return;
             planTimer=2;
             attackFlanks=Count(Company.Guard)>1 && Plan.difficulty!=Temper.Recruit;
-            OpponentPlan=Commanded && Stance!=Stance.Press?StanceName:Plan.goal==Goal.Hold?"Storm the walls":Plan.goal==Goal.Siege && Field.GateHP>0?"Guard gate":
+            OpponentPlan=Commanded && Stance!=Stance.Press?StanceName:Plan.goal==Goal.Hold?"Storm the walls":InHall?"Last stand":Plan.goal==Goal.Siege && Field.Closed?"Guard gate":
                 Plan.goal==Goal.Defend || Plan.goal==Goal.Control?"Contest standard":
                 Commanded?StanceName:attackFlanks?"Pin and flank":"Pursue";
         }
@@ -214,6 +214,8 @@ namespace Briarwatch
             ai.ThinkAbout(u,this,dt);
             var enemy=u.Target;
             if(u.Climbing){u.Move(Vector3.zero,Vector3.zero,dt,Field);return;}
+            // Mages in a ritual stand still until it is over.
+            if(Chanting(u)){u.Blocking=false;u.Move(Vector3.zero,Vector3.ProjectOnPlane(rites[(int)u.Team].Target-u.Position,Vector3.up).normalized,dt,Field);return;}
 
             bool allied=u.Team==Company.Guard, storming=Plan.Walled && u.Team==Stormers, led=allied || Commanded;
             var order=allied?Orders(u.Under):foeOrders[(int)u.Division];
@@ -251,7 +253,7 @@ namespace Briarwatch
                     u.Move(approach,approach,dt,Field);return;
                 }
             }
-            if(ai.Fleeing || led && order.Order==Order.Retreat)
+            if(!InHall && (ai.Fleeing || led && order.Order==Order.Retreat))
             {
                 var exit=Field.Point(0,allied!=(Plan.goal==Goal.Hold)?-28:28);
                 if((exit-u.Position).sqrMagnitude<6) {u.Rout();return;}
@@ -268,8 +270,9 @@ namespace Briarwatch
             string intent="Press";
             bool ordered=false;
             bool behindWall=enemy && Field.Blocked(u.Chest,enemy.Chest);
-            bool guardGate=Field.GateHP>0 && !storming && behindWall;
-            bool shouldShoot=(u.Loaded || u.Job==Role.Mage && u.Gear.field.Offensive) &&
+            bool guardGate=Field.Closed && !storming && behindWall;
+            // When only a few are left on both sides, a mage who knows nothing but frost has to close in, or nobody ever wins.
+            bool shouldShoot=(u.Loaded || u.Job==Role.Mage && u.Gear.field.Offensive && (u.Gear.field.Deadly || Count(u.Team)>3 || enemy && Count(enemy.Team)>3)) &&
                 distance>3.1f && !holdFire && !behindWall;
             if(u.Swing<=0)
             {
@@ -292,11 +295,11 @@ namespace Briarwatch
                 ordered=true;
                 intent="Form";
             }
-            else if(storming && Field.GateHP>0 && Field.Inside(u.Position) && !engage && u.Slot%2==0 && (!enemy || distance>5))
+            else if(storming && Field.Closed && Field.Inside(u.Position) && !engage && u.Slot%2==0 && (!enemy || distance>5))
             {
                 destination=Field.Door+Vector3.forward*2;intent="Unbar";ordered=true;
             }
-            else if(Field.GateHP>0 && (storming ? !Field.Inside(u.Position) : !enemy || behindWall || distance>14))
+            else if(Field.Closed && (storming ? !Field.Inside(u.Position) : !enemy || behindWall || distance>14))
             {
                 destination=Field.Door+new Vector3((u.Slot%9-4)*1.2f,0,6.5f-Mathf.Abs(u.Slot%9-4)*.6f+u.Slot/9*1.4f);
                 intent="Hold gate";
@@ -309,7 +312,7 @@ namespace Briarwatch
                     if(u.CanAttack) u.StartSwing();
                 }
             }
-            else if((!allied || order.Priority==Group.All || !enemy || enemy.Division!=order.Priority) &&
+            else if(!InHall && (!allied || order.Priority==Group.All || !enemy || enemy.Division!=order.Priority) &&
                 (Plan.goal is Goal.Control or Goal.Siege or Goal.Defend or Goal.Hold) && !engage &&
                 (!shouldShoot || !enemy || distance>19) && (!Plan.Walled || storming || distance>9) && (u.Slot%2==0 || !enemy))
             {
@@ -402,6 +405,7 @@ namespace Briarwatch
             var ai=u.Brain;
             if(!kit.casting || ai.Magic>0 || !u.CanAttack)return false;
             Art? choice=null;
+            var target=u.Chest;
             if(kit.Has(Art.Mend))
                 foreach(var friend in units)
                     if(friend.Present && friend.Team==u.Team && friend.Health<friend.MaxHealth*.45f &&
@@ -409,16 +413,16 @@ namespace Briarwatch
             if(!choice.HasValue && enemy && !blocked && distance<23)
             {
                 var next=ai.UseReserve?kit.reserve:kit.opening;
-                bool Ready(Art art)=>FieldKit.Attack(art) || art==Art.Rally && u.Haste<=0;
-                if(Ready(next))choice=next;
-                else if(Ready(kit.Other(next)))choice=kit.Other(next);
+                if(kit.Has(Art.Comet) && Useful(u,Art.Comet,enemy,distance,out target))choice=Art.Comet;
+                else if(Useful(u,next,enemy,distance,out target))choice=next;
+                else if(Useful(u,kit.Other(next),enemy,distance,out target))choice=kit.Other(next);
             }
             if(!choice.HasValue)return false;
             Art art=choice.Value;
             ai.UseReserve=art==kit.opening;
             ai.Magic=u.Job==Role.Mage?6:14;
             if(art==Art.Starbolt){ai.Charging=1.15f;return true;}
-            Cast(u,art,FieldKit.Attack(art)?enemy.Chest:u.Chest);
+            Cast(u,art,target);
             return true;
         }
 

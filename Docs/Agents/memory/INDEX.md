@@ -2,12 +2,12 @@
 
 One line per entry. How to add one: [../README.md](../README.md).
 
-- [Product direction](product-direction.md): single-player magic, one captain, branching promotions, four carried items, two spells gated by magic power, deferred art and builds
+- [Product direction](product-direction.md): single-player magic, one captain, branching promotions, four carried items, two spells gated by magic power, deferred art and builds; it should feel like Mount & Blade, not an RPG
 - [Build side effects](build-side-effects.md): a Windows build rewrites five settings files; build from a copy, or restore them
 - [SampleScene renamed](sample-scene-renamed.md): the git "deletion" is a rename to TerrainShowcase; commit both sides together
 - [Terrain start order](terrain-start-order.md): Skirmish needs TerrainLoader to run first
 - [Shared hit bounds](shared-hit-bounds.md): projectiles use hand-built bounds; keep them in step with fighter size
-- [Obstacle navigation](obstacle-navigation.md): add obstacles through Battlefield.Prepare; the siege gate must be the last wall
+- [Obstacle navigation](obstacle-navigation.md): add obstacles through Battlefield.Prepare; ask `Field.Closed`, not the gate, whether a wall keeps people out
 - [Siege balance](siege-balance.md): what made sieges one-sided, and how to measure changes
 - [Holding soldiers](holding-soldiers.md): why Hold and the fortified camp first made battles worse, and the rules that fixed it
 - [Battle film](battle-film.md): how to record a video of a campaign battle, and why it can fail after a balance change

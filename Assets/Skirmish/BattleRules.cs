@@ -26,8 +26,10 @@ namespace Briarwatch
         public string Mission => State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
             Goal.Control => $"Control the ring   {Progress:0} / 15 s",
             Goal.Defend => $"Protect the banner   {Mathf.Max(0,75-Elapsed):0}s   |   Breach {Progress:0} / 12",
-            Goal.Siege => Field.GateHP>0 ? $"Break the gate   {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%" : $"Secure the keep   {Progress:0} / 10",
-            Goal.Hold => (Field.GateHP>0 ? $"Hold the keep   Gate {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%" : $"The gate is down   Breach {Progress:0} / 12"),
+            Goal.Siege when InHall => $"Clear the great hall   {Count(Company.Raider)+Waiting(Company.Raider)} left",
+            Goal.Hold when InHall => $"Last stand in the great hall   {Count(Company.Raider)+Waiting(Company.Raider)} left",
+            Goal.Siege => Field.Closed ? $"Break the gate   {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   or the old wall   {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"Secure the keep   {Progress:0} / 10",
+            Goal.Hold => Field.Closed ? $"Hold the keep   Gate {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   Old wall {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"They are inside   Breach {Progress:0} / 12",
             Goal.Duel => Plan.arena ? $"Tournament   Round {Wave} / {Plan.waves+1}" : "Defeat the challenger", _ => reserves>0 ? $"Break their ranks   Wave {Wave} / {Plan.waves+1}" : "Defeat the raiders and survive"
         };
 
@@ -112,10 +114,14 @@ namespace Briarwatch
 
             if(CastTime>0)
             {
+                bool chanting=Chanting(Player);
                 if(Player.Flash>0 && !Player.Gear.Has(Perk.Unbroken) || c.Aim || Player.DodgeTime>1.2f)
                 {
+                    Drop(Player);
                     CastTime=0; cues.Stop(); SpellDelay=.45f; Announce("Focus broken"); return;
                 }
+                // A ritual keeps its own time and ends for everybody at once.
+                if(chanting){CastTime=Mathf.Max(.01f,rites[0].Left);return;}
                 CastTime=Mathf.Max(0,CastTime-dt);
                 if(CastTime<=0) Cast(Player,Art.Starbolt,projectiles.AimPoint(Player,chase.Aim));
                 return;
@@ -134,6 +140,7 @@ namespace Briarwatch
             }
             if((c.Kick || c.Heavy && c.Aim && !Player.Bow) && Shove(Player)) return;
             if(!Player.CanAttack) return;
+            if(c.Attack && CanDrop){DropStone();return;}
             if(c.Fire && Spell==Art.Float && Player.Floating) Alight("You sink to the ground");
             else if(c.Fire)
             {
@@ -172,26 +179,28 @@ namespace Briarwatch
         void Cast(Fighter caster,Art art,Vector3 target)
         {
             if(!caster.Gear.field.Has(art) || !Arts.Allowed(art,caster.MagicPower))return;
+            if(!Feasible(caster,art,target,out var why)){if(caster==Player) Announce(why);return;}
             if(caster==Player)
             {
                 Mana-=SpellCost(art);
                 Exert(2,SpellCost(art)/2f);
                 cues.Stop(); cues.Report();
-                SpellDelay=art==Art.Starbolt ? 5 : 3;
+                SpellDelay=Arts.Rest(art);
             }
-            cues.Play(art is Art.Mend or Art.Rally?"Heal":"Fire",caster.Position);
+            cues.Play(art is Art.Mend or Art.Rally or Art.Ward or Art.Blink or Art.Summon?"Heal":"Fire",caster.Position);
             caster.Shoot(caster==Player?.68f:1.4f);
             if(art is Art.Mend or Art.Rally)
             {
                 foreach(var u in units)
                 {
-                    if(u.Team!=caster.Team || !u.Present || (u.Position-caster.Position).sqrMagnitude>(caster.Gear.Has(Perk.WideGrace)?196:81)) continue;
+                    if(u.Team!=caster.Team || !u.Present || (u.Position-caster.Position).sqrMagnitude>Grace(caster)) continue;
                     if(art==Art.Mend) u.Heal(32+caster.Gear.focus*3);
                     else { u.Haste=7; u.Courage=100; }
                 }
                 projectiles.Burst(caster.Chest,4,art==Art.Mend?"+5BFFD8":"+F6DA6A");
                 if(caster==Player) Announce(art==Art.Mend?"Company healed":"Rally   /   Haste");
             }
+            else if(art>=Art.Ward) Weave(caster,art,target);
             else projectiles.Launch(caster,target,true,art);
         }
 
@@ -208,10 +217,11 @@ namespace Briarwatch
                 HitGate(unit==Player?unit.Heavy?34:16:2);
                 return;
             }
+            bool met=false;
             foreach(var other in units)
             {
                 if(!Armory.Contact(unit,other,out var where,Plan.friendlyFire) || Field.Blocked(unit.Chest,other.Chest)) continue;
-                if(sweep) Melee(unit,other,where);
+                if(sweep){Melee(unit,other,where);met=true;}
                 else
                 {
                     float d=(other.Position-unit.Position).sqrMagnitude;
@@ -220,6 +230,7 @@ namespace Briarwatch
                 }
             }
             if(closest) Melee(unit,closest,zone);
+            else if(!met) Chop(unit);
         }
 
         void Melee(Fighter unit,Fighter target,Zone where)
@@ -280,13 +291,14 @@ namespace Briarwatch
                 if(practising) Exert(track<4?0:1,taken/3f);
                 if(practising && World.Practise(track,taken,distant))
                     Announce(Marches.WeaponName(track)+"   /   Rank "+World.Proficiency(track));
-                if(!target.Alive && target.Team!=Player.Team)
+                if(!target.Alive && target.Team!=Player.Team && !target.Summoned)
                 {
                     Kills++;
                     if(kind==Wound.Blunt) Wounded++;
                 }
             }
-            if(!target.Alive)
+            // A spirit is nobody's loss.
+            if(!target.Alive && !target.Summoned)
             {
                 if(target.Team!=attacker.Team) Credit(attacker);
                 Unhorse(target);
@@ -340,6 +352,7 @@ namespace Briarwatch
                 if(!Dummy.Alive) End(true);
                 return;
             }
+            if(InHall){ResolveHall(dt);return;}
             Relieve();
             if(Count(Company.Raider)==0)
             {
@@ -368,9 +381,9 @@ namespace Briarwatch
             }
             else if(Plan.goal==Goal.Hold)
             {
-                if(Progress>=12) End(false);
+                if(Progress>=12 && !LastStand()) End(false);
             }
-            else if(Progress>=(Plan.goal==Goal.Control?15:10)) End(true);
+            else if(Progress>=(Plan.goal==Goal.Control?15:10) && (Plan.goal!=Goal.Siege || !LastStand())) End(true);
         }
 
         void End(bool victory)
@@ -382,15 +395,33 @@ namespace Briarwatch
 
     public static class Arts
     {
-        public const int Count=6;
-        // Only the captain knows how to float.
-        public static bool Suits(Art art,Role role,int power)=>Allowed(art,power) && (art!=Art.Float || role==Role.Captain);
+        public const int Count=12;
+        // Only the captain knows how to leave the ground.
+        public static bool Alone(Art art)=>art is Art.Float or Art.Blink;
+        public static bool Suits(Art art,Role role,int power)=>Allowed(art,power) && (!Alone(art) || role==Role.Captain);
         public static int Required(Art art)=>art switch {
-            Art.Ember or Art.Rally=>1,Art.Rime or Art.Mend or Art.Float=>2,Art.Starbolt=>3,_=>int.MaxValue
+            Art.Ember or Art.Rally or Art.Ward=>1,Art.Rime or Art.Mend or Art.Float or Art.Lightning or Art.Icewall or Art.Blink=>2,
+            Art.Starbolt or Art.Summon or Art.Comet=>3,_=>int.MaxValue
         };
         public static bool Allowed(Art art,int power)=>(uint)art<Count && Required(art)<=power;
         public static int Cost(Art art) => art switch {
-            Art.Ember=>35,Art.Rime=>25,Art.Mend=>40,Art.Rally=>30,Art.Float=>12,_=>50
+            Art.Ember or Art.Icewall=>35,Art.Rime=>25,Art.Mend or Art.Ward=>40,Art.Rally=>30,Art.Float=>12,Art.Lightning=>45,Art.Blink=>20,Art.Summon=>55,Art.Comet=>60,_=>50
+        };
+        // Seconds before the captain can cast again.
+        public static float Rest(Art art)=>art switch {Art.Starbolt or Art.Comet=>5,Art.Blink=>1.5f,_=>3};
+        public static string Note(Art art)=>art switch {
+            Art.Ember=>"A ball of fire. Hurts everyone it bursts among.",
+            Art.Rime=>"A ball of frost. Hurts less than fire, and slows.",
+            Art.Mend=>"Heals everyone around you.",
+            Art.Rally=>"Everyone around you moves faster and finds new courage.",
+            Art.Starbolt=>"One strong bolt. It takes a moment, and a hit breaks it.",
+            Art.Float=>"Fly over walls and heads for as long as the mana lasts.",
+            Art.Ward=>"A shield of light around your people takes the next blows.",
+            Art.Lightning=>"Strikes one enemy and leaps to three more. Stronger in the rain.",
+            Art.Icewall=>"A wall of ice blocks the way for fifteen seconds.",
+            Art.Blink=>"Jump up to twelve metres where you look, past enemies but not through walls.",
+            Art.Summon=>"A spirit guard fights beside you for thirty seconds.",
+            _=>"A ritual. With two to four mages near you, call down a comet on soldiers, engines and walls."
         };
     }
 }

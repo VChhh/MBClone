@@ -47,7 +47,7 @@ namespace Briarwatch
         // Whether the battle goes on after the captain is struck down.
         bool CarryOn()
         {
-            if(State==Phase.Practice || Plan.goal==Goal.Duel || Count(Company.Guard)==0) return false;
+            if(State==Phase.Practice || Plan.goal==Goal.Duel || Count(Company.Guard)+Waiting(Company.Guard)==0) return false;
             if(Leaderless) return true;
             Leaderless=true;fellAt=Elapsed;
             CastTime=0;cues.Stop();
@@ -84,7 +84,7 @@ namespace Briarwatch
         float Weigh(Company team)
         {
             float sum=0;
-            foreach(var u in units) if(u.Present && u.Team==team) sum+=(.35f+.65f*u.Health/u.MaxHealth)*(1+.4f*u.Tier)*(u.Mounted?1.5f:1);
+            foreach(var u in units) if((u.Present || u.Away && u.Alive) && u.Team==team && !u.Summoned) sum+=(.35f+.65f*u.Health/u.MaxHealth)*(1+.4f*u.Tier)*(u.Mounted?1.5f:1);
             return sum;
         }
 
@@ -93,7 +93,7 @@ namespace Briarwatch
         {
             if(!Leaderless || Finished) return;
             float ours=Weigh(Company.Guard),theirs=Weigh(Company.Raider)+reserves*Marches.Might(Plan.enemies)+(Plan.relief==null?0:Marches.Might(Plan.relief));
-            if(Plan.Walled && Field.GateHP>0) if(Stormers==Company.Guard) theirs*=1.7f; else ours*=1.7f;
+            if(Plan.Walled && Field.Closed) if(Stormers==Company.Guard) theirs*=1.7f; else ours*=1.7f;
             ours*=.85f+.3f*(float)new System.Random(Kills*31+units.Count+(int)Elapsed).NextDouble();
             bool won=ours>=theirs;
             float ratio=Mathf.Min(1,won?theirs/Mathf.Max(.1f,ours):ours/Mathf.Max(.1f,theirs));
@@ -107,7 +107,7 @@ namespace Briarwatch
             foreach(var u in units)
             {
                 if(fall<=0) return;
-                if(!u.Present || u.Team!=team || u==Player) continue;
+                if(!u.Present || u.Team!=team || u==Player || u.Summoned) continue;
                 u.Stun(0);
                 if(u.Hit(9999,u.Position)<=0) continue;
                 fall--;

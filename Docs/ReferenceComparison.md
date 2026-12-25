@@ -57,20 +57,29 @@ The user chose these from the list below, and asked for weapons from beyond the 
 | Fortified camp | Fight from behind stakes and wagons when attacked in the open, for one load of timber |
 | Skills that grow with use | All eight, up to 10. Books that teach are still missing |
 
+## Gaps closed on 24 December, after the third choice
+
+The user chose these three from ten features Claude suggested, so that the game feels more like *Mount & Blade*.
+
+| Gap | In Briarwatch now |
+| --- | --- |
+| Diplomacy | What each house thinks of you, gifts, trade pacts, alliances and calls to war. The council of lords votes on war, peace, pacts, laws and land. A ruler can overrule it, at a price |
+| Depth of sieges | An old stretch of wall can be breached. Engines can be destroyed. Defenders throw stones. The last of a keep's garrison fights on in the great hall |
+| Magic (own idea) | Ward, Lightning, Icewall, Blink and Summon, and Comet, a ritual for three to five casters that can be interrupted |
+
+The user called the other seven "too rpg": creatures and undead, dungeons, enchanting and potions, a late-game undead threat, soldiers with names and traits, events on the road, and stealth.
+
 ## Gaps still open, second review on 24 December
 
-Claude compared the three games with `a080716`. The right column was checked in the code, not in play. Numbers 4, 5, 7 and 17 have since been closed, and are listed above. The user has not chosen among the rest. Linked statements come from search summaries of those pages; the rest is general knowledge. Of these, the first four would change play the most.
+Claude compared the three games with `a080716`. The right column was checked in the code, not in play. Numbers 2, 3, 4, 5, 7 and 17 have since been closed, and are listed above. The user turned down stealth (part of 1) and events on the road (11), and has not chosen among the rest. Linked statements come from search summaries of those pages; the rest is general knowledge.
 
 | # | Gap | In the reference games | In Briarwatch now |
 | --- | --- | --- | --- |
 | 1 | Enemy towns and stealth | You need a disguise to enter, and guards can notice you. *Bannerlord* added [stealth](https://wccftech.com/mount-and-blade-ii-bannerlord-1-3-beta-update-stealth-diplomacy/) in 1.3 | Anyone who is not wanted walks into an enemy town openly. Camps and prisons are ordinary fights |
-| 2 | Diplomacy | Rulers declare war, vote on land and laws, and since 1.3 form [alliances and trade agreements](https://www.taleworlds.com/en/News/587) | Truces and peace offers only. Laws and land are decided alone |
-| 3 | Depth of sieges | Walls can be breached, engines destroyed, stones dropped on attackers, and the last defenders fight inside the keep | The gate is the only thing that breaks. Engines cannot be destroyed, and the battle ends in the courtyard |
 | 6 | Companions | Many to find. They judge your deeds and each other (*Warband*), and take [roles in the party](https://gamepur.com/guides/the-different-clan-roles-and-how-they-work-in-mount-and-blade-ii-bannerlord) (*Bannerlord*) | Four, each with a fixed benefit and no opinions |
 | 8 | After a conquest | Spare, plunder or ruin the town. Unhappy towns revolt | No choice. Only lords can turn away from a ruler |
 | 9 | Books | Books teach skills (*Warband*) | None. Skills grow with use |
 | 10 | Courtship | Visits, poems, rivals and family consent | One question once favor reaches 40 and a favor has been done |
-| 11 | Events on the road | Small events with choices, and since 1.5 [battle sites to search](https://www.gamespress.com/MOUNT-BLADE-II-BANNERLORD-AND-WAR-SAILS-EXPAND-CAMPAIGN-CHOICE-IN-MAJO) | Ambushes and eight landmarks |
 | 12 | Contract variety | Dozens, such as training villagers, spying and hunting fugitives | Eight kinds |
 | 13 | Other powers | Mercenary companies, and in *Warband* claimants to a throne | Three houses, the player and raiders |
 | 14 | Executions and feuds | Captured lords can be executed, which since 1.5 can start a blood feud | Ransom, release or keep |

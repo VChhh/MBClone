@@ -443,17 +443,19 @@ namespace Briarwatch
         float floorLevel;
         public float Ceiling=>indoors?floorLevel+RoomHeight:float.PositiveInfinity;
 
-        public void ShowRoom(Room kind,string banner)
+        // A hall that is fought over stands high above the field, has no tables, and its ceiling is solid.
+        public void ShowRoom(Room kind,string banner,float lift=0)
         {
             if(room){room.gameObject.SetActive(false);Object.Destroy(room.gameObject);room=null;}
             bool open=kind==Room.Street;
-            town.gameObject.SetActive(open);solids.gameObject.SetActive(open);scenery.gameObject.SetActive(open);
+            if(town){town.gameObject.SetActive(open);solids.gameObject.SetActive(open);}
+            scenery.gameObject.SetActive(open);
             indoors=false;
             walls.Clear();
             if(open){walls.AddRange(street);Bake();return;}
             floorLevel=float.NegativeInfinity;
             for(int x=-9;x<=9;x+=3) for(int z=-7;z<=7;z+=2) floorLevel=Mathf.Max(floorLevel,Point(x,z).y);
-            floorLevel+=.12f;
+            floorLevel+=.12f+lift;
             indoors=true;
             room=Node(null,"Interior",Vector3.zero);
             var c=new Vector3(Center.x,floorLevel,Center.z);
@@ -470,6 +472,7 @@ namespace Briarwatch
             }
             blocks=Node(null,"Interior walls",Vector3.zero);
             Block(0,-.5f,0,20,1,16,false);
+            if(lift>0) Block(0,RoomHeight+.6f,0,15,1,11,false);
             for(int i=0;i<9;i++) Part(i%2==0?"7A563C":"6E4C35",-6.2f+i*1.55f,-.05f,0,1.52f,.1f,10.4f);
             foreach(int side in new[]{-1,1})
             {
@@ -496,7 +499,7 @@ namespace Briarwatch
             }
             if(hall)
             {
-                Table(-2.2f,-.5f,3.4f);Table(2.8f,-.5f,3.4f);
+                if(lift<=0){Table(-2.2f,-.5f,3.4f);Table(2.8f,-.5f,3.4f);}
                 Part("6B7776",0,.12f,4,5,.24f,1.8f);
                 Part(Wood,0,1.1f,4.5f,1.2f,2.2f,.25f);Part(Wood,0,.65f,4,1.2f,.2f,.9f);Part(Gold,0,2.3f,4.5f,.5f,.4f,.3f,'c');
                 Block(0,1,4.3f,1.4f,2,1);

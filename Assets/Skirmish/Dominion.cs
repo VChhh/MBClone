@@ -52,7 +52,7 @@ namespace Briarwatch
             {
                 int n=0;
                 for(int i=0;i<Sites;i++) n+=(Wanted(side)?0:Yield(i))+Takings(i);
-                return n+(Hired?hirePay:0);
+                return n+(Hired?hirePay:0)+Tolls;
             }
         }
 
@@ -110,6 +110,8 @@ namespace Briarwatch
             if(!Ruler){message="Only a ruler can set the law.";return;}
             if(day<lawDay){message=$"The council will not change the law again before day {lawDay}.";return;}
             law=(Law)(((int)law+1)%4);lawDay=day+8;
+            // Nobody was asked.
+            foreach(int i in Seats()) if(Taste(i,Motion.Law,(int)law,-1)<0) lords[i].favor--;
             message="New law: "+law+", "+LawUse(law)+".";
         }
 
@@ -281,6 +283,7 @@ namespace Briarwatch
                 if(EnemyNear(c.at) && Chance(200+i)<(c.lead>0?4:14)){if(c.lead>0) heroes[c.lead-1].rest=5;Tell("Raiders took your caravan near "+places[c.at].name+".");convoys.RemoveAt(i);continue;}
                 if(c.at!=c.to) continue;
                 int gain=22+c.road*9+places[c.at].prosperity*3+craft[1]*3+(Perked(Perk.Caravaneer)?10:0)+(c.lead>0?8+heroes[c.lead-1].level*2:0);
+                if(Trading(places[c.at].owner)) gain+=gain/3;
                 crowns+=gain;Tell($"Your caravan reached {places[c.at].name} and earned {gain} crowns.");
             }
         }

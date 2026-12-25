@@ -39,10 +39,10 @@ namespace Briarwatch
                 case Role.Mage:
                     if(tier==2) gear.weapon=Weapon.Runestaff;
                     (kit.opening,kit.reserve)=house switch {
-                        House.Thorn=>(Art.Ember,Art.Rally),
+                        House.Thorn=>(tier>0?Art.Lightning:Art.Ember,Art.Rally),
                         House.Ash=>tier>0?(Art.Starbolt,Art.Ember):(Art.Ember,Art.Rime),
-                        House.Free=>(Art.Ember,Art.Mend),
-                        _=>(Art.Rime,Art.Mend)};
+                        House.Free=>(tier==2?Art.Summon:Art.Ember,Art.Mend),
+                        _=>tier==2?(Art.Rime,Art.Icewall):tier==1?(Art.Rime,Art.Ward):(Art.Rime,Art.Mend)};
                     break;
                 default: return;
             }

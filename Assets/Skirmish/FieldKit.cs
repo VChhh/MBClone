@@ -35,7 +35,9 @@ namespace Briarwatch
         public int Count(Carry item)=>(second==item?1:0)+(third==item?1:0)+(fourth==item?1:0);
         public bool Has(Art art)=>casting && (opening==art || reserve==art);
         public bool Offensive=>casting && (Attack(opening) || Attack(reserve));
-        public static bool Attack(Art art)=>art is Art.Ember or Art.Rime or Art.Starbolt;
+        // Frost slows, but hardly hurts anyone in armor.
+        public bool Deadly=>casting && (Attack(opening) && opening!=Art.Rime || Attack(reserve) && reserve!=Art.Rime);
+        public static bool Attack(Art art)=>art is Art.Ember or Art.Rime or Art.Starbolt or Art.Lightning;
         public Art Other(Art art)=>art==opening?reserve:opening;
         public bool Valid
         {

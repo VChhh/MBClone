@@ -13,8 +13,8 @@ namespace Briarwatch
 
         public bool Hired=>unsworn && employer>0;
         public House Employer=>(House)(employer-1);
-        // One's own house, or the one that pays.
-        public bool Ally(House h)=>h==side || Hired && h==Employer;
+        // One's own house, the one that pays, or one that signed an alliance.
+        public bool Ally(House h)=>h==side || Hired && h==Employer || Allied(h);
         public bool Shielded=>!afield && Ally(Site.owner);
         public int OathPrice=>unsworn?EnlistAt:SwearAt;
 

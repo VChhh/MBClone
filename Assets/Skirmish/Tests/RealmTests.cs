@@ -58,7 +58,7 @@ namespace Briarwatch.Tests
         public IEnumerator BreachedKeepsAreLost()
         {
             game.Plan.goal=Goal.Hold;
-            game.Plan.friends=new Roster(1,0);game.Plan.enemies=new Roster(8,0);
+            game.Plan.friends=new Roster(1,0);game.Plan.enemies=new Roster(8,0);game.Plan.hall=false;
             game.Begin(false);
             game.Field.Batter(Battlefield.GateMax);
             game.Damage(game.Units.First(u=>u.Team==Company.Raider),game.Units.First(u=>u!=game.Player && u.Team==Company.Guard),9999);
@@ -406,7 +406,7 @@ namespace Briarwatch.Tests
         public static void Act(Marches w,System.Random rng)
         {
             int n=rng.Next(4);
-            switch(rng.Next(34))
+            switch(rng.Next(36))
             {
                 case 0: case 1: w.Travel(rng.Next(Marches.Sites)); break;
                 case 2:
@@ -456,9 +456,17 @@ namespace Briarwatch.Tests
                 case 20: w.Smelt(rng.Next(Marches.PackSize));break;
                 case 21: w.Transfer(rng.Next(Marches.Goods),n<2);break;
                 case 22: w.Production();break;
+                case 34:
+                    var ask=(Motion)rng.Next(8);
+                    w.Propose(ask,rng.Next(ask==Motion.Land?Marches.Sites:4),rng.Next(10)-1);
+                    if(n<3) w.Sway(rng.Next(9));
+                    w.Side(n==1);
+                    if(n==0) w.Vote(rng.Next(2)==0); else if(n==1) w.Vote(); else if(n==2) w.Withdraw();
+                    break;
+                case 35: w.SendGift((House)rng.Next(4));if(w.call>=0) w.Answer(n<2);w.regard[rng.Next(3)]+=n*9;break;
                 case 23:
                     var kit=w.gear.field.Resolve(Role.Captain,w.gear.weapon,w.gear.MagicPower(Role.Captain),w.art);
-                    if(kit.Prepare(n%2,(Art)rng.Next(5),w.gear.MagicPower(Role.Captain)))
+                    if(kit.Prepare(n%2,(Art)rng.Next(Arts.Count),w.gear.MagicPower(Role.Captain)))
                     {w.gear.field=kit;w.art=kit.opening;}
                     w.IssueWeapon(-1,0,n);break;
                 case 24:
@@ -541,7 +549,7 @@ namespace Briarwatch.Tests
                     var w=new Marches{unsworn=seed%3==1};
                     if(w.unsworn) w.Begin(seed);
                     int lastDay=0;
-                    for(int step=0;step<460;step++)
+                    for(int step=0;step<500;step++)
                     {
                         Act(w,rng);
                         Assert.GreaterOrEqual(w.crowns,0);

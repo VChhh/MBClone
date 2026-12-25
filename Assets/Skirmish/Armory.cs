@@ -10,7 +10,7 @@ namespace Briarwatch
     public enum Weapon { Sword, Pike, Maul, Axe, Spear, Greatsword, Halberd, Dagger, Rapier, Mace, Flail, Soulscythe, Runestaff, Emberblade, Frostaxe, Stormhammer }
     public enum Launcher { Bow, Crossbow, Javelin, Warbow, Repeater, Sling, Hatchet, Knife, Firepot, Chakram, Frostbow, Wand }
     public enum Mail { Leather, Chain, Plate, Rune }
-    public enum Art { Ember, Rime, Mend, Rally, Starbolt, Float }
+    public enum Art { Ember, Rime, Mend, Rally, Starbolt, Float, Ward, Lightning, Icewall, Blink, Summon, Comet }
     public enum Order { Charge, Follow, Hold, Advance, Withdraw, Retreat }
     public enum Rank { Line, Column, Wedge, Square, Shieldwall }
     // The last two are detachments made in battle. No soldier belongs to them by trade.

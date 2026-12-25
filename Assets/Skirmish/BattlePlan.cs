@@ -89,6 +89,9 @@ namespace Briarwatch
         [NonSerialized] public Engines engines=Engines.All;
         // The defenders' engine on the gatehouse, and whether houses stand behind the wall.
         [NonSerialized] public bool ballista=true, town;
+        // How much of the old stretch of wall still stands, and whether there is a hall to fight for behind it.
+        [NonSerialized] public float wall=1;
+        [NonSerialized] public bool hall=true;
         // Color of soldiers who fight under the player's own banner.
         [NonSerialized] public string livery;
         public bool Walled=>goal is Goal.Siege or Goal.Hold;

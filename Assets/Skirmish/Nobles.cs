@@ -40,7 +40,7 @@ namespace Briarwatch
         {
             if(prisoner<0) return;
             var l=lords[prisoner];
-            l.cell=1;l.kept=0;l.held=9;l.favor-=10;
+            l.cell=1;l.kept=0;l.held=9;l.favor-=10;Regard(l.house,-4);
             Opinion(Nature.Kind,-3);
             message=l.name+" rides with you in chains.   -10 favor, and kind lords think less of you";
             prisoner=-1;
@@ -70,7 +70,7 @@ namespace Briarwatch
         {
             var l=lords[lord];
             if(l.cell<=0) return;
-            l.favor+=12;renown+=2;Opinion(Nature.Kind,2);
+            l.favor+=12;renown+=2;Opinion(Nature.Kind,2);Regard(l.house,3);
             Unchain(l,2);message=l.name+" is free to go.   +12 favor, +2 renown";
         }
         static void Unchain(Lord l,int rest){l.cell=0;l.kept=0;l.held=Mathf.Max(1,rest);}
@@ -125,7 +125,7 @@ namespace Briarwatch
             var h=(House)offer;
             if(offerCrowns<0 && !Pay(-offerCrowns)) return;
             if(offerCrowns>0) crowns+=offerCrowns;
-            peaceUntil[offer]=day+Peace;
+            peaceUntil[offer]=day+Peace;Regard(h,5);
             // Prisoners go home when the war ends.
             foreach(int i in new List<int>(Kept())) if(lords[i].house==h) Unchain(lords[i],1);
             if(foe>=0 && lords[foe].house==h) foe=-1;

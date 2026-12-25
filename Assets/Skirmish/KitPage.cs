@@ -136,21 +136,22 @@ namespace Briarwatch
                     bool first=selected==4;
                     bool on=(first?kit.opening:kit.reserve)==spell;
                     bool available=Arts.Suits(spell,role,power);
-                    float x=(i-2.5f)*181;
+                    float x=(i%6-2.5f)*181,y=-296-84*(i/6);
                     if(available)
-                        Button(r,spell.ToString(),Top,x,-330,172,()=>
+                        Slim(Button(r,spell.ToString(),Top,x,y,172,()=>
                         {
                             if(kit.Prepare(selected-4,spell,power))Save();
-                        },on);
+                        },on),38);
                     else
                     {
-                        var locked=Box(r,Top,x,-330,172,56,"152F39");
-                        Write(locked,-28,spell+"   /   Locked",16,Quiet);
+                        var locked=Box(r,Top,x,y,172,38,"152F39");
+                        Write(locked,-19,spell+"   /   Locked",15,Quiet);
                     }
-                    Label(r,Top,x,-386,174,46,15,available?Quiet:Accent).text=spell==Art.Float && role!=Role.Captain?"Only for the captain":
+                    Label(r,Top,x,y-41,176,40,14,available?Quiet:Accent).text=Arts.Alone(spell) && role!=Role.Captain?"Only for the captain":
                         "Requires power "+Arts.Required(spell)+"\n"+Arts.Cost(spell)*(gear.Has(Perk.Thrift)?4:5)/5+" MP"+(spell==Art.Float?" and more every second":"");
                 }
-                Write(r,-437,(section!=null && campaign?"Magic power "+power+"   /   ":"")+"Selecting the other equipped spell swaps the two slots.",17,Accent);
+                var chosen=selected==4?kit.opening:kit.reserve;
+                Write(r,-471,(section!=null && campaign?"Magic power "+power+"   /   ":"")+chosen+"   /   "+Arts.Note(chosen),16,Accent);
             }
             Box(r,Top,0,-500,1080,2,"31535C");
             Button(r,"Spell 1   /   "+kit.opening,Top,-357,-540,334,()=>Again(4),selected==4);

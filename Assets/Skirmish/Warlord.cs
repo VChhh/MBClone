@@ -15,7 +15,7 @@ namespace Briarwatch
         int foeStart;
         bool regrouped;
         Vector3 stand;
-        public bool Commanded=>Plan.goal!=Goal.Duel && Plan.difficulty!=Temper.Recruit && foeStart>=8 && !beheaded;
+        public bool Commanded=>Plan.goal!=Goal.Duel && Plan.difficulty!=Temper.Recruit && foeStart>=8 && !beheaded && !InHall;
 
         void RaiseWarlord(int[] slots)
         {
@@ -107,7 +107,7 @@ namespace Briarwatch
             {
                 case Goal.Siege:
                     // Once the gate is down the garrison closes ranks before the banner, and later makes a last stand there.
-                    if(Field.GateHP>0) return;
+                    if(Field.Closed) return;
                     stand=Field.Objective+Vector3.back*1.5f;
                     if(!formed){formed=true;Take(Stance.Line);}
                     else if(Stance==Stance.Line && (gap<4 || stanceTime>16)) Take(Stance.Press);
@@ -115,7 +115,7 @@ namespace Briarwatch
                     else if(Stance==Stance.Regroup && stanceTime>7) Take(Stance.Press);
                     break;
                 case Goal.Hold:
-                    if(Stance==Stance.Press && Field.GateHP>0 && foes<=foeStart*.3f && friends>foes*1.8f) Take(Stance.Withdraw);
+                    if(Stance==Stance.Press && Field.Closed && foes<=foeStart*.3f && friends>foes*1.8f) Take(Stance.Withdraw);
                     break;
                 default:
                     // The ring only has to be held, so they wait there for the company to come.

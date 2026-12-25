@@ -999,7 +999,7 @@ namespace Briarwatch.Tests
             var foes=game.Units.Where(u=>u.Team==Company.Raider).ToArray();
             Assert.AreEqual(2,foes.Count(u=>u.Job==Role.Cavalry && u.HasLauncher && u.Shots==8));
             Assert.AreEqual(1,foes.Count(u=>u.Job==Role.Archer && u.Gear.ranged==Launcher.Javelin));
-            Assert.IsTrue(foes.Where(u=>u.Job==Role.Mage).All(u=>u.Gear.field.opening==Art.Ember));
+            Assert.IsTrue(foes.Where(u=>u.Job==Role.Mage).All(u=>u.Gear.field.opening==Art.Lightning),"Trained mages of House Thorn throw lightning");
             Assert.IsFalse(game.Units.Any(u=>u.Team==Company.Guard && u!=game.Player && u.HasLauncher),"Your own soldiers keep what you gave them");
             Tick(400);
             Assert.IsTrue(foes.Any(u=>u.Job==Role.Cavalry && u.HasLauncher && u.Shots<8),"Riders throw");

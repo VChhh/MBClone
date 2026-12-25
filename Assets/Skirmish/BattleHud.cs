@@ -257,7 +257,7 @@ namespace Briarwatch
             health.rectTransform.localScale = new((float)player.Health/player.MaxHealth,1,1);
             mana.rectTransform.localScale = new(battle.Mana/100,1,1);
             counts.text = battle.Dummy ? $"PRACTICE    /    TARGET   {battle.Dummy.Health} HP" :
-                $"{battle.Plan.allied.ToString().ToUpperInvariant()}    {battle.Count(Company.Guard)}        /        {battle.Count(Company.Raider)}    {battle.Plan.opposing.ToString().ToUpperInvariant()}";
+                $"{battle.Plan.allied.ToString().ToUpperInvariant()}    {battle.Count(Company.Guard)+battle.Waiting(Company.Guard)}        /        {battle.Count(Company.Raider)+battle.Waiting(Company.Raider)}    {battle.Plan.opposing.ToString().ToUpperInvariant()}";
             goal.text=battle.Learning?$"Lesson {battle.LessonNumber} of {Skirmish.LessonCount}":battle.Mission;
             RefreshHints();
             string stance=player.Blocking ? "Guard  "+player.GuardLine : player.Preparing ? "Ready  "+player.ReadyLine :
@@ -275,7 +275,7 @@ namespace Briarwatch
                 $"{battle.Controls.Name("Attack")}   Watch another soldier       {battle.Controls.Name("Sprint")}   Faster" : player.Preparing ?
                 $"Release   /   {battle.ReadyPower:P0}       {battle.Controls.Name("Guard")}   Cancel" : player.Mounted ? use+"    Dismount" :
                 player.Floating ? $"{battle.Controls.Name("Jump")}   Rise       {battle.Controls.Name("Crouch")}   Sink"+(battle.Spell==Art.Float?$"       {battle.Controls.Name("Spell")}   Land":"") :
-                battle.Handy != null ? use+"    " + battle.Handy : battle.Nearest != null ? use+(battle.Nearest==battle.Horse?"    Mount Rowan":"    Mount this horse") :
+                battle.Handy != null ? use+"    " + battle.Handy+(battle.CanDrop?$"       {battle.Controls.Name("Attack")}   Drop a stone   /   {battle.Stones} left":"") : battle.Nearest != null ? use+(battle.Nearest==battle.Horse?"    Mount Rowan":"    Mount this horse") :
                 battle.Dummy ? "Approach and strike, or aim with the bow" : "";
             occupied.Clear();
             foreach (var pair in markers)

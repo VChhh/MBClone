@@ -14,7 +14,7 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 
 | Mode | What it is |
 | --- | --- |
-| Campaign | Lead a company across an open map with 15 settlements you can walk around, in a war between three houses. Start in House Tide or as an independent captain for hire. Follow the story of the house you serve, or raise your own banner. Lords travel, fight and take land, and raiders roam the country. A guide suggests the first steps. Choose a name, looks, background, banner and difficulty. There is trade, workshops, caravans, contracts, crime, tournaments, marriage, loot, companions, sieges and, once you rule, laws, buildings and feasts. Three save slots, each with saved copies. |
+| Campaign | Lead a company across an open map with 15 settlements you can walk around, in a war between three houses. Start in House Tide or as an independent captain for hire. Follow the story of the house you serve, or raise your own banner. Lords travel, fight and take land, and raiders roam the country. A guide suggests the first steps. Choose a name, looks, background, banner and difficulty. There is trade, workshops, caravans, contracts, crime, tournaments, marriage, loot, companions and sieges. Houses sign trade pacts and alliances, and a council of lords votes on war, peace, laws and land. Once you rule, there are buildings and feasts. Three save slots, each with saved copies. |
 | Custom battle | Choose the objective, map, time of day, weather, armies, enemy skill, reserve waves, formation and captain. Your choices are kept for next time. |
 | Quick battle | Six against six. Defeat every enemy and stay alive. |
 | Duel | One opponent, on foot. |

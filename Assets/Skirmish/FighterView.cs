@@ -169,6 +169,22 @@ namespace Briarwatch
             }
         }
 
+        // Panes of light turn around somebody under a ward.
+        Transform shell;
+        void Shell()
+        {
+            if (!shell)
+            {
+                shell = Node(root, "Ward", new(0,1,0));
+                for (int i = 0; i < 6; i++)
+                {
+                    var turn = Quaternion.Euler(0,i*60,0);
+                    paint.Part(shell, i%2==0 ? "+8FC7FF" : "+CFE6FF", turn*new Vector3(0,(i%3-1)*.34f,.74f), new(.2f,.34f,.03f)).localRotation = turn;
+                }
+            }
+            shell.localRotation = Quaternion.Euler(0,age*95,0);
+        }
+
         // A turning circle of light carries a floating captain.
         Transform glow;
         void Glow()
@@ -196,6 +212,8 @@ namespace Briarwatch
             if (unit.Routed) return;
             if (glow) glow.gameObject.SetActive(unit.Floating);
             if (unit.Floating) Glow();
+            if (shell) shell.gameObject.SetActive(unit.Sheltered);
+            if (unit.Sheltered) Shell();
             if (flashing != (unit.Flash > 0))
             {
                 flashing = !flashing;

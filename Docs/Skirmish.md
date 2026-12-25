@@ -55,6 +55,9 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 | [Words](../Assets/Skirmish/Words.cs) | Translates the interface with the files in `Resources/Languages`. |
 | [Visit](../Assets/Skirmish/Visit.cs), [People](../Assets/Skirmish/People.cs) | Walking around a settlement, its three layouts, interiors and villagers, and the tournament ground; the journal, conversation and ending screens. |
 | [Siege](../Assets/Skirmish/Siege.cs) | The ram, mangonel, ladders and the soldiers who use them. |
+| [Breach](../Assets/Skirmish/Breach.cs) | Damage to engines, the old stretch of wall, stones thrown from the wall, and the last fight in the great hall. |
+| [Sorcery](../Assets/Skirmish/Sorcery.cs) | Ward, Lightning, Icewall, Blink, Summon and the Comet ritual, and when soldiers cast them. |
+| [Envoys](../Assets/Skirmish/Envoys.cs) | Regard, trade pacts, alliances, calls to war and the council. Part of `Marches`, with its page. |
 | [Options](../Assets/Skirmish/Options.cs) | Player preferences, the options pages and the tutorial. |
 | [Climate](../Assets/Skirmish/Climate.cs) | Ground colors for each region, the light at each hour, weather and the river. |
 | [Fighter](../Assets/Skirmish/Fighter.cs) | Health, movement, guarding, shields, attack timing, staggering and death. |
@@ -150,15 +153,15 @@ Each fighter has two different equipped spells. Tab switches between them. Selec
 
 | Magic power required | Spells |
 | --- | --- |
-| 1 | Ember, Rally |
-| 2 | Rime, Mend, Float (captain only) |
-| 3 | Starbolt |
+| 1 | Ember, Rally, Ward |
+| 2 | Rime, Mend, Lightning, Icewall, Float and Blink (both captain only) |
+| 3 | Starbolt, Summon, Comet |
 
 **Magic power** equals base aptitude plus Focus. The captain starts at 2, or 3 as a custom Seer. Mages start at 2 and other soldiers at 1. The captain can raise Focus with talents, the Scholar background and campaign bonuses including Vey. Promoted troops gain one Focus per rank, doubled for House Ash. Sela and Vey gain one Focus on each level. Orin and Bram gain one at even levels.
 
 The captain uses mana. Soldiers wait six seconds between spells for mages and fourteen for other roles. They prioritize a prepared Mend near an ally below 45% health, otherwise alternating eligible spells. Starbolt requires 1.15 seconds of uninterrupted preparation, during which they stand still, lower their shield and face the target.
 
-Mana regenerates at six per second from a maximum of 100. Spells share a three-second recovery, except Starbolt.
+Mana regenerates at six per second from a maximum of 100. Spells share a three-second recovery, except Starbolt and Comet (five seconds) and Blink (one and a half). A spell that cannot work where you aim says why and costs nothing.
 
 | Spell | Mana | Effect |
 | --- | --- | --- |
@@ -169,7 +172,16 @@ Mana regenerates at six per second from a maximum of 100. Spells share a three-s
 | Float | 12, then 9 a second | The captain flies until the mana is gone |
 | Starbolt | 50 | 105 damage within 1.25 m. Takes 1.15 s to prepare, five seconds to recover, and breaks if you guard, dodge or are hit |
 
+| Ward | 40 | Allies within 9 m take the next 30 damage, plus 4 per focus, less. Lasts 12 s |
+| Lightning | 45 | 60 damage to one enemy within 26 m, 72 in rain. It leaps to three more, up to 6 m each time, and loses 30% with every leap |
+| Icewall | 35 | A wall of ice blocks people, shots and sight for 15 s |
+| Blink | 20 | The captain jumps up to 12 m, past people but not through walls |
+| Summon | 55 | A spirit guard fights for 30 s. Two at a time for the captain, one for a soldier. Spirits do not count as kills, losses or soldiers left |
+| Comet | 60 | A ritual, described below |
+
 The base damage of spells cast by AI fighters is halved.
+
+**Comet** needs three to five casters: you and at least two mages within 10 m. Everyone stands still for 7 s, or 0.7 s less for each caster beyond three. Then a comet hits a circle of 4.5 m plus 0.5 m per caster for 40 damage plus 20 per caster. It does 90 per caster to engines, 110 to the old wall and 80 to the gate. Striking casters breaks the ritual once fewer than two are left. A side can hold one every 60 s, or 20 s after a broken one. Enemy armies with three or more mages can do it too, for 60% of the damage: a notice warns you, so go for their mages. It does not work in the great hall.
 
 **Float** costs 12 mana to begin and 9 a second in the air, half as much again when you move fast. Mana does not return meanwhile, so a full supply lasts about ten seconds. Space rises and C sinks, up to 9 m above the ground. You move at 6.5 m/s, or 9 with Sprint, over walls, water and enemies. You can shoot and cast other spells in the air, which use the same mana. The spell ends when you cast it again, run out of mana or are hit hard. You then sink without harm. Arrows and spells reach you in the air; melee weapons only below 2.4 m. Soldiers cannot learn it.
 
@@ -217,8 +229,8 @@ An enemy side of eight or more has a commander, except in duels and at Recruit s
 | Rout | Defeat every enemy, including reserve waves | Everyone on your side is down |
 | Control | Hold the ring for 15 s | Everyone is down |
 | Defend | Survive 75 s, or defeat every enemy | Enemies hold the banner for 12 s, or everyone is down |
-| Siege | Get past the wall, then hold the keep for 10 s | Everyone is down |
-| Hold | Defeat every enemy | Enemies hold the keep for 12 s, or everyone is down |
+| Siege | Get past the wall and hold the courtyard for 10 s. In a keep, then clear the great hall | Everyone is down |
+| Hold | Defeat every enemy, or two thirds of those who reach the great hall | Enemies hold the courtyard for 12 s while fewer than three of you are left, or everyone is down |
 | Duel | Defeat the challenger, or three in a tournament | The captain falls |
 
 ### Sieges
@@ -228,7 +240,11 @@ An enemy side of eight or more has a commander, except in duels and at Recruit s
 * **Engines:** in the campaign they must be built first. Custom battles have all three. Without a ram, three quarters of the infantry climb at once.
 * **Opening the gate:** two or more attackers inside, who outnumber the defenders beside the gate for 4 s, open it.
 * **Ram:** soldiers push it to the gate. It moves faster with up to four beside it, and stops when nobody is. If fewer than two of its crew are left, soldiers from the rear bring it back to two.
-* **Mangonel:** fires every 9 s at archers on the wall, then at the gate. The captain can stand beside it and press E to aim a shot. Stones deal 60 blunt damage within about 2.4 m. A standing wall shields people on its far side.
+* **Old wall:** the right-hand stretch with cracks, 5 m wide, with 900 HP. A mangonel stone takes 90. When it falls, whoever stands on it falls too, and everybody can walk in over the rubble, at 70% speed. The gate can still be broken separately.
+* **Engines can be destroyed:** ram 500 HP, siege tower 600, mangonel 300, ballista 160. Fire spells, fire pots, lightning, stones, ballista bolts and blades damage the other side's engines. The captain's blow does 16, or 34 when heavy. Soldiers on a siege tower fall with it.
+* **Stones:** defenders have 14. Those on the wall throw one at attackers below about every 9 s, or 7 s on Harsh, for 32 damage. As a defending captain, stand on the wall with a melee weapon and strike to throw one up to 7 m, for 50 damage.
+* **The great hall:** a keep's garrison leaves a quarter of its people, two to eight, in the hall. When the courtyard falls, the fight moves inside with at most eight a side. The rest come in as places become free. Nobody rides or flees there, and every division starts on Charge. A defending captain with at least two people left makes the same last stand. Towns have no hall.
+* **Mangonel:** fires every 9 s at archers on the wall, then at the old wall if a ram is at work, or else at whichever of wall and gate falls sooner. The captain can stand beside it and press E to aim a shot. Stones deal 60 blunt damage within about 2.4 m. A standing wall shields people on its far side.
 * **Siege tower:** three soldiers push it to the wall. Then three archers shoot from its top and soldiers climb it like a ladder. An enemy army of 30 or more may bring one.
 * **Ballista:** stands on the gatehouse and shoots at whoever is closest to the gate, for 45 damage every 14 s. Somebody must be near to work it. A captain on that part of the wall can aim it.
 * **Ladders:** two, each taking 2.9 s to climb. With a ram, a quarter of the infantry climbs once the gate falls below 40%.
@@ -260,7 +276,7 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Fate:** every new campaign draws a random number, so no two wars run the same way.
 * **Company size:** 16, plus 1 per 5 renown, 3 per leadership, 2 per fief and 4 for a ruler, up to 50. A company above the limit keeps its soldiers but cannot hire.
 * **Renown:** a win gives 4, plus 1 per five enemies and 4 more against a lord. It is halved if you fell, stayed behind, or had more than twice their numbers.
-* **Alliance:** when your side holds nine settlements or all three keeps, the other houses make peace with each other, and truces cost double.
+* **League against you:** when your side holds nine settlements or all three keeps, the other houses make peace with each other, and truces cost double.
 * **Sending the company:** battles in the open can be fought without you. The button shows good, fair or poor odds. It earns 25 experience and half the renown, and usually costs more soldiers.
 * **Meetings:** a hostile lord with more than two thirds of your numbers stops you. Fight, pay 20 crowns plus 4 per man, or try to slip away. After beating a lord, take a 140 crown ransom or release them for 20 favor.
 * **Independent captains** start at peace with every house, and with no story, fief or law. Swearing to a house takes 15 renown instead of 30, and the Tide story opens for whoever swears to Tide. Lords of any house offer a contract for 14 days: 40 crowns at once, 8 crowns a day plus one per two soldiers and one per eight renown, 5 for each enemy the captain strikes down and 150 for a settlement. The employer's enemies become yours. Finishing it earns 3 favor with its lords, breaking it costs 8. A sworn captain can also leave a house, which costs fiefs, offices and 6 favor.
@@ -268,6 +284,11 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Favor:** grows by 8 per gift of silk (one every six days for each lord), 6 per battle beside a lord and 20 for a release. Lords ride along at 10, join you at 30 if you are a marshal or ruler, and marry you at 40 if you have also done something for them.
 * **Tempers:** each lord is kind, bold, proud or greedy. It decides what a gift is worth (4 to 12 favor), when they befriend you (6 to 16) and change sides (18 to 40 favor, 150 to 260 crowns), whether they attack at bad odds, and what they think of prisoners, burned villages and retreats.
 * **Captured lords** can be kept, at 10 favor and 3 with every kind lord. They ride along or sit in a cell in your own town or keep, and their ransom grows from 120 crowns by 6 a day, up to 240. They leave when the cell falls or peace is made.
+* **Regard** is what a house thinks of your side, from -100 to 100. It fades slowly. A gift (60 crowns, every five days) gives 10, peace 5, and a released lord 3 or 5. Taking a settlement costs 8, raiding 5 and beating a lord 2, and half of that pleases the houses at war with them. Declaring war costs 15, or 30 with a pact and 50 with an alliance. Breaking a pact also costs 5 renown and an alliance 10, and every other house trusts you 10 less.
+* **Trade pact:** 30 days for 60 crowns, with a house you have peace with and at least 0 regard. It pays 2 crowns a day plus one for each of their settlements, and caravans earn a third more there. There is no war while it lasts.
+* **Alliance:** 40 days for 120 crowns, at 30 regard, one at a time. Your allies fight your enemies, their lords beside you join your battles, and you may defend their land. An ally at war may call you to join: refusing or not answering within four days ends the alliance, for 15 regard and 2 renown.
+* **The council:** open *Envoys and votes* on the Council page. It decides on war, peace (20 days, at the price of a truce), pacts, alliances, laws and land, at most every five days. Each lord has two votes, or three with granted land. You have two, plus one per 40 renown (up to 4), one per fief (up to 3) and 3 as a ruler. Lords vote by temper and situation. Friends lean your way, and 20 to 50 crowns can persuade one. A ruler may overrule the council, for 3 renown and 6 favor with everyone who voted the other way. A vassal can ask for land there.
+* **Lords ask too:** from day 15 they bring questions of their own. The council of a vassal decides after four days with or without you. A ruler's council goes home unanswered.
 * **Peace offers:** from day 12 a hostile house may send an envoy every four days. A weak one pays 40 to 400 crowns, a much stronger one asks for 60 to 400. Holding its lords makes an offer likelier. Peace lasts 20 days.
 * **Truces:** eight days for 70 crowns, plus 45 for each other truce bought from that house recently. One is forgotten every 12 days.
 * **People:** one notable in each settlement, and four companions who cost 85 crowns, or nothing at 20 standing in their home. Sela rescues a casualty per battle, Orin improves riding and aim, Bram adds a training point per victory, and Vey adds 3 focus. They fight beside you, gain levels, can wear gear from your pack, ride if you give them a horse, and rest four days after falling.
@@ -296,10 +317,10 @@ Each house has its own names for recruits, veterans and elites, and favors one k
     * **Reinforcing** costs 45 crowns for four men, up to eight above that number.
     * **A governor** is a companion who stays behind. They add 2 crowns a day, plus 1 per three levels, and double the growth of the garrison.
     * **Granting land** to a lord gives 25 favor and halves its income to you. Your other lords lose 3. The three towns cannot be granted.
-    * **Laws** change at most every eight days. Levy: four more defenders, falling standing. Markets: cheaper goods at home. Justice: rising standing, a fifth less income.
+    * **Laws** change at most every eight days. A ruler who changes one without a vote loses 1 favor with each lord who dislikes it. Levy: four more defenders, falling standing. Markets: cheaper goods at home. Justice: rising standing, a fifth less income.
     * **Unrest:** under a ruler, lords without land lose 1 favor every six days. They complain at -9, and at -12 they leave with any land they hold.
 * **Feasts:** a house holds one for four days, every 15 days in turn. Attending gives 5 favor with its lords. In a town or keep you rule, hosting costs 100 crowns and two loads of wine, at most every 15 days. It gives 8 favor with your lords, 4 renown and 15 morale.
-* **Siege camps:** besiege an enemy town or keep before attacking it. From the second day the garrison loses a ninth of its men daily, at least one. A garrison of six or more has a 16% chance each day to attack your camp. A ram takes two loads of timber and two days, a mangonel three and three, a siege tower four and four. After two days, a garrison of three or fewer, or a fifth of your numbers, surrenders for 5 renown. In the Tide story, Hob's ram travels with you.
+* **Siege camps:** besiege an enemy town or keep before attacking it. From the second day the garrison loses a ninth of its men daily, at least one. A garrison of six or more has a 16% chance each day to attack your camp. A ram takes two loads of timber and two days, a mangonel three and three, a siege tower four and four. A mangonel then takes 28% off the old wall every day, or 18% where Walls were built. After two days, a garrison of three or fewer, or a fifth of your numbers, surrenders for 5 renown. Once the wall is open, a third of your numbers is enough. In the Tide story, Hob's ram travels with you.
 * **Defending a keep:** hold the walls against a lord, or ride out and face them in the open with a seventh of their men missing.
 * **Prisoners:** ransom them, or recruit one a day for 6 crowns and 3 morale, plus one per leadership.
 * **Formation:** set on the Company page. Each companion can lead one division. Troops can use their standard kit and any equipment type the captain has bought.

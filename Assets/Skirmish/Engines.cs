@@ -5,18 +5,16 @@ using static Briarwatch.Models;
 namespace Briarwatch
 {
     // A tower on wheels. Once it stands at the wall, archers shoot from the top and soldiers climb it in quick order.
-    public sealed class Belfry
+    public sealed class Belfry : Siegework
     {
         public const float Lane=-20.5f;
-        readonly Transform root, ramp;
+        readonly Transform ramp;
         readonly Battlefield field;
-        public Vector3 Position=>root.position;
         public bool Docked {get;private set;}
 
-        public Belfry(Models m,Battlefield field)
+        public Belfry(Models m,Battlefield field):base(m,"The siege tower",field.Point(Lane,-14),600,1.3f)
         {
             this.field=field;
-            root=Node(null,"Siege tower",field.Point(Lane,-14));
             for(int x=-1;x<=1;x+=2)
             {
                 m.Part(root,Hide,new(x*1.05f,2.9f,0),new(.12f,4.4f,2.1f));
@@ -51,15 +49,12 @@ namespace Briarwatch
     }
 
     // Stands on the gatehouse and shoots at whoever pushes the engines.
-    public sealed class Ballista
+    public sealed class Ballista : Siegework
     {
-        readonly Transform root;
         public float Reload {get;private set;}=6;
-        public Vector3 Position=>root.position;
 
-        public Ballista(Models m,Battlefield field)
+        public Ballista(Models m,Battlefield field):base(m,"The ballista",field.Point(4,3)+Vector3.up*6.1f,160,.9f)
         {
-            root=Node(null,"Ballista",field.Point(4,3)+Vector3.up*6.1f);
             m.Part(root,Wood,new(0,.35f,0),new(.3f,.7f,.3f));
             m.Part(root,Wood,new(0,.75f,-.1f),new(.22f,.18f,1.9f));
             foreach(int side in new[]{-1,1}) m.Part(root,Hide,new(side*.55f,.78f,-.75f),new(1.1f,.12f,.14f),'b',0,0);
@@ -82,6 +77,7 @@ namespace Briarwatch
         // Three foot soldiers push the tower, and three archers use its top.
         readonly List<Fighter> pushers=new(), lookouts=new();
         float shift;
+        int bolts;
 
         void PrepareEngines()
         {
@@ -122,7 +118,10 @@ namespace Briarwatch
             }
             if(Scorpion==null) return;
             Scorpion.Tick(dt);
-            if(Scorpion.Reload>0 || Field.GateHP<=0) return;
+            if(Scorpion.Reload>0 || !Field.Closed) return;
+            // Every third bolt goes for an engine.
+            var frame=++bolts%3==0?(Siegework)Ram ?? Tower:null;
+            if(frame!=null && (frame.Position-Field.Door).sqrMagnitude<900){LooseBallista(frame.Position+Vector3.up*1.2f);return;}
             Fighter mark=null;
             float best=float.MaxValue;
             foreach(var u in units)

@@ -56,7 +56,8 @@ namespace Briarwatch
         public void ThinkAbout(Fighter unit,Skirmish game,float dt)
         {
             Think-=dt; Defend-=dt; Retaliate-=dt; Repath-=dt; Magic-=dt; Kick-=dt;
-            if (unit.Courage<18 && !Fleeing) Fleeing=true;
+            // Nobody runs from the last fight in a hall.
+            if (unit.Courage<18 && !Fleeing) Fleeing=!game.InHall;
             if (unit.Courage>=50) Fleeing=false;
             if(Think>0 && unit.Target && unit.Target.Present) return;
             Think=.23f;
@@ -72,7 +73,7 @@ namespace Briarwatch
                 // Out of reach overhead: only worth a look when nobody else is left.
                 bool above=other.Aloft && !unit.CanShoot && other.Position.y-unit.Position.y>2;
                 // While the gate stands, prefer enemies on the same side of the wall.
-                bool separated=game.Field.GateHP>0 && !unit.Perched && game.Field.Inside(unit.Position)!=game.Field.Inside(other.Position);
+                bool separated=game.Field.Closed && !unit.Perched && game.Field.Inside(unit.Position)!=game.Field.Inside(other.Position);
                 int priority=0;
                 if(marked!=Group.All && !separated)
                 {

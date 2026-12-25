@@ -137,7 +137,7 @@ namespace Briarwatch
             if(unsworn && !Hired){message="Land is taken for a banner. Find a house to pay you, swear to one or raise your own.";return;}
             if(afield || Safe || !Fortified){message="Lay siege to an enemy keep or town.";return;}
             Learn(Lesson.Siege);
-            camp=here;campDays=0;engines=0;making=0;
+            camp=here;campDays=0;engines=0;making=0;battered=0;
             message="The camp is up. Wait them out, build engines, or attack.";
         }
         public void Decamp(){camp=-1;engines=0;making=0;sortie=false;message="You struck the camp.";}
@@ -151,11 +151,15 @@ namespace Briarwatch
             message=$"The carpenters started on the {EngineName(e)}. It takes {makingLeft} days.";
         }
         public Engines Siegeworks=>engines|(side==House.Tide && chapter>=4?Engines.Ram:0);
-        public bool WouldYield=>Besieging && campDays>=2 && (Site.troops<=3 || Site.troops*5<=ReadyCount);
+        // A mangonel in the camp wears down the oldest stretch of the wall, day after day.
+        public int battered;
+        public int WallWear=>Besieging?battered:0;
+        int Nerve=>WallWear>=100?3:5;
+        public bool WouldYield=>Besieging && campDays>=2 && (Site.troops<=3 || Site.troops*Nerve<=ReadyCount);
         public void Demand()
         {
             if(!Besieging) return;
-            if(!WouldYield){message=Site.troops>3 && Site.troops*5>ReadyCount?"They laughed from the wall. There are still too many of them.":"They want two days to think about it.";return;}
+            if(!WouldYield){message=Site.troops>3 && Site.troops*Nerve>ReadyCount?"They laughed from the wall. There are still too many of them.":"They want two days to think about it.";return;}
             string name=Site.name;
             Conquer();
             renown+=5;
@@ -166,6 +170,7 @@ namespace Briarwatch
         void Conquer()
         {
             camp=-1;engines=0;making=0;sortie=false;
+            Slight(Site.owner,8);
             if(Hired)
             {
                 Change(here,Employer,8);crowns+=150;
@@ -182,6 +187,11 @@ namespace Briarwatch
             if(camp<0) return;
             if(camp!=here || Safe){camp=-1;engines=0;making=0;return;}
             campDays++;
+            if((engines&Engines.Mangonel)!=0 && battered<100)
+            {
+                battered=Mathf.Min(100,battered+(Built(here,Works.Walls)?18:28));
+                if(battered==100) message="The old wall has come down. The way in is open.";
+            }
             if(campDays>=2) Site.troops=Mathf.Max(2,Site.troops-Mathf.Max(1,Site.troops/9));
             if(making!=0 && --makingLeft<=0){engines|=(Engines)making;message=$"The {EngineName((Engines)making)} is ready.";making=0;}
             if(foe<0 && Site.troops>=6 && Chance(300)<16){sortie=true;message="The gates opened at night. The garrison is in your camp.";}

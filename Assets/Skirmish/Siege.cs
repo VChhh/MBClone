@@ -15,6 +15,12 @@ namespace Briarwatch
         public float RampartStep(float x,float step)
         {
             float side=x>=Center.x?1:-1, along=Mathf.Clamp(Mathf.Abs(x-Center.x)+step*side,5.6f,27);
+            // Nobody steps over a gap in the wall.
+            if(Breached && side>0)
+            {
+                float left=BreachX-BreachWidth*.5f-.4f,right=BreachX+BreachWidth*.5f+.4f;
+                along=x-Center.x<BreachX?Mathf.Min(along,left):Mathf.Max(along,right);
+            }
             return Center.x+side*along;
         }
 
@@ -33,18 +39,16 @@ namespace Briarwatch
     }
 
     // Allies push the ram to the gate. It only swings while someone is beside it.
-    public sealed class Ram
+    public sealed class Ram : Siegework
     {
-        readonly Transform root, log;
+        readonly Transform log;
         readonly Battlefield field;
         float swing=2.4f;
-        public Vector3 Position=>root.position;
         public bool Arrived {get;private set;}
 
-        public Ram(Models m,Battlefield field)
+        public Ram(Models m,Battlefield field):base(m,"The ram",field.Point(-3,-15),500,1.6f)
         {
             this.field=field;
-            root=Node(null,"Ram",field.Point(-3,-15));
             for(int x=-1;x<=1;x+=2)
             {
                 m.Part(root,Wood,new(x*.75f,.55f,0),new(.18f,.2f,3.3f));
@@ -65,7 +69,7 @@ namespace Briarwatch
         // Returns true on the step that the log strikes the gate.
         public bool Tick(int crew,float dt)
         {
-            if(crew==0 || field.GateHP<=0) return false;
+            if(crew==0 || !field.Closed) return false;
             var goal=field.Point(0,.35f);
             if(!Arrived)
             {
@@ -86,16 +90,14 @@ namespace Briarwatch
     }
 
     // Shells the wall on its own. The player can take a shot at the crosshair instead.
-    public sealed class Mangonel
+    public sealed class Mangonel : Siegework
     {
-        readonly Transform root, arm;
+        readonly Transform arm;
         public float Reload {get;private set;}=5;
-        public Vector3 Position=>root.position;
         public Vector3 Cup=>root.position+Vector3.up*3.1f;
 
-        public Mangonel(Models m,Battlefield field)
+        public Mangonel(Models m,Battlefield field):base(m,"The mangonel",field.Point(8,-17),300,1.4f)
         {
-            root=Node(null,"Mangonel",field.Point(8,-17));
             for(int x=-1;x<=1;x+=2)
             {
                 m.Part(root,Wood,new(x*.8f,.45f,0),new(.24f,.26f,3));
@@ -136,7 +138,8 @@ namespace Briarwatch
 
         void UpdateSiege(float dt)
         {
-            if(!Plan.Walled) return;
+            if(!Plan.Walled || InHall) return;
+            UpdateStones(dt);
             Unbar(dt);
             Relieve(dt);
             for(int i=0;i<ladderFree.Length;i++) ladderFree[i]-=dt;
@@ -148,14 +151,18 @@ namespace Briarwatch
             if(Engine==null) return;
             Engine.Tick(dt);
             if(Engine.Reload>0) return;
-            // Aim at the archers on the wall while any remain, then at the gate.
+            // Aim at the archers on the wall while any remain, then open a way in. A ram takes care of the gate.
             Fighter mark=null;
             int skip=salvo%3;
             foreach(var u in units)
                 if(u.Present && u.Perched && u.Team!=Stormers && (mark==null || skip-->0)) mark=u;
-            if(mark || Field.GateHP>0) LooseEngine(mark?mark.Chest:Field.Door+Vector3.up*1.6f);
+            if(!mark && !Field.Closed) return;
+            bool wall=Ram!=null || Field.WallHP/StoneForce<Field.GateHP/60;
+            LooseEngine(mark?mark.Chest:wall?Field.Weak+Vector3.up*1.8f:Field.Door+Vector3.up*1.6f);
         }
 
+        // What a mangonel's stone does to the old wall and to other engines.
+        public const int StoneForce=90;
         void LooseEngine(Vector3 target)
         {
             // Shots need an owner on the storming side to deal damage.
@@ -183,7 +190,7 @@ namespace Briarwatch
         void Relieve(float dt)
         {
             relief-=dt;
-            if(relief>0 || Ram==null || Field.GateHP<=0) return;
+            if(relief>0 || Ram==null || !Field.Closed) return;
             relief=1;
             int crew=0;
             var rear=new List<Fighter>();
@@ -201,7 +208,7 @@ namespace Briarwatch
         public bool Unbarring=>unbar>0;
         void Unbar(float dt)
         {
-            if(Field.GateHP<=0){unbar=0;return;}
+            if(!Field.Closed){unbar=0;return;}
             int storm=0,guard=0;
             foreach(var u in units)
             {
@@ -217,7 +224,7 @@ namespace Briarwatch
 
         int FreeLadder(Vector3 from)
         {
-            if(Field.GateHP<=0) return -1;
+            if(!Field.Closed) return -1;
             for(int i=0;i<Field.Ladders.Count;i++)
                 if(ladderFree[i]<=0 && Vector3.ProjectOnPlane(Field.Ladders[i].foot-from,Vector3.up).sqrMagnitude<2.6f) return i;
             return -1;
@@ -272,7 +279,7 @@ namespace Briarwatch
 
         string SiegeReach()
         {
-            if(Player.Mounted || Player.Climbing) return null;
+            if(!Plan.Walled || InHall || Player.Mounted || Player.Climbing) return null;
             if(AtBallista) return Scorpion.Reload>0?$"Ballista   {Scorpion.Reload:0} s":"Loose the ballista";
             if(Plan.goal==Goal.Hold) return Player.Perched?"Leave the wall":Stairs()>=0?"Man the wall":null;
             if(FreeLadder(Player.Position)>=0) return "Climb";
@@ -283,7 +290,7 @@ namespace Briarwatch
 
         bool SiegeUse()
         {
-            if(Player.Mounted || Player.Climbing) return false;
+            if(!Plan.Walled || InHall || Player.Mounted || Player.Climbing) return false;
             if(AtBallista){if(Scorpion.Reload<=0) LooseBallista(projectiles.AimPoint(Player,chase.Aim));return true;}
             if(Plan.goal==Goal.Hold)
             {

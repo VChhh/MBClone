@@ -115,6 +115,8 @@ namespace Briarwatch
                 int comrades=0;
                 foreach(var u in units) if(u.Team==team && u.Job==role) comrades++;
                 HouseArms.Issue(gear,role,house,tier,comrades);
+                // Where three mages or more march together, the first trained one knows the ritual.
+                if(role==Role.Mage && tier>0 && Plan.enemies.mystics>=RiteLeast && !units.Exists(u=>u.Team==team && u.Gear.field.Has(Art.Comet))) gear.field.reserve=Art.Comet;
             }
             unit.Tier=tier;unit.Dress=dress;
             unit.Setup(team,role,models,gear,Arsenal,house,Livery(house));
@@ -132,7 +134,7 @@ namespace Briarwatch
         public int Count(Company team)
         {
             int n = 0;
-            foreach (var unit in units) if (unit.Present && unit.Team == team) n++;
+            foreach (var unit in units) if (unit.Present && unit.Team == team && !unit.Summoned) n++;
             return n;
         }
 
@@ -230,7 +232,7 @@ namespace Briarwatch
                     ManTheCamp();
                     Deploy(Company.Guard, Plan.friends);
                     DeployHeroes();
-                    Deploy(Company.Raider, Plan.enemies);
+                    Deploy(Company.Raider, Garrison());
                     DeployLords();
                     reserves=Plan.waves;
                 }
@@ -355,7 +357,7 @@ namespace Briarwatch
             IndexSoldiers();
             foreach (var unit in units)
             {
-                if(unit.Routed) continue;
+                if(unit.Routed || unit.Away) continue;
                 if (unit.Alive && unit != Player && unit != Dummy) DriveSoldier(unit,dt);
                 if(unit.Mounted && unit.Present) RideContact(unit,dt);
                 if(unit==Player && unit.Mounted && unit.Alive && State==Phase.Fighting) Exert(3,unit.Speed*dt/7);
@@ -365,6 +367,9 @@ namespace Briarwatch
                 if (unit.Alive || unit.Fall<1 || unit.Flash>0) unit.Pose(dt);
             }
             projectiles.Tick(dt);
+            Field.Thaw(dt);
+            UpdateRites(dt);
+            Conjure(dt);
             ResolveBattle(dt);
         }
 

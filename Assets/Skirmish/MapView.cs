@@ -314,7 +314,7 @@ namespace Briarwatch
             {
                 string built=(w.Siegeworks&Engines.Ram)!=0?"Ram ready":"No ram";
                 built+="   /   "+((w.Siegeworks&Engines.Mangonel)!=0?"Mangonel ready":"No mangonel");
-                Write(side,-96,$"Siege, day {w.campDays}   /   {w.cargo[3]} timber",16,Accent);
+                Write(side,-96,$"Siege, day {w.campDays}   /   {w.cargo[3]} timber   /   "+(w.WallWear>=100?"wall breached":$"wall {100-w.WallWear}%"),16,Accent);
                 built+="   /   "+((w.Siegeworks&Engines.Tower)!=0?"Tower ready":"No tower");
                 Write(side,-122,w.making!=0?$"Building the {Marches.EngineName((Engines)w.making)}: {w.makingLeft} days left":built,15,Quiet);
                 Row(-162,("Ram   2",Do(()=>w.Make(Engines.Ram)),false),("Mangonel   3",Do(()=>w.Make(Engines.Mangonel)),false),("Tower   4",Do(()=>w.Make(Engines.Tower)),false));
@@ -366,9 +366,9 @@ namespace Briarwatch
             ("On the field","You can jump, and crouch to be a smaller target. Crouching behind stakes protects you best. Any horse that has lost its rider will carry you.\n\nFloat lifts the captain over walls and enemies while the mana lasts. Arrows still reach you up there.\n\nWith a load of timber you can fight from a camp. Soldiers behind the stakes take a third of the damage, and galloping horses are hurt.\n\nHand over command when you want to fight without giving orders."),
             ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
             ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page, and skills open perks there. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
-            ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you."),
-            ("Taking land","Villages fall to a battle in the streets. Towns and keeps have walls: bring timber for a ram or a siege tower, or starve the garrison first.\n\nWith enough renown, land you take becomes your fief and pays you."),
-            ("Ranks and oaths","A marshal sets laws and taxes for the whole house. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nEvery house has its own story. Ask its people."),
+            ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you.\n\nA house that trusts you may sign a trade pact or an alliance. Breaking either costs you renown and the trust of everyone."),
+            ("Taking land","Villages fall to a battle in the streets. Towns and keeps have walls: bring timber for a ram or a siege tower, or starve the garrison first.\n\nA mangonel in your camp wears down the old stretch of wall every day, until it falls. Fire, stones and blades destroy engines. The last defenders of a keep fight in its great hall.\n\nWith enough renown, land you take becomes your fief and pays you."),
+            ("Ranks and oaths","A marshal sets laws and taxes for the whole house. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nThe council votes on war, pacts, laws and land. Open Envoys and votes on the Council page. Lords vote by nature, and friends lean your way.\n\nEvery house has its own story. Ask its people."),
             ("Money and crime","Buy goods where they are local and sell them elsewhere. The price book keeps your last quotes. Towns offer banking and smithing orders.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.")
         };
         void HelpPage(int topic)

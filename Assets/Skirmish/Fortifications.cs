@@ -12,6 +12,7 @@ namespace Briarwatch
         NavMeshData data;
         NavMeshDataInstance nav;
         GameObject gate;
+        Bounds gateBounds;
         Transform standard;
         public int GateHP { get; private set; }
         public int GateFull { get; private set; }=GateMax;
@@ -46,7 +47,7 @@ namespace Briarwatch
                 walls.Add(new Bounds(center,size));
                 if (door)
                 {
-                    gate=t.gameObject;
+                    gate=t.gameObject;gateBounds=walls[walls.Count-1];
                     GateHP=GateFull=Mathf.RoundToInt(GateMax*plan.gate);
                     for (int i=-1;i<=1;i++)
                         m.Part(t,Ink,new(0,i*.35f,0),new(1.01f,.046f,1.1f));
@@ -87,7 +88,11 @@ namespace Briarwatch
             if (plan.Walled)
             {
                 Wall(-16.5f,3,27,1.8f,4);
-                Wall(16.5f,3,27,1.8f,4);
+                // The old stretch stands between the two sound parts of the right wall.
+                float near=BreachX-BreachWidth*.5f,far=BreachX+BreachWidth*.5f;
+                Wall((3+near)*.5f,3,near-3,1.8f,4);
+                Wall((far+30)*.5f,3,30-far,1.8f,4);
+                OldStretch(plan);
                 Wall(-4,3,2.1f,3,6);
                 Wall(4,3,2.1f,3,6);
                 RaiseLadders();
@@ -116,11 +121,12 @@ namespace Briarwatch
                 shape=NavMeshBuildSourceShape.Box, size=scale,
                 transform=Matrix4x4.Translate(p), area=area
             });
-            Box(Center-Vector3.up*.5f,new(60,1,60),0);
+            float level=indoors?floorLevel:Center.y;
+            Box(new Vector3(Center.x,level-.5f,Center.z),new(60,1,60),0);
             foreach(var wall in walls)
-                Box(new Vector3(wall.center.x,Center.y+1,wall.center.z),new(wall.size.x,4,wall.size.z),1);
+                Box(new Vector3(wall.center.x,level+1,wall.center.z),new(wall.size.x,4,wall.size.z),1);
             data=NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0),inputs,
-                new Bounds(Center,new Vector3(62,16,62)),Vector3.zero,Quaternion.identity);
+                new Bounds(new Vector3(Center.x,level,Center.z),new Vector3(62,16,62)),Vector3.zero,Quaternion.identity);
             if(data) nav=NavMesh.AddNavMeshData(data);
         }
 
@@ -136,7 +142,7 @@ namespace Briarwatch
             GateHP=Mathf.Max(0,GateHP-power);
             if(GateHP>0) return;
             gate.SetActive(false);
-            walls.RemoveAt(walls.Count-1);
+            walls.Remove(gateBounds);
             Bake();
         }
 

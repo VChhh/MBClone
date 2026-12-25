@@ -62,7 +62,7 @@ namespace Briarwatch
         public House Rival(int site)
         {
             var owner=places[site].owner;
-            if(unsworn && !Hostile(owner)) return Stranger(owner);
+            if((unsworn || Allied(owner)) && !Hostile(owner)) return Stranger(owner);
             if(owner!=side) return owner;
             foreach(var h in new[]{House.Thorn,House.Ash,House.Tide}) if(h!=side && AtWar(side,h)) return h;
             return side==House.Thorn?House.Ash:House.Thorn;
@@ -349,7 +349,7 @@ namespace Briarwatch
         public void Released()
         {
             if(prisoner<0) return;
-            var l=lords[prisoner];l.favor+=20;l.held=2;prisoner=-1;renown+=3;Opinion(Nature.Kind,2);message=l.name+" will remember this.   +20 favor, +3 renown";
+            var l=lords[prisoner];l.favor+=20;l.held=2;prisoner=-1;renown+=3;Opinion(Nature.Kind,2);Regard(l.house,5);message=l.name+" will remember this.   +20 favor, +3 renown";
         }
 
         // Lords of one's own side who are present lend their men.
@@ -454,6 +454,7 @@ namespace Briarwatch
         {
             camp=-1;engines=0;making=0;sortie=false;
             side=to;marshal=false;foe=-1;offer=-1;
+            Forsake(old,to);
             saga=0;sagaMark=wins;
             foreach(var l in lords)
             {
@@ -492,7 +493,7 @@ namespace Briarwatch
         {
             var l=lords[id];
             var s=new Speech();
-            bool ally=Ally(l.house), leader=marshal || side==House.Free && !unsworn;
+            bool ally=Ally(l.house), leader=(marshal || side==House.Free && !unsworn) && !Allied(l.house);
             int friend=FriendAt(id),gift=GiftWorth(id);
             s.Line=id==spouse?"The hall is too quiet when you are away.":
                 Greeting(id,ally);
@@ -518,7 +519,7 @@ namespace Briarwatch
                 {
                     if(l.deeds<1){message="Kind words and silk. Now do something for me, and ask again.";return;}
                     if(!Pay(120)) return;
-                    spouse=id;renown+=20;l.favor+=20;
+                    spouse=id;renown+=20;l.favor+=20;Regard(l.house,20);
                     if(l.house!=side && l.house!=House.Free) peaceUntil[(int)l.house]=Mathf.Max(peaceUntil[(int)l.house],day+30);
                     message="Yes. I had wondered how long you would take.";
                     Tell("You married "+l.name+".");
