@@ -11,7 +11,8 @@ namespace Briarwatch
         public House house;
         public int at, men, favor, held, follow, gift, deeds;
         // under: the marshal this lord marches with, plus one. until: the day that ends.
-        public int under, until;
+        // called: whether the lord has answered the player's call. hero: the companion this lord once was, plus one.
+        public int under, until, called, hero;
         // Where the army is on the map, and where and when the player last had word of it.
         public float x, y, sx, sy;
         public int seen, count;
@@ -38,7 +39,8 @@ namespace Briarwatch
         public int foe=-1, prisoner=-1, spouse=-1, quietUntil=4;
         public bool cornered;
         [NonSerialized] Roster aid;
-        [NonSerialized] int helper=-1;
+        // Lords who fight at the player's side in this battle, and the men they brought.
+        [NonSerialized] readonly List<(int lord,int men)> helpers=new();
 
         static readonly int[] capitals={0,4,7};
         public static bool Capital(int site)=>Array.IndexOf(capitals,site)>=0;
@@ -92,7 +94,7 @@ namespace Briarwatch
         }
         public int EnemyHere()
         {
-            for(int i=0;i<lords.Length;i++) if(Beside(i) && Enemy(i)) return i;
+            for(int i=0;i<lords.Length;i++) if(Beside(i) && Enemy(i) && FightOf(i)==null) return i;
             return -1;
         }
         // Whether a lord's army is close enough to talk to, help or fight.
@@ -105,9 +107,10 @@ namespace Briarwatch
         public IEnumerable<int> HostOf(int lord)
         {
             var first=lords[lord];
+            var battle=FightOf(lord);
             yield return lord;
             for(int i=0;i<lords.Length;i++)
-                if(i!=lord && lords[i].house==first.house && i!=spouse && Beside(i)) yield return i;
+                if(i!=lord && lords[i].house==first.house && i!=spouse && Beside(i) && FightOf(i)==battle) yield return i;
         }
         public int Host(int lord)
         {
@@ -156,6 +159,9 @@ namespace Briarwatch
 
         void MarchLords()
         {
+            Campaign();
+            // Enemies who woke up in the same place fight before anybody can leave.
+            Clash();
             for(int i=0;i<lords.Length;i++)
             {
                 var l=lords[i];
@@ -169,11 +175,17 @@ namespace Briarwatch
                     continue;
                 }
                 if(l.follow>0){l.follow--;l.at=here;continue;}
+                if(FightOf(i)!=null) continue;
                 bool home2=places[l.at].owner==l.house;
                 if(home2 && l.men<Banner(day)) l.men+=(places[l.at].type==SiteType.Town?3:2)+Mathf.Min(2,day/80);
-                if((day+i)%2==0 && l.under==0) continue;
+                // Orders and besieged friends do not wait for a rest day.
+                int need=Obeyed(i);
+                if(need<0 && !(SiegeOf(l.at) is {} ours && ours.attacker==l.house)) need=Relief(i);
+                if((day+i)%2==0 && l.under==0 && need<0) continue;
                 int orders=Marshalled(i);
-                int goal=orders>=0?orders:feast>=0 && places[feast].owner==l.house?feast:l.men<11?Nearest(l.at,s=>places[s].owner==l.house):i%3==2?Threatened(l):Target(l);
+                // Nobody leaves a siege that is going well.
+                if(need<0 && l.men>=11 && SiegeOf(l.at) is {} camped && camped.attacker==l.house) continue;
+                int goal=need>=0?need:orders>=0?orders:feast>=0 && places[feast].owner==l.house?feast:l.men<11?Nearest(l.at,s=>places[s].owner==l.house):i%3==2?Threatened(l):Target(l);
                 if(goal<0 || goal==l.at) continue;
                 var d=Distances(goal);
                 int step=l.at;
@@ -181,6 +193,7 @@ namespace Briarwatch
                 l.at=step;
             }
             Clash();
+            Rage();
             Assault();
             // One pair of houses outside the player's own wars rests every twelve days.
             if(day%12==0) pacts[day/12%3]=day+8;
@@ -193,7 +206,7 @@ namespace Briarwatch
         }
 
         // The most men a lord keeps under arms. It grows as the war goes on.
-        public static int Banner(int day)=>Mathf.Min(48,18+day/6);
+        public static int Banner(int day)=>Mathf.Min(80,18+day/5);
 
         // From time to time a house gathers its lords around the strongest one. They meet first and then attack together.
         void Unite()
@@ -201,7 +214,7 @@ namespace Briarwatch
             Fear();
             for(int h=0;h<4;h++)
             {
-                if(day%12!=h*3 || (House)h==side && marshal) continue;
+                if(day%12!=h*3 || (House)h==side && Ruler) continue;
                 int lead=-1,others=0;
                 for(int i=0;i<lords.Length;i++)
                 {
@@ -212,6 +225,7 @@ namespace Briarwatch
                 }
                 if(others<2 || !AtWarNow((House)h)) continue;
                 foreach(var l in lords) if(l.house==(House)h && l.held==0 && l.follow==0){l.under=lead+1;l.until=day+9;}
+                Expect(lead);
                 Tell($"House {(House)h} is gathering its lords around {lords[lead].name}.");
             }
         }
@@ -225,7 +239,7 @@ namespace Briarwatch
         {
             var l=lords[i];
             if(l.under==0) return -1;
-            var lead=lords[Mathf.Min(l.under-1,8)];
+            var lead=lords[Mathf.Min(l.under-1,lords.Length-1)];
             if(day>=l.until || lead.held>0 || lead.house!=l.house || lead.men<6){l.under=l.until=0;return -1;}
             if(lead!=l) return lead.at;
             // The marshal waits a few days for the others before setting out.
@@ -240,80 +254,28 @@ namespace Briarwatch
             return Nearest(l.at,s=>places[s].owner==l.house && s!=l.at);
         }
 
+        // A siege begins when the army has this share of the defenders. Hunger does the rest.
+        const float SiegeOdds=.6f;
+        const int ArmyPrize=24,LonePrize=8;
         int Target(Lord l)
         {
             var d=Distances(l.at);
-            int best=-1,score=999;
+            int best=-1,score=999,army=0;
+            foreach(var o in lords) if(o==l || l.under>0 && o.under==l.under && o.held==0 && o.at==l.at) army+=o.men;
             for(int s=0;s<Sites;s++)
             {
                 if(Capital(s) || !AtWar(l.house,places[s].owner)) continue;
                 // Friendly lords leave keeps to the player, so the campaign cannot finish by itself.
                 if(l.house==side && places[s].type==SiteType.Keep) continue;
                 int value=Defenders(s)+3*d[s];
+                // Whoever is strong enough for a siege wants the walls, and an army above all.
+                if(places[s].type!=SiteType.Village && army>Defenders(s)*SiegeOdds+2) value-=l.under>0?ArmyPrize:LonePrize;
                 if(value<score){score=value;best=s;}
             }
             return best<0?Nearest(l.at,s=>places[s].owner==l.house):best;
         }
 
-        void Clash()
-        {
-            for(int a=0;a<lords.Length;a++) for(int b=a+1;b<lords.Length;b++)
-            {
-                var x=lords[a];var y=lords[b];
-                if(x.held>0 || y.held>0 || x.men<=0 || y.men<=0 || x.at!=y.at || !AtWar(x.house,y.house)) continue;
-                int home=places[x.at].owner==x.house?4:places[x.at].owner==y.house?-4:0;
-                bool first=x.men+home+Fortune(a*9+b,7)-3>=y.men;
-                var winner=first?x:y;var loser=first?y:x;
-                winner.men=Mathf.Max(3,winner.men-loser.men/2);
-                string place=places[x.at].name;
-                if(Fortune(100+a*9+b,3)==0)
-                {
-                    Take(loser);
-                    Tell($"{winner.name} captured {loser.name} near {place}.");
-                    continue;
-                }
-                // Most beaten lords escape to their nearest holding with what is left.
-                loser.men=Mathf.Max(3,loser.men/3);
-                int refuge=Nearest(loser.at,s=>places[s].owner==loser.house && s!=loser.at);
-                if(refuge>=0) loser.at=refuge;
-                Tell($"{winner.name} defeated {loser.name} near {place}.");
-            }
-        }
-
-        static void Take(Lord l){l.men=0;l.cell=0;l.held=7;l.follow=0;l.under=0;}
-
-        void Assault()
-        {
-            for(int s=0;s<Sites;s++)
-            {
-                var place=places[s];
-                House attacker=place.owner;
-                int force=0;
-                foreach(int i in LordsAt(s))
-                    if(AtWar(lords[i].house,place.owner) && (force==0 || lords[i].house==attacker)){attacker=lords[i].house;force+=lords[i].men;}
-                if(force==0) continue;
-                // The player's presence turns an assault into an encounter instead.
-                if(s==here && !afield && Ally(place.owner)) continue;
-                if(Ravage(s,attacker,force)) continue;
-                // Defenders need not give in on the first day, so there is time to come and help.
-                if(Capital(s) || attacker==side && place.type==SiteType.Keep || force<=Defenders(s)*1.15f+2 || Fortune(200+s,5)>1)
-                {
-                    if(place.troops<=3) Fall(posted[s],1);
-                    place.troops=Mathf.Max(3,place.troops-1);
-                    continue;
-                }
-                int cost=Defenders(s)/2;
-                foreach(int i in new List<int>(LordsAt(s)))
-                {
-                    if(lords[i].house!=attacker) continue;
-                    int share=Mathf.Min(cost,lords[i].men-3);
-                    if(share>0){lords[i].men-=share;cost-=share;}
-                }
-                string lost=fief[s]?" Your fief is lost.":"";
-                Change(s,attacker,6);
-                Tell($"House {attacker} took {place.name}.{lost}");
-            }
-        }
+        static void Take(Lord l){l.men=0;l.cell=0;l.held=7;l.follow=0;l.under=0;l.called=0;}
 
         // Choices when a hostile lord stops the company.
         public int Toll=>foe<0?0:20+4*Host(foe);
@@ -354,12 +316,12 @@ namespace Briarwatch
 
         // Lords of one's own side who are present lend their men.
         // Raider hunts and village raids are the company's own business, unless a lord is riding along.
-        void Muster(BattlePlan plan,bool own,bool defending)
+        void Muster(BattlePlan plan,bool own,bool defending,bool relieving=false)
         {
-            aid=null;helper=-1;
+            aid=null;helpers.Clear();
             for(int i=0;i<lords.Length;i++)
-                if(Beside(i) && Ally(lords[i].house) && (!own || lords[i].follow>0)){helper=i;plan.lords.Add((i,lords[i].name,false));break;}
-            int room=49-plan.friends.Total;
+                if(Beside(i) && FightOf(i)==Fray && (Ally(lords[i].house) || Cause(lords[i].house)) && (!own || lords[i].follow>0)){helpers.Add((i,lords[i].men));plan.lords.Add((i,lords[i].name,false));}
+            int room=BattlePlan.Most-1-plan.friends.Total;
             void Join(Roster home)
             {
                 var sent=home.Copy();sent.Resize(room);
@@ -376,16 +338,21 @@ namespace Briarwatch
             }
             // Half the garrison joins when the settlement itself is attacked, and all of one's own soldiers there.
             if(defending && !afield) Join(posted[here]);
-            garrison=defending && !afield?Mathf.Min(room,Site.troops/2):0;
-            int men=garrison+(helper>=0?Mathf.Min(room-garrison,lords[helper].men):0);
-            if(men>0)
+            garrison=defending && !afield?Mathf.Min(room,Site.troops/2):relieving?Mathf.Min(room,Site.troops/3):0;
+            int men=garrison;
+            foreach(var h in helpers) men+=h.men;
+            Roster Lend(int n)
             {
-                var lent=Army(side,men);
+                var lent=Army(side,n);
                 aid??=new Roster(0,0);
                 for(int k=0;k<4;k++) aid.Add(k,lent[k],lent.veterans[k],lent.elites[k]);
+                return lent;
             }
-            if(aid==null) return;
-            for(int k=0;k<4;k++) plan.friends.Add(k,aid[k],aid.veterans[k],aid.elites[k]);
+            int first=Mathf.Min(room,men),later=Mathf.Min(BattlePlan.Most,men-first);
+            if(first>0) Lend(first);
+            if(aid!=null) for(int k=0;k<4;k++) plan.friends.Add(k,aid[k],aid.veterans[k],aid.elites[k]);
+            // Whoever finds no room on the field comes when the first line has thinned out.
+            if(later>0) plan.support=Lend(later);
         }
         [NonSerialized] int garrison;
         // Losses among the helpers fall on the garrison and the lord in proportion.
@@ -397,9 +364,16 @@ namespace Briarwatch
             if(lent<=0) return;
             int local=Mathf.RoundToInt(dead*(float)garrison/lent);
             Site.troops=Mathf.Max(1,Site.troops-local);
-            if(helper>=0) lords[helper].men=Mathf.Max(1,lords[helper].men-(dead-local));
+            int men=0,left=dead-local;
+            foreach(var h in helpers) men+=h.men;
+            foreach(var (i,sent) in helpers)
+            {
+                int share=Mathf.Min(left,Mathf.CeilToInt((dead-local)*(float)sent/Mathf.Max(1,men)));
+                left-=share;
+                lords[i].men=Mathf.Max(1,lords[i].men-share);
+            }
         }
-        public string Helper=>helper>=0?lords[helper].name:null;
+        public string Helper=>helpers.Count==0?null:string.Join(", ",helpers.ConvertAll(h=>lords[h.lord].name));
 
         // Each house favors different troops. Veterans become common as the war goes on.
         public Roster Army(House house,int n)

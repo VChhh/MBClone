@@ -61,6 +61,8 @@ namespace Briarwatch
     [Serializable]
     public sealed class BattlePlan
     {
+        // The most people on one side of the field at once, the captain included.
+        public const int Most=100;
         public Roster friends = new(), enemies = new(4,2);
         public Loadout captain = new();
         public House allied = House.Tide, opposing = House.Thorn;
@@ -79,8 +81,8 @@ namespace Briarwatch
         // Lords who take the field in person.
         [NonSerialized] public System.Collections.Generic.List<(int id,string name,bool foe)> lords=new();
         [NonSerialized] public int prowess;
-        // Enemies who do not fit on the field at first.
-        [NonSerialized] public Roster relief;
+        // Enemies and allies who do not fit on the field at first.
+        [NonSerialized] public Roster relief, support;
         [NonSerialized] public bool arena;
         // The allied side starts behind its own wagons and stakes.
         [NonSerialized] public bool camp;
@@ -92,6 +94,8 @@ namespace Briarwatch
         // How much of the old stretch of wall still stands, and whether there is a hall to fight for behind it.
         [NonSerialized] public float wall=1;
         [NonSerialized] public bool hall=true;
+        // Which piece of country the battle is fought over. The same place always looks the same.
+        [NonSerialized] public int ground;
         // Color of soldiers who fight under the player's own banner.
         [NonSerialized] public string livery;
         public bool Walled=>goal is Goal.Siege or Goal.Hold;
@@ -108,7 +112,7 @@ namespace Briarwatch
             art=captain.field.opening;
             if(formation?.Length!=4 || Array.Exists(formation,f=>f==null)) formation=CompanySetup.Standard();
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
-            friends.Resize(49); enemies.Resize(50);
+            friends.Resize(Most-1); enemies.Resize(Most);
             if (enemies.Total == 0) enemies.foot=1;
             if (opposing==allied) opposing = (House)(((int)allied+1)%3);
             waves=Mathf.Clamp(waves,0,3);

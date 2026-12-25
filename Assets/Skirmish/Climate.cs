@@ -59,7 +59,7 @@ namespace Briarwatch
             RenderSettings.ambientGroundColor=Models.Tint("1D2430");
             for(int i=0;i<4;i++)
             {
-                var at=Point(i%2==0?-7:7,i<2?-7:8);
+                var at=Point(i%2==0?-7:7,i<2?1-South:North);
                 m.Part(null,Models.Hide,at+Vector3.up*.8f,new(.11f,1.6f,.11f),'r');
                 m.Part(null,"+FFB347",at+Vector3.up*1.75f,new(.24f,.36f,.24f),'g');
                 var fire=Models.Node(null,"Torch",at+Vector3.up*2.1f).gameObject.AddComponent<Light>();
@@ -71,19 +71,24 @@ namespace Briarwatch
         Weather weather;
         float? river;
         const float Bank=2.4f, Bridge=2.6f;
-        public bool Wading(Vector3 p)=>river.HasValue && Mathf.Abs(p.z-Center.z-river.Value)<Bank && Mathf.Abs(p.x-Center.x)>Bridge;
+        // Two more bridges stand far out where there is room for them.
+        float Ferry=>Open?bound*.44f:1000;
+        bool Bridged(float x)=>Mathf.Min(Mathf.Abs(x),Mathf.Abs(Mathf.Abs(x)-Ferry))<=Bridge;
+        public bool Wading(Vector3 p)=>river.HasValue && Mathf.Abs(p.z-Center.z-river.Value)<Bank && !Bridged(p.x-Center.x);
         public float Footing(Vector3 p)=>indoors?1:(weather==Weather.Snow?.9f:1)*(Wading(p)?.6f:Rubble(p)?.7f:1);
 
         void Flood(float z)
         {
             river=z;
-            for(int i=-18;i<=18;i++)
+            int far=Mathf.RoundToInt((bound+18)/2.6f);
+            for(int i=-far;i<=far;i++)
             {
                 m.Part(null,i%2==0?"4F93A8":"568FA0",Point(i*2.6f,z)+Vector3.up*.03f,new(2.62f,.09f,2*Bank));
                 foreach(int side in new[]{-1,1}) if(i%3==0 && Mathf.Abs(i)>1)
                     m.Part(null,"7E877F",Point(i*2.6f,z+side*(Bank+.1f))+Vector3.up*.1f,new(.9f,.4f,.7f),'g',0,i*31);
             }
-            for(int i=-3;i<=3;i++) m.Part(null,i%2==0?Models.Wood:"8A5533",Point(0,z+i*.8f)+Vector3.up*.1f,new(2*Bridge,.12f,.76f));
+            foreach(float x in Open?new[]{0,-Ferry,Ferry}:new[]{0f})
+                for(int i=-3;i<=3;i++) m.Part(null,i%2==0?Models.Wood:"8A5533",Point(x,z+i*.8f)+Vector3.up*.1f,new(2*Bridge,.12f,.76f));
         }
 
         Transform fall;
@@ -92,9 +97,10 @@ namespace Briarwatch
             weather=value;
             if(hour==Hour.Night || value!=Weather.Clear) view.clearFlags=CameraClearFlags.SolidColor;
             if(hour==Hour.Night) view.backgroundColor=Models.Tint("131D2C");
-            if(value==Weather.Clear) return;
+            // The air of a large field has to let the other army show.
+            if(value==Weather.Clear){if(Open) RenderSettings.fogDensity*=.5f;return;}
             bool rain=value==Weather.Rain, night=hour==Hour.Night;
-            RenderSettings.fogDensity=value==Weather.Fog?.062f:.024f;
+            RenderSettings.fogDensity=value==Weather.Fog?.062f:Open?.014f:.024f;
             RenderSettings.fogColor=Models.Tint(night?"222E3C":value==Weather.Fog?"BCC5C6":rain?"8E9DA6":"CBD5DB");
             view.backgroundColor=RenderSettings.fogColor;
             foreach(var sun in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))

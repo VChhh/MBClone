@@ -207,24 +207,27 @@ namespace Briarwatch.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheLastFrostMageClosesIn()
+        public IEnumerator TheLastMagesCloseIn()
         {
             game.Plan.friends=new Roster(0,0,0,1);
-            game.Plan.enemies=new Roster(1,0);
+            game.Plan.enemies=new Roster(5,0);
             game.Begin(false);
             var mage=game.Units.Single(u=>u.Job==Role.Mage);
-            var foe=game.Units.Single(u=>u.Team==Company.Raider);
+            var foes=game.Units.Where(u=>u.Team==Company.Raider).ToArray();
             game.Player.Teleport(game.Field.Point(24,-14),0);
             Vector3 stand=game.Field.Point(0,8);
-            void Reset(){mage.Teleport(game.Field.Point(0,-4),0);foe.Teleport(stand,180);foe.Stun(90);foe.Heal(200);Physics.SyncTransforms();}
-            mage.Gear.field.opening=Art.Ember;mage.Gear.field.reserve=Art.Mend;
-            Assert.IsTrue(mage.Gear.field.Deadly);
+            void Reset()
+            {
+                mage.Teleport(game.Field.Point(0,-4),0);
+                foreach(var foe in foes) if(foe.Alive){foe.Teleport(stand+Vector3.right*(foe.Slot*2-4),180);foe.Stun(90);foe.Heal(200);}
+                Physics.SyncTransforms();
+            }
             Reset();Tick(240);
-            Assert.Greater((mage.Position-stand).magnitude,8,"Fire works from afar");
-            mage.Gear.field.opening=Art.Rime;
-            Assert.IsFalse(mage.Gear.field.Deadly);
+            Assert.Greater((mage.Position-stand).magnitude,8,"Magic works from afar");
+            foreach(var foe in foes.Skip(1)) game.Damage(game.Player,foe,9999);
+            stand=foes[0].Position;
             Reset();Tick(420);
-            Assert.Less((mage.Position-stand).magnitude,4,"Frost alone does not win a fight");
+            Assert.Less((mage.Position-foes[0].Position).magnitude,4,"Two people who throw spells from afar never finish");
             yield return null;
         }
     }

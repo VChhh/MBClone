@@ -11,7 +11,7 @@ namespace Briarwatch
         // An enemy army without its lord has no commander.
         bool beheaded;
         float fellAt;
-        const float Patience=180;
+        const float Patience=240;
 
         void DeployLords()
         {
@@ -22,15 +22,18 @@ namespace Briarwatch
                 var kit=new Loadout{mail=Mail.Plate,weaponGrade=Grade.Fine,mailGrade=Grade.Fine,breed=Breed.Destrier,
                     power=3+Plan.prowess/12,skill=4+Plan.prowess/12,riding=3};
                 // Every lord has a favorite weapon, and later in a war an enchanted one.
-                kit.weapon=Plan.prowess>=45?new[]{Weapon.Stormhammer,Weapon.Soulscythe,Weapon.Emberblade,Weapon.Frostaxe}[id%4]:
+                // A companion who became a lord keeps the old arms and habits.
+                int hero=OnExpedition?World.lords[id].hero-1:-1;
+                if(hero>=0) kit=World.heroes[hero].gear.Copy();
+                else kit.weapon=Plan.prowess>=45?new[]{Weapon.Stormhammer,Weapon.Soulscythe,Weapon.Emberblade,Weapon.Frostaxe}[id%4]:
                     new[]{Weapon.Sword,Weapon.Mace,Weapon.Greatsword,Weapon.Axe,Weapon.Halberd}[id%5];
                 bool south=Plan.goal==Goal.Hold?foe:!foe;
                 float side=(k%2==0?-1:1)*(4.5f+k/2*3);k++;
-                var at=ClearSpawn(Field.Point(side,south?-14:14));
+                var at=ClearSpawn(Field.Point(side,south?-6-Field.South:6+Field.North));
                 var u=Spawn(foe?Company.Raider:Company.Guard,Plan.Walled?Role.Infantry:Role.Cavalry,at.x-Field.Center.x,at.z-Field.Center.z,kit,2,
                     Livery(house) ?? BattlePlan.Color(house));
                 u.transform.rotation=Quaternion.Euler(0,south?0:180,0);
-                u.Train(40+Plan.prowess);
+                u.Train(hero>=0?40+10*World.heroes[hero].level:40+Plan.prowess);
                 u.Lord=id;u.Title=name;
                 u.Slot=(foe?foeGroups:groups)[(int)u.Division]++;
             }

@@ -31,6 +31,8 @@ namespace Briarwatch
             if(Plan.Walled) return;
             if(Plan.goal==Goal.Control){stand=Field.Objective;Take(Stance.Hold);return;}
             Take(riders*4>=n?Stance.Flank:shooters*5>=n*2?Stance.Hold:Stance.Line);
+            // Whoever waits for the enemy waits on a hill if there is one.
+            if(Stance==Stance.Hold && Field.HighGround(stand,Vector3.back,26,out var top)) stand=top;
         }
 
         bool Middle(Company team,out Vector3 at,out int n)
@@ -44,6 +46,7 @@ namespace Briarwatch
         void Take(Stance next)
         {
             Stance=next;stanceTime=0;
+            if(next==Stance.Press && Elapsed>1) Shout(Company.Raider);
             if(next==Stance.Withdraw) Announce(Plan.goal==Goal.Hold?"The enemy lifts the assault":"The enemy withdraws");
             if(next!=Stance.Regroup) return;
             Announce("The enemy falls back to regroup");
@@ -59,12 +62,9 @@ namespace Briarwatch
             if(!Middle(Company.Raider,out var us,out int foes) || !Middle(Company.Guard,out var them,out int friends)) return;
             var ahead=Vector3.ProjectOnPlane(them-us,Vector3.up);
             ahead=ahead.sqrMagnitude<1?Vector3.back:ahead.normalized;
-            float gap=float.PositiveInfinity;
-            foreach(var a in units)
-                if(a.Present && a.Team==Company.Raider)
-                    foreach(var b in units)
-                        if(b.Present && b.Team==Company.Guard) gap=Mathf.Min(gap,(a.Position-b.Position).sqrMagnitude);
-            gap=Mathf.Sqrt(gap);
+            float gap=Gap(Company.Raider);
+            // Marching up takes longer on a larger field.
+            float march=Mathf.Max(0,Field.Opening-16);
             bool open=Plan.goal is Goal.Rout or Goal.Defend;
             if(!open) Siegecraft(us,foes,friends,gap);
             else switch(Stance)
@@ -79,10 +79,14 @@ namespace Briarwatch
                     break;
                 case Stance.Line:
                     stand=us+ahead*5;
-                    if(gap<13 || stanceTime>(Plan.goal==Goal.Defend?9:25)) Take(Stance.Press);
+                    if(gap<13 || stanceTime>(Plan.goal==Goal.Defend?9:25)+march*.5f) Take(Stance.Press);
                     break;
-                case Stance.Hold: if(gap<11 || stanceTime>(Plan.goal==Goal.Defend?12:38) || foes<foeStart*.8f) Take(Stance.Press); break;
-                case Stance.Flank: if(gap<9 || stanceTime>9) Take(Stance.Press); break;
+                case Stance.Hold: if(gap<11 || stanceTime>(Plan.goal==Goal.Defend?12:38)+march*.6f || foes<foeStart*.8f) Take(Stance.Press); break;
+                case Stance.Flank:
+                    // The foot walks up meanwhile, so that both arrive together.
+                    if(march>10) stand=us+ahead*5;
+                    if(gap<9 || stanceTime>9+march*.3f) Take(Stance.Press);
+                    break;
                 case Stance.Regroup: if(stanceTime>6) Take(friends>foes*2.5f?Stance.Withdraw:Stance.Press); break;
             }
             var right=Vector3.Cross(Vector3.up,ahead);
@@ -93,7 +97,7 @@ namespace Briarwatch
                 d.Shape=Stance==Stance.Regroup?Rank.Square:Rank.Line;
                 d.Forward=ahead;
                 d.Point=Field.Clamp((Group)g switch {
-                    Group.Riders=>Stance==Stance.Flank?them+right*17:stand+right*11,
+                    Group.Riders=>Stance==Stance.Flank?them+right*(17+march*.12f):stand+right*(11+Mathf.Max(0,foes-40)*.25f),
                     Group.Bows=>stand-ahead*1.5f,Group.Mystics=>stand-ahead*3,_=>stand});
             }
         }
@@ -132,6 +136,21 @@ namespace Briarwatch
             Stance.Regroup=>"Regroup",Stance.Withdraw=>"Withdraw",_=>attackFlanks?"Pin and flank":"Attack"};
 
         // How far soldiers can make out a target.
-        public float Sight=>Plan.weather==Weather.Fog?13:Plan.hour==Hour.Night?16:30;
+        public float Sight=>Plan.weather==Weather.Fog?13:Plan.hour==Hour.Night?16:Field.Open?60:30;
+
+        // How close one side has come to the other. Large armies ask each soldier for the enemy he has picked.
+        float Gap(Company team)
+        {
+            var other=team==Company.Guard?Company.Raider:Company.Guard;
+            float gap=float.PositiveInfinity;
+            bool many=units.Count>90;
+            foreach(var a in units)
+            {
+                if(!a.Present || a.Team!=team || a==Player) continue;
+                if(many){if(a.Target && a.Target.Present) gap=Mathf.Min(gap,(a.Position-a.Target.Position).sqrMagnitude);continue;}
+                foreach(var b in units) if(b.Present && b.Team==other) gap=Mathf.Min(gap,(a.Position-b.Position).sqrMagnitude);
+            }
+            return Mathf.Sqrt(gap);
+        }
     }
 }

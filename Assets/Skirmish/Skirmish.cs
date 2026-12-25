@@ -215,6 +215,12 @@ namespace Briarwatch
             {
                 Field.Prepare(Plan);
                 Field.SetWeather(Plan.weather,Plan.hour,worldCamera);
+                if(Plan.goal is not (Goal.Hold or Goal.Duel))
+                {
+                    Player.Teleport(Field.Point(0,-4-Field.South),0);
+                    Horse.Root.position=Field.Point(2.45f,-3.5f-Field.South);
+                }
+                cues.Carry=Field.Open?60:30;
                 PrepareSiege();
                 if(Plan.goal==Goal.Duel)
                 {
@@ -235,6 +241,7 @@ namespace Briarwatch
                     Deploy(Company.Raider, Garrison());
                     DeployLords();
                     reserves=Plan.waves;
+                    StandReady();
                 }
             }
             Physics.SyncTransforms();
@@ -333,8 +340,7 @@ namespace Briarwatch
             else if (State is Phase.Won or Phase.Lost)
             {
                 if (c.Start) Restart();
-                else foreach (var unit in units)
-                    if (!unit.Alive) { unit.Advance(Time.deltaTime); unit.Pose(0); }
+                else Aftermath(Time.deltaTime);
             }
             c.ClearPresses();
         }
@@ -355,6 +361,7 @@ namespace Briarwatch
             else {UpdateCommand(dt);Hover(dt);DrivePlayer(dt);}
             if(Learning) Teach(dt);
             IndexSoldiers();
+            Meet(dt);
             foreach (var unit in units)
             {
                 if(unit.Routed || unit.Away) continue;
@@ -381,7 +388,7 @@ namespace Briarwatch
         void OnDestroy()
         {
             hud?.Dispose();
-            Field?.DisposeRoutes();
+            Field?.Dispose();
             if(ownsArmory) Destroy(Arsenal);
             Controls?.Dispose();
             models?.Dispose();

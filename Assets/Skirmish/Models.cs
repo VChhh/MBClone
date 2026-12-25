@@ -94,9 +94,7 @@ namespace Briarwatch
             var t = Node(parent, color, at);
             t.localScale = size;
             t.localRotation = Quaternion.Euler(tilt, 0, roll);
-            t.gameObject.AddComponent<MeshFilter>().sharedMesh = shape switch {
-                'r' => round, 'g' => gem, 'c' => cone, _ => box
-            };
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = Form(shape);
             t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Paint(color);
             return t;
         }
@@ -126,6 +124,36 @@ namespace Briarwatch
                 var go = Node(root, pair.Key.name, Vector3.zero).gameObject;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterial = pair.Key;
+            }
+        }
+
+        Mesh Form(char shape) => shape switch { 'r' => round, 'g' => gem, 'c' => cone, _ => box };
+        // Scenery that never moves, collected by color without an object for every part.
+        public sealed class Heap
+        {
+            readonly Models m;
+            readonly Dictionary<Material, List<CombineInstance>> groups = new();
+            public Heap(Models m) => this.m = m;
+            public void Part(string color, Vector3 at, Vector3 size, char shape = 'b', float tilt = 0, float roll = 0) =>
+                Part(color, at, size, shape, Quaternion.Euler(tilt,0,roll));
+            public void Part(string color, Vector3 at, Vector3 size, char shape, Quaternion turn)
+            {
+                var paint = m.Paint(color);
+                if (!groups.TryGetValue(paint, out var list)) groups[paint] = list = new();
+                list.Add(new CombineInstance { mesh = m.Form(shape), transform = Matrix4x4.TRS(at,turn,size) });
+            }
+            public void Raise(Transform root)
+            {
+                foreach (var pair in groups)
+                {
+                    var mesh = new Mesh { name = "Scenery", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                    mesh.CombineMeshes(pair.Value.ToArray());
+                    m.assets.Add(mesh);
+                    var go = Node(root, pair.Key.name, Vector3.zero).gameObject;
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    go.AddComponent<MeshRenderer>().sharedMaterial = pair.Key;
+                }
+                groups.Clear();
             }
         }
 

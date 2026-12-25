@@ -14,6 +14,7 @@ namespace Briarwatch
         readonly Material[] originals;
         readonly Material hit;
         float stride, age, low;
+        readonly Transform colors;
         bool flashing;
         readonly TrailRenderer blade;
         static readonly string[] Skins = { "E0B08C", "C99673", "A8744F", "7C5238", "D9A47E" };
@@ -148,6 +149,16 @@ namespace Briarwatch
                 m.Part(shield, trim, new(0,0,.1f), new(.23f,.13f,.23f),'g',90);
                 bow = Node(torso, "Yew bow", new(-.33f,.28f,.46f));
                 Workshop.Ranged(m,bow,unit.Gear.ranged);
+            }
+            if (unit.Bearer)
+            {
+                colors = Node(torso, "Colors", new(.1f,.1f,-.3f));
+                m.Part(colors, Hide, new(0,1.35f,0), new(.07f,3.3f,.07f),'r');
+                m.Part(colors, Gold, new(0,3.08f,0), new(.16f,.3f,.16f),'c');
+                m.Part(colors, Gold, new(.42f,2.86f,0), new(.94f,.06f,.06f));
+                m.Part(colors, unit.Cloth, new(.45f,2.2f,0), new(.82f,1.28f,.05f));
+                m.Part(colors, Gold, new(.45f,1.58f,0), new(.83f,.06f,.06f));
+                m.Part(colors, Bone, new(.45f,2.26f,0), new(.34f,.34f,.07f),'b',0,45);
             }
             plates = root.GetComponentsInChildren<Renderer>();
             originals = System.Array.ConvertAll(plates, r => r.sharedMaterial);
@@ -290,6 +301,14 @@ namespace Briarwatch
             swordArm.localRotation = Quaternion.Euler(unit.Bow ? -24 : side==Line.High ? -72*lift+20*Mathf.Sin(t*Mathf.PI) : (unit.Heavy ? -54 : -24) * cut,
                 unit.Bow ? -36 - 45 * draw : 68 * cut, 0);
             }
+            if (unit.Cheer>0 && !unit.Mounted && t<=0 && !unit.Blocking)
+            {
+                float wave=Mathf.Sin(clock*8);
+                if (!unit.Bow) { swordArm.localPosition=new(.41f,.4f,.03f); swordArm.localRotation=Quaternion.Euler(-66+16*wave,0,0); }
+                else offArm.localRotation=Quaternion.Euler(-150+14*wave,10,0);
+                if (pace<.1f) root.localPosition += Vector3.up*(.09f*Mathf.Abs(wave));
+            }
+            if (colors) colors.localRotation = Quaternion.Euler(-7 - Mathf.Min(12, unit.Speed*2), 0, 3*breath);
             // In first person a long blade must not stand in the middle of the view.
             if (veiled) swordArm.localPosition += new Vector3(.12f,-.22f,-.02f);
         }

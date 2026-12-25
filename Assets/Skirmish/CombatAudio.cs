@@ -14,6 +14,8 @@ namespace Briarwatch
         int voice;
         // Loudness depends on the distance from the captain, direction on where the camera looks.
         public Transform Ear;
+        // How far a sound carries, in metres. An open field lets the noise of a battle through.
+        public float Carry=30;
 
         public CombatAudio(GameObject owner,Transform view)
         {
@@ -57,7 +59,7 @@ namespace Briarwatch
         }
         void Sound(string cue,float distance,float pan,float volume)
         {
-            if(distance>28) return;
+            if(distance>Carry-2) return;
             var clip=Clip("Sounds/"+cue);
             double now=AudioSettings.dspTime;
             if(!clip || last.TryGetValue(cue,out double then) && now-then<.07) return;
@@ -65,7 +67,7 @@ namespace Briarwatch
             var source=voices[voice++%voices.Length];
             source.panStereo=pan;
             source.pitch=.94f+voice*7%13*.01f;
-            source.PlayOneShot(clip,volume*1.25f*Options.Sound*Mathf.Clamp01(1-distance/30));
+            source.PlayOneShot(clip,volume*1.25f*Options.Sound*Mathf.Clamp01(1-distance/Carry));
         }
 
         public void Charge() { if(cast.clip) cast.Play(); }

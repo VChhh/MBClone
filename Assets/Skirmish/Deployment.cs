@@ -66,7 +66,7 @@ namespace Briarwatch
         public Vector3 Origin(Battlefield field)
         {
             float x=lane==Lane.Centre?0:lane==Lane.Left?-11:11;
-            return field.Point(x, group switch {Group.Bows=>-13, Group.Mystics=>-16,Group.Riders=>-10,_=>-7});
+            return field.Point(x, 8-field.South-group switch {Group.Bows=>13, Group.Mystics=>16,Group.Riders=>10,_=>7});
         }
         public Loadout Outfit(int tier=0)
         {

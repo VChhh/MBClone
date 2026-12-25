@@ -58,8 +58,8 @@ namespace Briarwatch
             int turn=day/4+id;
             var c=new Contract{giver=LordBase+id,due=day+12,item=0,amount=1};
             int other=-1;
-            if(turn%3==1) for(int k=1;k<9 && other<0;k++){int i=(id+k)%9;if(lords[i].house==l.house && lords[i].held==0) other=i;}
-            if(turn%3==2) for(int k=1;k<9 && other<0;k++){int i=(id+turn+k)%9;if(i!=id && AtWar(l.house,lords[i].house) && lords[i].house!=side && lords[i].held==0) other=i;}
+            if(turn%3==1) for(int k=1;k<lords.Length && other<0;k++){int i=(id+k)%lords.Length;if(lords[i].house==l.house && lords[i].held==0) other=i;}
+            if(turn%3==2) for(int k=1;k<lords.Length && other<0;k++){int i=(id+turn+k)%lords.Length;if(i!=id && AtWar(l.house,lords[i].house) && lords[i].house!=side && lords[i].held==0) other=i;}
             if(other<0){c.kind=Errand.Supply;c.item=turn%2==0?0:(int)TradeGood.Wine;c.amount=3;c.reward=c.amount*(worth[c.item]+8);return c;}
             c.kind=turn%3==1?Errand.Letter:Errand.Rival;c.target=other;
             c.reward=c.kind==Errand.Letter?55:160+level*10;
@@ -150,7 +150,9 @@ namespace Briarwatch
             cargo[wood]-=timber;making=(int)e;makingLeft=timber;
             message=$"The carpenters started on the {EngineName(e)}. It takes {makingLeft} days.";
         }
-        public Engines Siegeworks=>engines|(side==House.Tide && chapter>=4?Engines.Ram:0);
+        // Allies who have been here for days have built something already.
+        public Engines Siegeworks=>engines|(side==House.Tide && chapter>=4?Engines.Ram:0)|
+            (SiegeOf(here) is {} s && Ally(s.attacker)?(s.works>=1?Engines.Ram:0)|(s.works>=2?Engines.Mangonel:0)|(s.works>=3?Engines.Tower:0):0);
         // A mangonel in the camp wears down the oldest stretch of the wall, day after day.
         public int battered;
         public int WallWear=>Besieging?battered:0;
@@ -200,10 +202,10 @@ namespace Briarwatch
         bool Bound()
         {
             contracts??=new();
-            contracts.RemoveAll(c=>c==null || !Enum.IsDefined(typeof(Errand),c.kind) || c.giver<0 || c.giver>=Sites && (c.giver<LordBase || c.giver>=LordBase+9) ||
+            contracts.RemoveAll(c=>c==null || !Enum.IsDefined(typeof(Errand),c.kind) || c.giver<0 || c.giver>=Sites && (c.giver<LordBase || c.giver>=LordBase+lords.Length) ||
                 (uint)c.target>=Sites || (uint)c.item>=Goods || c.amount<1);
             if(camp>=Sites) camp=-1;
-            engines&=Engines.All;making&=7;ambush=Mathf.Clamp(ambush,0,50);
+            engines&=Engines.All;making&=7;ambush=Mathf.Clamp(ambush,0,60);
             return true;
         }
     }

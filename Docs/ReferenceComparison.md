@@ -69,6 +69,20 @@ The user chose these three from ten features Claude suggested, so that the game 
 
 The user called the other seven "too rpg": creatures and undead, dungeons, enchanting and potions, a late-game undead threat, soldiers with names and traits, events on the road, and stealth.
 
+## Gaps closed on 24 December, after the third review
+
+Claude compared the game with the three references again after `aa86c48`, and the user chose all seven gaps. The reference column is general knowledge. Values are in [Skirmish.md](Skirmish.md).
+
+| # | Gap | In the reference games | In Briarwatch before | Now |
+| --- | --- | --- | --- | --- |
+| A | Battlefield and pace | Armies start far apart. Scouting, ground and the approach matter, and a battle lasts minutes | A circle 58 m across, with front lines 16 m apart. Measured with an idle captain: 77 of 100 people are gone after 30 s | Fields 100 to 152 m across with hills and groves, and lines 36 to 88 m apart. Half of the people are gone after about 50 s |
+| B | Size of armies | Hundreds on each side | 50 a side. Measured: 100 a side take 2.0 ms for a step of the rules in the open and 5.1 ms in a siege, so 60 steps a second are possible | 100 a side, and the rest follow |
+| C | Allied armies | Several lords and their men fight in one battle | One lord joins, and only if the company leaves room below 50 | Every friendly lord nearby, with a second line for those who find no place |
+| D | War on the map | Battles and sieges last. You can join a side or relieve a siege | Lords' fights and assaults are settled at once, one step a day. Nothing to join | Battles last 10 to 24 hours and sieges two days or more. Take a side, break a siege or join one |
+| E | Leading an army | A marshal calls lords together and sets a target | Each lord must be found and asked in person. A house stops gathering its lords once the player is marshal | A marshal or ruler calls the lords, and sends them to attack or hold a place. Another marshal may call you |
+| F | Your own vassals | Raise companions to lords, with land and an army | Only existing lords can join you | Companions can become lords with land, an army and a vote |
+| G | Life in battle | War cries, cheering, banners carried in the ranks | Silent soldiers, and banners only as scenery | Shouts at a charge, cheering winners, and bearers whose banner keeps up courage |
+
 ## Gaps still open, second review on 24 December
 
 Claude compared the three games with `a080716`. The right column was checked in the code, not in play. Numbers 2, 3, 4, 5, 7 and 17 have since been closed, and are listed above. The user turned down stealth (part of 1) and events on the road (11), and has not chosen among the rest. Linked statements come from search summaries of those pages; the rest is general knowledge.
@@ -93,6 +107,6 @@ Two larger differences need a decision of their own: **boats and naval battles**
 
 * **Succession is deferred by user choice.** Keep the current captain throughout each campaign. The company can fight on after a defeat in the field. Rescue and capture remain possible. Bannerlord has a different campaign lifecycle with heirs and inheritance. [TaleWorlds clan and party notes](https://www.taleworlds.com/en/News/486)
 * **Deferred by the user:** art, animation, multiplayer and player builds. Firearms are replaced by magic.
-* **Scale:** 15 settlements, nine lords and 50 soldiers a side. The reference games have many more.
+* **Scale:** 15 settlements, nine lords (up to 13 with your own) and 100 people a side. The reference games have many more.
 
 See [rules and tuning](Skirmish.md) for Briarwatch-specific numbers and [test coverage](Playtesting.md) for what has been verified. The numerical values are local design choices.

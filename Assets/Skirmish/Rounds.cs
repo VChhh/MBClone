@@ -78,6 +78,17 @@ namespace Briarwatch
         // A host too large for the field sends the rest once the first line is thin.
         void Relieve()
         {
+            // The rest of the allied lords' men come up in the same way.
+            if(Plan.support!=null && Count(Company.Guard)-1<=Plan.friends.Total/3)
+            {
+                var allies=Plan.support;
+                Plan.support=null;
+                Deploy(Company.Guard,allies);
+                Number();
+                Physics.SyncTransforms();
+                Announce("Your allies' second line is here");
+                cues.Play("Horn");
+            }
             if(Plan.relief==null || Count(Company.Raider)>Plan.enemies.Total/3) return;
             var fresh=Plan.relief;
             Plan.relief=null;

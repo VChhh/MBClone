@@ -140,7 +140,7 @@ namespace Briarwatch
                 case Art.Comet: BeginRite(caster,target); break;
                 case Art.Ward:
                     foreach(var u in units)
-                        if(u.Present && u.Team==caster.Team && (u.Position-caster.Position).sqrMagnitude<=Grace(caster)) u.Shelter(30+caster.Gear.focus*4,WardTime);
+                        if(u.Present && u.Team==caster.Team && (u.Position-caster.Position).sqrMagnitude<=Grace(caster)) u.Shelter(Worn(caster,u,30+caster.Gear.focus*4),WardTime);
                     projectiles.Burst(caster.Chest,4,"+8FC7FF");
                     if(caster==Player) Announce("Company shielded");
                     break;
@@ -172,7 +172,7 @@ namespace Briarwatch
                 projectiles.Arc(from,target.Chest);
                 projectiles.Burst(target.Chest,.7f,"+D9CCFF");
                 from=target.Chest;struck.Add(target);
-                Damage(caster,target,force,Wound.Fire);
+                Damage(caster,target,Worn(caster,target,force),Wound.Fire);
                 Wreck(from,.6f,force/2,caster.Team);
                 force=Mathf.Max(1,force*7/10);
                 target=Closest(caster,from,from,6,6,struck);
@@ -324,7 +324,7 @@ namespace Briarwatch
                 float d=Vector3.ProjectOnPlane(u.Position-at,Vector3.up).magnitude;
                 if(d>radius || !u.Perched && Field.Blocked(at+Vector3.up*1.4f,u.Chest,.01f)) continue;
                 bool foe=u.Team!=caster.Team || Plan.friendlyFire;
-                Damage(caster,u,Mathf.RoundToInt(force*Mathf.Lerp(1,.5f,d/radius))+caster.Gear.focus*3,Wound.Fire);
+                Damage(caster,u,Worn(caster,u,force*Mathf.Lerp(1,.5f,d/radius)+caster.Gear.focus*3),Wound.Fire);
                 if(!foe || !u.Present) continue;
                 u.Stun(.9f,!u.Mounted);
                 u.Ignite(caster,caster==Player?6:3);

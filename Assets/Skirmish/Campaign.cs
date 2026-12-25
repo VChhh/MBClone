@@ -272,10 +272,12 @@ namespace Briarwatch
             {
                 var lords=new List<int>();
                 for(int i=0;i<World.lords.Length;i++) if(World.lords[i].house==World.side && Array.IndexOf(World.grant,i)<0) lords.Add(i);
+                for(int i=0;i<4;i++) if(World.CanInvest(i)) lords.Add(Marches.LordBase+i);
                 if(lords.Count>0)
                 {
                     int to=lords[heir%lords.Count];
-                    Slim(Button(p,$"Grant to {World.lords[to].name}   /   favor {World.lords[to].favor}",Top,-182,-344,352,()=>Change(()=>World.Grant(site,to))),46);
+                    if(to>=Marches.LordBase) Slim(Button(p,$"Make {Notables.Name(Notables.Companion+to-Marches.LordBase)} a lord here   {Marches.InvestCost}",Top,-182,-344,352,()=>Change(()=>World.Invest(to-Marches.LordBase,site)),true),46);
+                    else Slim(Button(p,$"Grant to {World.lords[to].name}   /   favor {World.lords[to].favor}",Top,-182,-344,352,()=>Change(()=>World.Grant(site,to))),46);
                     Slim(Button(p,"Another lord",Top,182,-344,352,()=>{heir++;WorldPage();}),46);
                 }
             }
@@ -373,7 +375,7 @@ namespace Briarwatch
                 for(int i=0;i<cells.Length;i++)
                 {
                     var act=cells[i].act;
-                    bool page=act==(Action)EnvoyPage;
+                    bool page=act==(Action)EnvoyPage || act==(Action)ArmyPage;
                     Slim(Button(left,cells[i].text,Top,-264+w*.5f+i*(w+8),-106-row*50,w,()=>{if(page) act(); else Change(act);},cells[i].on),45);
                 }
                 row++;
@@ -393,7 +395,7 @@ namespace Briarwatch
             if(World.Ruler)
             {
                 Row(("Law   /   "+World.law,World.Decree,false),("Tax rate   /   "+World.tax,World.marshal?World.Govern:()=>{World.marshal=true;World.Govern();},false));
-                Row(("Hold a feast   100 and 2 wine",World.Host,false),envoys);
+                Row(("Hold a feast",World.Host,false),("The army",ArmyPage,World.summons!=Summons.None),("Envoys, votes",envoys.Item2,envoys.Item3));
             }
             else if(!rover) Row(($"Become marshal   /   {Marches.MarshalAt} renown",World.Govern,World.renown>=Marches.MarshalAt),envoys);
             bool other=!World.afield && World.Site.owner!=World.side && World.Site.owner!=House.Free;

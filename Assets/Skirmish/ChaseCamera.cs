@@ -22,7 +22,7 @@ namespace Briarwatch
             brain.UpdateMethod = CinemachineBrain.UpdateMethods.ManualUpdate;
             rig = new GameObject("Shoulder camera").AddComponent<CinemachineCamera>();
             rig.Lens.NearClipPlane = .08f;
-            rig.Lens.FarClipPlane = 220;
+            rig.Lens.FarClipPlane = 320;
         }
 
         public void Face(float degrees) => yaw = degrees;

@@ -62,7 +62,7 @@ namespace Briarwatch
             int back=0;
             for(int tier=2;tier>=0;tier--) for(int k=0;k<4;k++)
             {
-                int n=Mathf.Min(Count(r,k,tier),Mathf.Min(Limit,50)-Size);
+                int n=Mathf.Min(Count(r,k,tier),Limit-Size);
                 if(n<=0) continue;
                 Shift(r,troops,k,tier,n);back+=n;
             }
@@ -89,7 +89,7 @@ namespace Briarwatch
             if((uint)kind>3 || (uint)tier>2) return;
             bool give=n>0;
             var from=give?troops:other;
-            int room=give?most-other.Total:Mathf.Min(Limit,50)-Size;
+            int room=give?most-other.Total:Limit-Size;
             n=Mathf.Min(Mathf.Abs(n),Count(from,kind,tier));
             if(n==0) return;
             if(room<=0){message=give?$"No more than {most} fit into {name}.":Full;return;}
@@ -269,7 +269,7 @@ namespace Briarwatch
                 string name=Notables.Name(Notables.Companion+i);
                 var p=w.Leads(i);var c=w.Escorts(i);
                 int seat=Array.IndexOf(w.governor,i);
-                string about=!w.Has(i)?"Not with you yet. Look around "+w.places[Notables.Home(Notables.Companion+i)].name+".":
+                string about=w.VassalOf(i)>=0?"Now a lord of yours.":!w.Has(i)?"Not with you yet. Look around "+w.places[Notables.Home(Notables.Companion+i)].name+".":
                     p!=null?$"Leads {p.men.Total} of {w.Command(p)} men near {w.places[w.Near(p)].name}":
                     c!=null?"Leads the caravan to "+w.places[c.to].name:
                     seat>=0?"Governs "+w.places[seat].name:

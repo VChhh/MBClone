@@ -118,7 +118,7 @@ namespace Briarwatch
             var forces=Column(1,"COMPANIES");
             void Troops(int row,Roster roster,bool ally)
             {
-                int limit=ally?49:50;
+                int limit=ally?BattlePlan.Most-1:BattlePlan.Most;
                 var house=ally?plan.allied:plan.opposing;
                 Pick(forces,row,$"{(ally?"Allies":"Rivals")}    /    {house}    /    {roster.Total+(ally?1:0)}",()=>
                 {
@@ -132,7 +132,12 @@ namespace Briarwatch
                     float y=-88-(row+1+j/2)*62;
                     string label=new[]{"Foot","Archers","Riders","Mages"}[j];
                     Label(forces,Top,x,y,94,44,14,Cream).text=$"{label} {roster[j]}";
-                    void Adjust(int n){if(n<0 || roster.Total<limit) roster[index]+=n;Setup();}
+                    // Large divisions change by five at a time.
+                    void Adjust(int n)
+                    {
+                        if(roster[index]>=20+(n<0?5:0)) n*=5;
+                        roster[index]+=Mathf.Min(n,limit-roster.Total);Setup();
+                    }
                     Button(forces,"-",Top,x-62,y,34,()=>Adjust(-1));
                     Button(forces,"+",Top,x+62,y,34,()=>Adjust(1));
                 }
@@ -146,10 +151,11 @@ namespace Briarwatch
             Pick(kit,3,"Armor    /    "+hero.mail,()=>hero.mail=Next(hero.mail));
             Pick(kit,4,"Crest    /    "+new[]{"Sun","Ivory","Night"}[hero.crest],()=>hero.crest=(hero.crest+1)%3);
             Button(kit,"Field equipment",Top,0,-398,322,()=>KitPage(false));
-            Button(panel,"Camp",Top,-498,-612,130,()=>{plan.Store();Camp();});
-            Button(panel,"12 vs 12",Top,-352,-612,142,()=>Preset(6,3,1,1));
-            Button(panel,"50 vs 50",Top,-194,-612,142,()=>Preset(27,12,6,4));
-            Button(panel,plan.deploy?"Edit deployment":"Set formation",Top,8,-612,225,()=>FormationPage());
+            Button(panel,"Camp",Top,-512,-612,104,()=>{plan.Store();Camp();});
+            Button(panel,"12 vs 12",Top,-396,-612,118,()=>Preset(6,3,1,1));
+            Button(panel,"50 vs 50",Top,-272,-612,118,()=>Preset(27,12,6,4));
+            Button(panel,"100 vs 100",Top,-141,-612,132,()=>Preset(54,24,13,8));
+            Button(panel,plan.deploy?"Edit deployment":"Set formation",Top,33,-612,205,()=>FormationPage());
             Button(panel,plan.goal==Goal.Duel?"Start duel":$"Deploy   {plan.friends.Total+1} vs {plan.enemies.Total}",Top,346,-612,408,()=>{plan.Store();battle.Begin(false);},true);
             void Preset(int foot,int bows,int cavalry,int mages)
             {
@@ -174,6 +180,7 @@ namespace Briarwatch
             if(minimap.gameObject.activeSelf!=battle.Tactical) minimap.gameObject.SetActive(battle.Tactical);
             if(!battle.Tactical) return;
             int n=0;
+            float scale=136/battle.Field.Span;
             void Dot(Vector3 p,string color,float size)
             {
                 if(n==dots.Count) dots.Add(Box(minimap,Top,0,0,9,9,Accent));
@@ -181,14 +188,17 @@ namespace Briarwatch
                 dot.gameObject.SetActive(true);
                 dot.GetComponent<Image>().color=Tint(color);
                 dot.sizeDelta=Vector2.one*size;
-                p-=battle.Field.Center;
-                dot.anchoredPosition=new Vector2(4.7f*p.x,4.7f*p.z-163);
+                p-=battle.Field.Middle;
+                dot.anchoredPosition=new Vector2(scale*p.x,scale*p.z-163);
             }
+            // High ground and trees first, so that everybody is drawn on top of them.
+            foreach(var h in battle.Field.Hills) Dot(battle.Field.Center+new Vector3(h.at.x,0,h.at.y),"4B6A55",h.radius*1.5f*scale);
+            foreach(var g in battle.Field.Groves) Dot(battle.Field.Center+new Vector3(g.x,0,g.y),"1E3A34",9*scale);
             if(battle.Plan.goal is Goal.Siege or Goal.Hold or Goal.Control or Goal.Defend) Dot(battle.Field.Objective,Accent,19);
             var d=battle.Orders(battle.Selected);
             foreach(var u in battle.Units)
             {
-                if(!u.Present) continue;
+                if(!u.Present || u.Team==Company.Raider && !battle.Spotted(u)) continue;
                 bool marked=u.Team==Company.Raider && d.Priority==u.Division;
                 if(marked) Dot(u.Position,Accent,15);
                 Dot(u.Position,u==battle.Player?Cream:u.Cloth,u==battle.Player?14:8);

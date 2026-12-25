@@ -151,6 +151,16 @@ namespace Briarwatch
                 if(place.type==SiteType.Town) Box(heart,Middle,0,0,size*.36f,size*.36f,Cream);
                 Tag(pin,place.name+(quest?" *":w.merchant==i?" +":""),wholeMap?12:15,quest?Accent:Cream,-size*.5f-13,150);
             }
+            foreach(var s in w.strifes)
+            {
+                if(!w.Heard(s)) continue;
+                var fight=s;
+                var pin=Pin("strife"+w.strifes.IndexOf(s),s.At,s.siege?20:24,s.siege?"8A6A3A":"B8402E",()=>Direct(()=>World.Approach(fight)),s.siege?"Siege":"Battle");
+                pin.localRotation=Quaternion.Euler(0,0,45);
+                var sign=At(pin,"Upright",Middle,0,0,0,0);sign.localRotation=Quaternion.Euler(0,0,-45);
+                foreach(int k in new[]{-1,1}) Box(sign,Middle,0,0,s.siege?14:18,3,Cream).localRotation=Quaternion.Euler(0,0,45*k);
+                Tag(sign,s.siege?"Siege":"Battle",12,Cream,-23);
+            }
             foreach(var c in w.convoys) Tag(Pin("convoy"+w.convoys.IndexOf(c),Marches.Map[c.at]+new Vector2(26,16),12,"D6BF72",null,"Caravan"),"",11,Cream,-12);
             foreach(var t in w.travelers)
             {
@@ -213,9 +223,11 @@ namespace Briarwatch
             var w=World;
             long seen=0;
             for(int i=0;i<w.lords.Length;i++) if(w.Known(i)){if(Live(i)){seen+=1L<<i;Put("lord"+i,w.lords[i].At);}}
-            for(int i=0;i<w.bands.Count;i++) if(w.Sees(w.bands[i].At)){seen+=1L<<(i+12);Put("band"+i,w.bands[i].At);}
-            foreach(var t in w.travelers) if(w.Sees(t.At)){seen|=1L<<(24+t.id%32);Put("folk"+t.id,t.At);}
+            for(int i=0;i<w.bands.Count;i++) if(w.Sees(w.bands[i].At)){seen+=1L<<(i+15);Put("band"+i,w.bands[i].At);}
+            foreach(var t in w.travelers) if(w.Sees(t.At)){seen|=1L<<(26+t.id%32);Put("folk"+t.id,t.At);}
             foreach(var p in w.parties) Put("party"+p.hero,p.At);
+            // Battles begin and end between rebuilds.
+            foreach(var s in w.strifes) if(w.Heard(s)) seen+=1L<<58;
             Put("hero",w.Spot);
             Follow();
             if(clock) clock.text=Clock;
@@ -263,7 +275,7 @@ namespace Briarwatch
             (string,Action,bool) Send(Operation op,int foes)=>("Send the company   /   "+w.Outlook(foes),Do(()=>w.Send(op)),false);
             string country=w.LandHere;
             Write(side,-30,w.afield?country:w.Site.name,28);
-            Write(side,-64,w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Defenders(w.here)} men"+(w.fief[w.here]?"   /   Your fief":"")+(!w.afield && w.Burned(w.here)?"   /   Burned":""),16,Quiet);
+            Write(side,-64,w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Defenders(w.here)} men"+(w.fief[w.here]?"   /   Your fief":"")+(!w.afield && w.Burned(w.here)?"   /   Burned":"")+(!w.afield && w.SiegeOf(w.here)!=null?"   /   Besieged":""),16,Quiet);
             if(w.vigor<100 && (w.ambush>0 || w.sortie || w.foe>=0)) Write(side,-404,$"You fight at {w.vigor}% health until tomorrow.",15,Accent);
             if(w.ambush>0)
             {
@@ -290,11 +302,11 @@ namespace Briarwatch
             {
                 var foe=w.Foe;
                 int men=w.Host(w.foe);
-                bool walls=w.Shielded && w.Fortified;
+                bool walls=w.Shielded && w.Fortified && w.Fray==null;
                 string who=$"{foe.name} of House {foe.house} ";
                 int others=0;
                 foreach(int _ in w.HostOf(w.foe)) others++;
-                Wrap(side,-124,who+(walls?$"is before the walls with {men} men.":$"bars the road with {men} men.")+(others>1?$" {others-1} more banners ride with them.":""),18,Cream,340,70);
+                Wrap(side,-124,who+(walls?$"is before the walls with {men} men.":w.Fray!=null?$"leads the other side with {men} men.":$"bars the road with {men} men.")+(others>1?$" {others-1} more banners ride with them.":""),18,Cream,340,70);
                 if(walls) Row(-190,("Hold the walls",Go(Operation.Meet),true),("Sally out",Go(Operation.Sally),false));
                 else {Row(-190,("Fight",Go(Operation.Meet),true),("Fight from a camp   /   1 timber",Fortify(Operation.Meet),false));Row(-246,Send(Operation.Meet,men));}
                 Row(-302,("Pay "+w.Toll+" crowns",Do(w.PayToll),false));
@@ -324,6 +336,27 @@ namespace Briarwatch
                 Wrap(side,-378,"Hunger wears the garrison down. It may also strike first.",15,Quiet,350,50);
                 return;
             }
+            var strife=w.Nearby;
+            if(strife!=null)
+            {
+                int a=w.Strength(strife,true),b=w.Strength(strife,false);
+                Wrap(side,-124,$"House {strife.attacker} with {a} men fights House {strife.defender} with {b} men. It will be decided in about {w.HoursLeft(strife)} hours.",18,Cream,340,72);
+                float y=-190;
+                foreach(bool first in new[]{true,false})
+                {
+                    bool attackers=first;
+                    if(!w.CanSide(strife,attackers)) continue;
+                    var house=attackers?strife.attacker:strife.defender;
+                    Row(y,($"Fight for House {house}",()=>{if(w.TakeSide(strife,attackers)) Fight(Operation.Meet);else WorldPage();},true));
+                    y-=54;
+                }
+                if(y>-191) Wrap(side,-190,"Neither side is an enemy of yours. You can only watch.",16,Quiet,340,48);
+                Row(-306,("Wait for the outcome",Do(w.Rest),false));
+                if(!w.afield) Row(-360,("Visit",()=>{battle.Visit();if(!battle.Playing)WorldPage();},false));
+                else Row(-360,("March to "+w.Site.name,Do(()=>w.MarchTo(w.here)),false));
+                return;
+            }
+            var siege=w.SiegeOf(w.here);
             string present="";
             for(int id=0;id<w.lords.Length;id++) if(w.Beside(id)) present+="   "+w.lords[id].name;
             if(w.afield)
@@ -331,7 +364,8 @@ namespace Briarwatch
                 Write(side,-92,present==""?$"Sight {w.Sight:0}   /   Pace {w.Pace*Marches.Ease(Marches.LandAt(w.Spot)):0}":"Here:"+present,15);
                 Row(-140,("March to "+w.Site.name,Do(()=>w.MarchTo(w.here)),true));
                 Row(-194,("Camp for a day",Do(w.Rest),false));
-                if(enemy>=0) Row(-248,("Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
+                if(enemy>=0) Row(-248,(siege!=null && siege.attacker==w.lords[enemy].house && w.Ally(w.Site.owner)?"Break the siege of "+w.Site.name:"Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
+                if(siege!=null) Wrap(side,-300,$"House {siege.attacker} besieges {w.Site.name} with {w.Strength(siege,true)} men. {w.Strength(siege,false)} defend it.",15,Quiet,340,44);
             }
             else
             {
@@ -350,7 +384,7 @@ namespace Briarwatch
                 Row(work.Count>0?-296:-242,("Rest",Do(w.Rest),false),("Visit",()=>{battle.Visit();if(!battle.Playing)WorldPage();},false));
             }
             Write(side,-336,"*  Quest    +  Merchant    12  Men    ?  Old news",13,Quiet);
-            Wrap(side,-378,w.StoryGoal,15,Accent,360,60);
+            Wrap(side,-378,w.Rallying ?? w.StoryGoal,15,Accent,360,60);
             void Fight(Operation op)
             {
                 battle.Depart(op);
@@ -367,6 +401,8 @@ namespace Briarwatch
             ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
             ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page, and skills open perks there. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
             ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you.\n\nA house that trusts you may sign a trade pact or an alliance. Breaking either costs you renown and the trust of everyone."),
+            ("Battles on the map","Lords who meet fight for half a day or longer. Click the crossed swords to ride there, and join a side before it is decided. You can help one side against your enemies.\n\nTowns and keeps hold out for days. Attack the besiegers from outside and the garrison comes out to help you. When friends besiege a place, they have built engines already.\n\nAll friendly lords nearby fight beside you. Up to a hundred stand on each side, and the rest follow later."),
+            ("Leading lords","A marshal or a ruler can call the lords on the Council page. They come for a friend or a famous name, ride with you, march on a settlement or hold one. After twelve days they go home.\n\nAnother marshal of your house may call you. Come, and you are paid for it.\n\nUnder your own banner you can give land to a companion on the Holdings page. A lord raises an army, but no longer serves in your company."),
             ("Taking land","Villages fall to a battle in the streets. Towns and keeps have walls: bring timber for a ram or a siege tower, or starve the garrison first.\n\nA mangonel in your camp wears down the old stretch of wall every day, until it falls. Fire, stones and blades destroy engines. The last defenders of a keep fight in its great hall.\n\nWith enough renown, land you take becomes your fief and pays you."),
             ("Ranks and oaths","A marshal sets laws and taxes for the whole house. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nThe council votes on war, pacts, laws and land. Open Envoys and votes on the Council page. Lords vote by nature, and friends lean your way.\n\nEvery house has its own story. Ask its people."),
             ("Money and crime","Buy goods where they are local and sell them elsewhere. The price book keeps your last quotes. Towns offer banking and smithing orders.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.")
@@ -379,7 +415,7 @@ namespace Briarwatch
             for(int i=0;i<topics.Length;i++)
             {
                 int n=i;
-                Slim(Button(r,topics[i].title,Top,-350,-108-i*42,250,()=>HelpPage(n),i==topic),38);
+                Slim(Button(r,topics[i].title,Top,-350,-100-i*36,250,()=>HelpPage(n),i==topic),33);
             }
             var box=Box(r,Top,130,-290,660,400,"1A3540");
             Write(box,-36,topics[topic].title,24,Accent);

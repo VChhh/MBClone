@@ -58,6 +58,10 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 | [Breach](../Assets/Skirmish/Breach.cs) | Damage to engines, the old stretch of wall, stones thrown from the wall, and the last fight in the great hall. |
 | [Sorcery](../Assets/Skirmish/Sorcery.cs) | Ward, Lightning, Icewall, Blink, Summon and the Comet ritual, and when soldiers cast them. |
 | [Envoys](../Assets/Skirmish/Envoys.cs) | Regard, trade pacts, alliances, calls to war and the council. Part of `Marches`, with its page. |
+| [Country](../Assets/Skirmish/Country.cs) | The size of the field, its hills and groves, and where people flee to. Part of `Battlefield`. |
+| [Ranks](../Assets/Skirmish/Ranks.cs) | Banner bearers, war cries and cheering. |
+| [Strife](../Assets/Skirmish/Strife.cs) | Battles and sieges on the map that last, and joining them. Part of `Marches`. |
+| [Summons](../Assets/Skirmish/Summons.cs), [Vassals](../Assets/Skirmish/Vassals.cs) | Leading an army of lords, with its page; companions who become lords. Part of `Marches`. |
 | [Options](../Assets/Skirmish/Options.cs) | Player preferences, the options pages and the tutorial. |
 | [Climate](../Assets/Skirmish/Climate.cs) | Ground colors for each region, the light at each hour, weather and the river. |
 | [Fighter](../Assets/Skirmish/Fighter.cs) | Health, movement, guarding, shields, attack timing, staggering and death. |
@@ -171,7 +175,6 @@ Mana regenerates at six per second from a maximum of 100. Spells share a three-s
 | Rally | 30 | Hastens allies within 9 m for seven seconds and restores their courage |
 | Float | 12, then 9 a second | The captain flies until the mana is gone |
 | Starbolt | 50 | 105 damage within 1.25 m. Takes 1.15 s to prepare, five seconds to recover, and breaks if you guard, dodge or are hit |
-
 | Ward | 40 | Allies within 9 m take the next 30 damage, plus 4 per focus, less. Lasts 12 s |
 | Lightning | 45 | 60 damage to one enemy within 26 m, 72 in rain. It leaps to three more, up to 6 m each time, and loses 30% with every leap |
 | Icewall | 35 | A wall of ice blocks people, shots and sight for 15 s |
@@ -179,18 +182,33 @@ Mana regenerates at six per second from a maximum of 100. Spells share a three-s
 | Summon | 55 | A spirit guard fights for 30 s. Two at a time for the captain, one for a soldier. Spirits do not count as kills, losses or soldiers left |
 | Comet | 60 | A ritual, described below |
 
-The base damage of spells cast by AI fighters is halved.
+The base damage of spells cast by AI fighters is halved, and soldiers wear each other down more slowly still: see *Pace*. A company mage knows Ember and Mend until you choose otherwise.
 
 **Comet** needs three to five casters: you and at least two mages within 10 m. Everyone stands still for 7 s, or 0.7 s less for each caster beyond three. Then a comet hits a circle of 4.5 m plus 0.5 m per caster for 40 damage plus 20 per caster. It does 90 per caster to engines, 110 to the old wall and 80 to the gate. Striking casters breaks the ritual once fewer than two are left. A side can hold one every 60 s, or 20 s after a broken one. Enemy armies with three or more mages can do it too, for 60% of the damage: a notice warns you, so go for their mages. It does not work in the great hall.
 
 **Float** costs 12 mana to begin and 9 a second in the air, half as much again when you move fast. Mana does not return meanwhile, so a full supply lasts about ten seconds. Space rises and C sinks, up to 9 m above the ground. You move at 6.5 m/s, or 9 with Sprint, over walls, water and enemies. You can shoot and cast other spells in the air, which use the same mana. The spell ends when you cast it again, run out of mana or are hit hard. You then sink without harm. Arrows and spells reach you in the air; melee weapons only below 2.4 m. Soldiers cannot learn it.
+
+### Size and pace
+
+* **Armies:** up to 100 on each side, the captain and lords included.
+* **Open fields** grow with the larger army, from 100 to 152 m across. The front lines start 36 to 88 m apart. Walls have 44 m more ground in front of them.
+* **Country:** hills and groves stand on open fields. An enemy who waits for you takes a hill if there is one. Archers shoot 27 m in the open, up to 9 m further from above and 5 m less from below, and miss more at long range. Behind walls they shoot 19 m, and so do spells everywhere.
+* **Pace:** soldiers do 30% of their damage to each other, and their healing and wards shrink with it. Everything the captain gives or takes counts in full, and so does every blow in the great hall. Measured with an idle captain, half of the people have fallen after about 45 to 55 s, and a battle lasts one and a half to two minutes.
+* **Approach:** soldiers run at 3.9 m/s until the enemy is within 16 m.
+* **Sergeants:** in an open battle with more than eight people, your sergeants lead until your first order. Sending everybody forward at once loses most even battles.
+* **Last ones standing:** when three or fewer are left on both sides, mages close in instead of throwing spells from afar.
+
+### Banners and voices
+
+* **Bearers:** a side of twelve or more soldiers carries a banner in its ranks, and one more for every further 25. Its soldiers within 12 m lose 40% less courage. When a bearer falls, those near lose 8 courage.
+* **War cry:** a charge begins with a shout if at least five soldiers can give it, at most every 14 s. The winners cheer.
 
 ### Field and weather
 
 * **Maps:** pass, quarry, orchard, ford and hamlet. The ford has a river with a bridge; wading cuts speed to 60%.
 * **Rain:** bows deal 80% damage and Ember 44 instead of 55.
 * **Snow:** everyone moves at 90% speed.
-* **Fog and night:** soldiers make out targets within 13 m in fog and 16 m at night, instead of 30 m.
+* **Fog and night:** soldiers make out targets within 13 m in fog and 16 m at night, instead of 60 m on open fields and 30 m elsewhere.
 * **Pickups:** infantry, cavalry and archers with ammunition left drop up to five shots. Otherwise they drop a melee weapon. The captain can take it for the rest of the battle. At most 40 items stay on the ground. Duels have none.
 
 ### Company orders
@@ -203,7 +221,7 @@ The base damage of spells cast by AI fighters is halved.
 * **Holding a place:** troops on Hold attack enemies who come within 9 m of them and of their place, 16 m for riders, and then return. A shieldwall and archers who still have ammunition stay put.
 * **Splitting a division:** N, or the left shoulder and Select on a gamepad, gives half of the selected division its own orders as the Vanguard or the Reserve. Splitting a detachment sends it back. There can be two at a time.
 * **Breaking off:** the pause screen of a campaign battle offers it unless an enemy is within 12 m, or you are defending a wall or a banner, or fighting a duel. You keep your survivors and return to the choice you had on the map, for 6 morale. The enemy keeps its losses. You fight again with the health you had left, at least 20%, until the next day.
-* **Reinforcements:** an enemy army of more than 52 sends the rest once the first line is down to a third.
+* **Reinforcements:** those who find no place among the 100 come once the first line is down to a third, on either side.
 
 ### Fortified camp
 
@@ -215,7 +233,7 @@ An enemy side of eight or more has a commander, except in duels and at Recruit s
 
 * **Garrison:** when the gate breaks, it closes ranks in front of the banner, attacks after 16 s or on contact, and falls back to the banner once.
 * **Storming party:** attacks at once, because archers lose a duel with a wall. It withdraws if the gate still stands, fewer than 30% remain and it is outnumbered 1.8 to 1.
-* **Control:** it waits in the ring until you are within 7 m or a quarter of its soldiers are gone.
+* **Control:** it starts at the ring and waits there until you are within 7 m or a quarter of its soldiers are gone.
 
 ### Lords and the captain in battle
 
@@ -227,8 +245,8 @@ An enemy side of eight or more has a commander, except in duels and at Recruit s
 | Objective | Win | Lose |
 | --- | --- | --- |
 | Rout | Defeat every enemy, including reserve waves | Everyone on your side is down |
-| Control | Hold the ring for 15 s | Everyone is down |
-| Defend | Survive 75 s, or defeat every enemy | Enemies hold the banner for 12 s, or everyone is down |
+| Control | Hold the ring for 15 s, with at least twice as many people in it as the enemy | Everyone is down |
+| Defend | Survive 75 s, plus a second for every 3 m the enemy has to walk, or defeat every enemy | Enemies hold the banner for 12 s, with at least twice as many people there, or everyone is down |
 | Siege | Get past the wall and hold the courtyard for 10 s. In a keep, then clear the great hall | Everyone is down |
 | Hold | Defeat every enemy, or two thirds of those who reach the great hall | Enemies hold the courtyard for 12 s while fewer than three of you are left, or everyone is down |
 | Duel | Defeat the challenger, or three in a tournament | The captain falls |
@@ -271,10 +289,16 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Map:** 15 settlements (three towns, three keeps, nine villages), eight landmarks, and open country. Click a place, a banner or the ground to march there. Time runs at four hours per second while marching and stops when you do.
 * **Marching:** 18 map units an hour on a road, less up to 28% for a large company and 12% for a load above three quarters. Riders, scouting and Orin make it faster. Open ground allows 78% of road speed, woods 55%, hills 50%, marsh 42% and the river 30%. The company picks the quickest way.
 * **Sight:** 120 units, plus 14 per scouting and 30 with Orin. Lords of other houses and raiders show only within it. The last known place of a lord fades after ten days, and taverns sell newer reports. Lords on your side are always shown.
-* **Raider bands:** 5 at first and up to 10 later, with 4 to 44 men, growing over time. They attack when they have three quarters of your numbers, and run when you have one and a half times theirs. Lords' armies clear smaller ones away.
-* **Lords:** three for each house, each with an army of up to 18 men, plus one every six days, up to 48. Every 12 days a house at war gathers its lords around the strongest one to attack together, and lords who stand together fight together. They move on most days, gather men at home, fight each other and take settlements. The towns Saltmere, Ochre Bay and Brasswell never fall to them, and lords on your side leave enemy keeps to you. A lord beaten by another usually escapes, and otherwise is held for seven days.
+* **Raider bands:** 5 at first and up to 10 later, with 4 to 60 men, growing over time. They attack when they have three quarters of your numbers, and run when you have one and a half times theirs. Lords' armies clear smaller ones away.
+* **Lords:** three for each house, each with an army of up to 18 men, plus one every five days, up to 80. Every 12 days a house at war gathers its lords around the strongest one to attack together, and lords who stand together fight together. Strong lords and armies prefer towns and keeps that they can besiege. They move on most days, gather men at home, fight each other and take settlements. The towns Saltmere, Ochre Bay and Brasswell never fall to them, and lords on your side leave enemy keeps to you. A lord beaten by another usually escapes, and otherwise is held for seven days.
+* **Battles on the map:** lords who meet fight for 10 to 24 hours. Whoever comes near can take a side, if one of them is an enemy and the other is not. A captain without a house may choose freely, for a 60 crown bounty with the other side, and earns 60 crowns by winning.
+* **Sieges on the map:** a lord with at least 60% of the defenders' numbers camps before the walls. The garrison shrinks every day. After three days at a keep or two at a town the lord storms it, if strong enough by then, and gives up after twelve. Lords of the same house ride to its relief if they have a chance. Attack the besiegers from outside, and a third of the garrison helps you. When friends besiege a place, you can use the engines they have built.
+* **All friendly lords beside you** fight in your battles. Those who find no place among the 100 come later. Losses are shared, and each lord thanks you with 2 to 6 favor.
+* **Leading an army:** a marshal or ruler opens *The army* on the Council page and calls the lords for twelve days. Friends and those who respect your renown come. They ride with you, march on a settlement or hold one, then rest for eight days. They besiege keeps, but leave the storming to you.
+* **Called to the army:** the strongest lord of your house may expect you when the house gathers. You earn 15 crowns for each day there, and lose favor if you stay away.
+* **Companions as lords:** under your own banner, give a companion land on the Holdings page, for 200 crowns. They leave the company, raise an army and vote. There can be 13 lords.
 * **Fate:** every new campaign draws a random number, so no two wars run the same way.
-* **Company size:** 16, plus 1 per 5 renown, 3 per leadership, 2 per fief and 4 for a ruler, up to 50. A company above the limit keeps its soldiers but cannot hire.
+* **Company size:** 16, plus 1 per 5 renown, 3 per leadership, 2 per fief and 4 for a ruler, up to 80. A company above the limit keeps its soldiers but cannot hire.
 * **Renown:** a win gives 4, plus 1 per five enemies and 4 more against a lord. It is halved if you fell, stayed behind, or had more than twice their numbers.
 * **League against you:** when your side holds nine settlements or all three keeps, the other houses make peace with each other, and truces cost double.
 * **Sending the company:** battles in the open can be fought without you. The button shows good, fair or poor odds. It earns 25 experience and half the renown, and usually costs more soldiers.
@@ -313,7 +337,7 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Your own garrisons:** where you rule or hold a fief, soldiers of the company can stay behind as part of the garrison, for half pay. If the place falls, survivors return.
 * **Companions' parties:** up to two companions can each lead soldiers of their own, for 40 crowns and with at least eight soldiers in the company. They guard a settlement, hunt raiders near it or ride with you, avoid stronger lords, find recruits and send home what they win. If beaten, the companion rests six days.
 * **Ruling:** marshals and rulers give orders everywhere on their side, and others only in their own fiefs. Each settlement earns its prosperity times the tax rate, or tax plus 2 in a fief. Prosperity grows by 1 every nine days, up to 4.
-    * **Buildings** take five days, one at a time in each place: market (120 crowns, prosperity up to 6), granary (90, 3 crowns a day), barracks (110, six more defenders) and, in towns and keeps, walls (150, a gate 1.3 times as strong). Garrisons grow to 11 in a village, 16 in a town and 22 in a keep.
+    * **Buildings** take five days, one at a time in each place: market (120 crowns, prosperity up to 6), granary (90, 3 crowns a day), barracks (110, six more defenders) and, in towns and keeps, walls (150, a gate 1.3 times as strong). Garrisons grow to 11 in a village, 16 in a town and 22 in a keep, and with the days to 16, 32 and 40.
     * **Reinforcing** costs 45 crowns for four men, up to eight above that number.
     * **A governor** is a companion who stays behind. They add 2 crowns a day, plus 1 per three levels, and double the growth of the garrison.
     * **Granting land** to a lord gives 25 favor and halves its income to you. Your other lords lose 3. The three towns cannot be granted.
@@ -325,7 +349,7 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Prisoners:** ransom them, or recruit one a day for 6 crowns and 3 morale, plus one per leadership.
 * **Formation:** set on the Company page. Each companion can lead one division. Troops can use their standard kit and any equipment type the captain has bought.
 * **Each day** costs wages and food. The company eats grain, fish, meat and cheese, from the largest store first. Each kind beyond the first adds 1 morale a day. Running short of food or pay loses soldiers. Rest and battles take a day.
-* **First steps:** a guide on the map suggests nine things to do, in order, and can be hidden. **Help** explains the campaign in ten topics and opens the encyclopedia, which describes settlements, lords, houses, soldiers, goods, equipment and companions.
+* **First steps:** a guide on the map suggests nine things to do, in order, and can be hidden. **Help** explains the campaign in twelve topics and opens the encyclopedia, which describes settlements, lords, houses, soldiers, goods, equipment and companions.
 * **Winning** gives crowns, renown, experience, training points and loot. Choose one to four pieces from about twice as many; the rest is sold for a fifth of its value. The pack holds 12 pieces. **Battle report** on the result screen lists who fought, fell and struck down enemies, and who is dead or wounded. **Losing**, or giving up a battle, costs 40 crowns and returns the company to a friendly settlement. If the captain falls, except when hunting raiders, they are also held for three days and lose a third of their crowns and one fine or master piece. Every third company casualty survives, plus one per level of Surgery and one with Sela. Wounded troops keep their rank, draw wages, eat and count towards the company limit. They return three days after the battle began, including the battle day. Only fit troops deploy, train or count towards forcing surrender. A small detachment can lose only soldiers it brought.
 * **Saves:** custom battle settings are in `Briarwatch-setup.json`. Campaigns have three slots, `Briarwatch-1.json` to `Briarwatch-3.json`, in Unity's persistent data folder, each with a `.bak` of the previous save. Saves from the map of nine settlements still load and gain the new villages. The game saves after every campaign action and before each battle. **Saved copies** on the page of save slots keeps six more by hand, one from before the last battle and one from every fifth day, as `Briarwatch-<slot>-<copy>.json`.
 

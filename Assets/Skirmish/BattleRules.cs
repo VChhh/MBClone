@@ -25,7 +25,7 @@ namespace Briarwatch
         Line pending=Line.Right;
         public string Mission => State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
             Goal.Control => $"Control the ring   {Progress:0} / 15 s",
-            Goal.Defend => $"Protect the banner   {Mathf.Max(0,75-Elapsed):0}s   |   Breach {Progress:0} / 12",
+            Goal.Defend => $"Protect the banner   {Mathf.Max(0,Watchtime-Elapsed):0}s   |   Breach {Progress:0} / 12",
             Goal.Siege when InHall => $"Clear the great hall   {Count(Company.Raider)+Waiting(Company.Raider)} left",
             Goal.Hold when InHall => $"Last stand in the great hall   {Count(Company.Raider)+Waiting(Company.Raider)} left",
             Goal.Siege => Field.Closed ? $"Break the gate   {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   or the old wall   {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"Secure the keep   {Progress:0} / 10",
@@ -194,7 +194,7 @@ namespace Briarwatch
                 foreach(var u in units)
                 {
                     if(u.Team!=caster.Team || !u.Present || (u.Position-caster.Position).sqrMagnitude>Grace(caster)) continue;
-                    if(art==Art.Mend) u.Heal(32+caster.Gear.focus*3);
+                    if(art==Art.Mend) u.Heal(Worn(caster,u,32+caster.Gear.focus*3));
                     else { u.Haste=7; u.Courage=100; }
                 }
                 projectiles.Burst(caster.Chest,4,art==Art.Mend?"+5BFFD8":"+F6DA6A");
@@ -233,12 +233,18 @@ namespace Briarwatch
             else if(!met) Chop(unit);
         }
 
+        // Soldiers wear each other down slowly, so that a battle lasts long enough to lead. Their healing is
+        // as slow. The captain's own blows, and blows against the captain, count in full.
+        public const float Grind=.3f;
+        public int Worn(Fighter attacker,Fighter target,float harm)=>
+            Mathf.Max(1,Mathf.RoundToInt(attacker==Player || target==Player || InHall?harm:harm*Grind));
+
         void Melee(Fighter unit,Fighter target,Zone where)
         {
             var type=unit.Cut==Line.Thrust ? Wound.Pierce : unit.Tool.wound;
             var pattern=Weaponry.Of(unit.Gear.weapon);
             int before=target.Health;
-            Damage(unit,target,Mathf.RoundToInt(Armory.Force(unit,target)*Opening(unit,target)),type,where,unit.Cut,pattern.track,trait:pattern.trait);
+            Damage(unit,target,Worn(unit,target,Armory.Force(unit,target)*Opening(unit,target)),type,where,unit.Cut,pattern.track,trait:pattern.trait);
             Aftereffect(unit,target,before-target.Health);
         }
 
@@ -310,7 +316,8 @@ namespace Briarwatch
                 float shock=14*Mathf.Min(1,8f/Mathf.Max(1,Count(target.Team)));
                 foreach(var other in units)
                     if(other.Present && other.Team==target.Team && (other.Position-target.Position).sqrMagnitude<100)
-                        other.Courage-=shock;
+                        other.Courage-=shock*Firmness(other);
+                if(target.Bearer) ColorsLost(target);
             }
             projectiles.Burst(target.Chest,.6f);
         }
@@ -331,18 +338,21 @@ namespace Briarwatch
                 rider.CollisionDelay=1;
                 if(victim.Braced && Vector3.Dot(victim.transform.forward,-d.normalized)>.35f)
                 {
-                    Damage(victim,rider,65,Wound.Pierce,Zone.Mount);
+                    Damage(victim,rider,Worn(victim,rider,65),Wound.Pierce,Zone.Mount);
                     rider.Stun(.7f);
                     if(rider==Player) rideSpeed=0;
                 }
                 else
                 {
-                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?Weaponry.Of(rider.Gear.weapon).track:-1);
+                    Damage(rider,victim,Worn(rider,victim,rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?Weaponry.Of(rider.Gear.weapon).track:-1);
                     victim.Stun(.62f,true);
                 }
                 break;
             }
         }
+
+        // How long a banner has to be protected. The enemy's march there does not count.
+        float Watchtime=>75+Mathf.Max(0,Field.Opening-16)/3;
 
         void ResolveBattle(float dt)
         {
@@ -368,16 +378,19 @@ namespace Briarwatch
                 else if(Plan.goal is not (Goal.Control or Goal.Siege)) {End(true);return;}
             }
             if(Plan.goal is Goal.Rout or Goal.Duel) return;
-            int balance=0;
+            int mine=0,theirs=0;
             foreach(var u in units)
                 if(u.Present && !u.Climbing && (u.Position-Field.Objective).sqrMagnitude<=16)
-                    balance+=u.Team==Company.Guard ? 1 : -1;
+                    if(u.Team==Company.Guard) mine++; else theirs++;
+            // A ring that both sides fight over belongs to nobody until one of them has twice as many there.
+            int balance=mine-theirs;
+            if(!Plan.Walled && Mathf.Max(mine,theirs)<2*Mathf.Min(mine,theirs)) balance=0;
             int direction=Plan.goal is Goal.Defend or Goal.Hold ? -1 : 1;
             Progress=Mathf.Clamp(Progress+Mathf.Sign(balance)*direction*(balance==0?0:dt),0,16);
             if(Plan.goal==Goal.Defend)
             {
                 if(Progress>=12) End(false);
-                else if(Elapsed>=75) End(true);
+                else if(Elapsed>=Watchtime) End(true);
             }
             else if(Plan.goal==Goal.Hold)
             {
@@ -390,6 +403,7 @@ namespace Briarwatch
         {
             Conclude(victory);
             SetPhase(victory?Phase.Won:Phase.Lost);
+            if(!Learning && Plan.goal!=Goal.Duel) Rejoice(victory?Company.Guard:Company.Raider);
         }
     }
 

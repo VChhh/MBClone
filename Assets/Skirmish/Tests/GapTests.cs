@@ -1064,13 +1064,13 @@ namespace Briarwatch.Tests
         public IEnumerator LargeHostsSendTheRestLater()
         {
             var w=Confront(48,40);
-            w.lords[4].at=3;w.lords[4].men=20;
+            w.lords[4].at=3;w.lords[4].men=75;
             game.Depart(Operation.Meet);
             int Foes()=>game.Units.Count(u=>u.Team==Company.Raider && u.Present && u.Lord<0);
-            Assert.AreEqual(50,Foes());
-            foreach(var u in game.Units.Where(u=>u.Team==Company.Raider && u.Lord<0).Take(36).ToArray()) game.Damage(game.Player,u,9999);
+            Assert.AreEqual(BattlePlan.Most,Foes());
+            foreach(var u in game.Units.Where(u=>u.Team==Company.Raider && u.Lord<0).Take(70).ToArray()) game.Damage(game.Player,u,9999);
             Tick(1);
-            Assert.AreEqual(14+18,Foes(),"The rest of the host arrives");
+            Assert.AreEqual(30+23,Foes(),"The rest of the host arrives");
             foreach(var u in game.Units.Where(u=>u.Team==Company.Raider && u.Present).ToArray()) game.Damage(game.Player,u,9999);
             Tick(2);
             Assert.AreEqual(Phase.Won,game.State);

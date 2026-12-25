@@ -10,9 +10,10 @@ namespace Briarwatch
     public sealed partial class Marches
     {
         public const int SwearAt=30, MarshalAt=60, BannerAt=100;
+        public const int MostMen=80;
         // Soldiers follow a name. Leadership, land and rank add to it.
-        public int Limit=>Mathf.Clamp(16+renown/5+craft[0]*3+Fiefs*2+(Ruler?4:0)+(Perked(Perk.Banneret)?4:0),16,50);
-        string Full=>Limit>=50?"The company is full.":$"No more than {Limit} will follow you yet. Win renown or learn leadership.";
+        public int Limit=>Mathf.Clamp(16+renown/5+craft[0]*3+Fiefs*2+(Ruler?4:0)+(Perked(Perk.Banneret)?4:0),16,MostMen);
+        string Full=>Limit>=MostMen?"The company is full.":$"No more than {Limit} will follow you yet. Win renown or learn leadership.";
 
         // Neighbors who fear one ruler stop fighting each other.
         public bool league;
@@ -71,7 +72,7 @@ namespace Briarwatch
             if(!CanSend(op)){message="You have to lead this one yourself.";return false;}
             if(!Plan(op,plan)) return false;
             plan.Validate();
-            float ours=Company()+Might(plan.friends)-Might(troops),theirs=Might(plan.enemies)*(1+.6f*plan.waves)+(plan.relief==null?0:Might(plan.relief))+plan.lords.FindAll(l=>l.foe).Count*3;
+            float ours=Company()+Might(plan.friends)-Might(troops)+(plan.support==null?0:Might(plan.support))+helpers.Count*3,theirs=Might(plan.enemies)*(1+.6f*plan.waves)+(plan.relief==null?0:Might(plan.relief))+plan.lords.FindAll(l=>l.foe).Count*3;
             ours*=.85f+Chance(400+day)*.003f;
             bool won=ours>=theirs;
             float cost=won?Mathf.Clamp(1-Mathf.Sqrt(1-Mathf.Pow(theirs/ours,2)),.04f,.8f)*.8f:.45f+.3f*Mathf.Min(1,theirs/Mathf.Max(1,ours)-1);

@@ -2,11 +2,30 @@
 
 ## Verification record
 
-Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after adding the new spells, deeper sieges and diplomacy. Of 215 tests, 207 passed and the eight optional ones were skipped. `PreviewFrontier`, `NewPagePreviews`, `SiegePreviews`, `SpellPreviews`, and `SiegeProbe` with and without `-second`, passed in separate runs. `Preview`, `ArsenalPreviews` and `CampaignFilm` were not repeated for these changes. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after closing gaps A to G. Of 235 tests, 225 passed and the ten optional ones were skipped. `WarPreviews` passed in a separate run. The other optional tests were not repeated for these changes. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+
+**Battles since gaps A to G.** The older tables below come from smaller fields and faster fights, so do not compare new results with them. All results are from 24 December, with the captain idle and healed every step, and slightly different armies or ground each time:
+
+| Battle | Your side vs enemy | Won | Average length |
+| --- | --- | --- | --- |
+| Open field | 12 vs 12 | 4 of 8 | 73 s |
+| Open field | 25 vs 25 | 12 of 14 | 91 s |
+| Open field | 50 vs 50 | 4 of 4 | 120 s |
+| Open field | 100 vs 100 | 2 of 2 | 96 s |
+| Open field, everybody charges at once | 50 vs 50 | 0 of 3 | 76 s |
+| Banner in enemy hands | 24 vs 23 | 5 of 5 | 38 s |
+| Your banner | 24 vs 26 | 0 of 5 | 61 s |
+| Your banner | 24 vs 19 | 4 of 4 | 84 s |
+| Siege | 21 vs 18 | 5 of 5 | 82 s |
+| Siege | 96 vs 65 | 2 of 2 | 115 s |
+| Keep defence | 19 vs 18 | 5 of 5 | 90 s |
+| Keep defence | 82 vs 97 | 0 of 2 | 79 s |
+
+A step of the rules took 3.0 ms on average with 200 people on the field, and 6.3 ms in the slowest twentieth of the steps. Pictures are not included.
 
 The automated checks use temporary save slots and a process-specific preferences profile.
 
-Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering.
+Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering. Measured again on 2026-12-24 after `aa86c48`, with a temporary test: 0.98 ms for 50 a side, 1.98 for 100, 3.50 for 150 and 5.33 for 200 in the open, and 1.64 ms for 50 and 5.09 for 100 in a siege. These are averages over 30 s, while people fall. Drawing one 1920 x 1080 picture took 7 to 14 ms in the same test.
 
 `SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24, with the great hall, stones and the old wall:
 
@@ -170,10 +189,15 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | SoldiersFaceWhereTheCaptainLooks, CommandCanBeHandedOverAndTakenBack, ADivisionThatHoldsDefendsItsGround | Facing, handing over command and taking it back, and holding a place. |
 | ACampInTheOpenHasStakesAndGaps, StakesShelterTheDefendersAndHurtHorses | The camp costs timber, its stakes protect the defenders and hurt horses. |
 | FightingAndCastingTrainTheCaptain, SkillsGrowWithUseUpToALimit, EffortIsSavedAndOldSavesStartAtZero, SavedKeysDoNotCollideWithNewControls | Skills grow with use, with a limit for each battle. Old key settings still load. |
-| SorceryTests.cs | Ward, Lightning, Icewall, Blink and Summon do what they say, and refuse to be wasted. The ritual needs enough casters, hits soldiers and engines, and can be broken. The last frost mage closes in. |
+| SorceryTests.cs | Ward, Lightning, Icewall, Blink and Summon do what they say, and refuse to be wasted. The ritual needs enough casters, hits soldiers and engines, and can be broken. The last mages close in. |
 | BreachTests.cs (eight checks) | The old wall falls and opens a way in. Engines can be destroyed. Stones hurt attackers below. The last fight moves into the great hall, for either side, and ends. Towns have no hall. |
 | EnvoyTests (nine checks) | Regard, gifts, trade pacts, alliances and calls, votes, persuasion, overruling, broken promises, and old saves. |
 | SpellPreviews | Optional graphics test. Each new spell and the ritual. |
+| WarTests (twelve checks) | Lords fight for hours. The player takes a side, breaks a siege and pays for a wrong step. Lords ride to a relief. Armies are called, sent and dismissed. Companions become lords. Every friendly lord fights, and losses are shared. Saves keep all of it. |
+| FieldsGrowWithTheArmies, AHundredASideAreDeployed, HighGroundHelpsArchers | The field fits the armies, 100 a side stand on it, and hills rise above it. |
+| SoldiersCarryBannersAndCheer, SoldiersWearEachOtherDownSlowly | Banners, war cries and cheering, and damage between soldiers. |
+| TheWarOnTheMapCanBeShownInAnotherLanguage | Every new page of the war on the map is translated. |
+| WarPreviews | Optional graphics test. The new campaign pages, and 100 a side on two maps. |
 | ArsenalPreviews | Optional graphics test. All weapons, the Arms page, the captain's new movements, first person, orders and a camp. |
 | CampaignFilm | Optional. Records a 40 second film, `Logs/Previews/campaign-battle.mp4`, of an ambush on the campaign map and the battle that follows. Needs `-battlePreviews`. |
 | SiegeProbe | Optional balance report. Pass `-siegeProbe`, with or without `-second`, and look for `##` lines in the log. |
@@ -228,4 +252,7 @@ $run.ExitCode
 32. Cast each new spell in a battle. Hold a ritual with three mages, then attack enemy mages who hold one. Note whether a Comet feels too strong.
 33. Storm a keep: open the old wall with the mangonel, lose or destroy an engine, and clear the great hall. Then defend a keep and throw stones from the wall.
 34. As a vassal, ask the council for a law and for peace, and persuade a lord. Sign a trade pact and an alliance, and answer a call to war. As a ruler, overrule the council. Note whether the lords' votes make sense.
-35. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+35. Fight 100 against 100 in the open. Note whether the walk to the enemy feels too long, whether half a minute without orders is enough to lose, and whether the game stays smooth.
+36. Ride to a battle between two lords and take a side. Break a siege from outside. As marshal, call the lords, send them to a keep and storm it together.
+37. Raise your own banner and give a companion land. Note whether the new lord is useful.
+38. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

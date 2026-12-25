@@ -79,7 +79,7 @@ namespace Briarwatch.Tests
             var plan=BattlePlan.Recall();
             Assert.AreEqual(Goal.Rout,plan.goal);
             Assert.AreEqual(4,plan.formation.Length);
-            Assert.LessOrEqual(plan.friends.Total,49);
+            Assert.LessOrEqual(plan.friends.Total,BattlePlan.Most-1);
             File.WriteAllText(file,"not json");
             Assert.IsNull(BattlePlan.Recall());
         }

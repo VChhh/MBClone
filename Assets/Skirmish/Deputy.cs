@@ -62,6 +62,17 @@ namespace Briarwatch
             cues.Play("Horn",.3f);
         }
         void TakeBack()=>Delegated=false;
+        // On a large field a company that simply runs forward arrives in pieces. Until the captain gives
+        // a first order, the sergeants keep it together.
+        const int LedFrom=8;
+        void StandReady()
+        {
+            if(!Field.Open || Plan.goal!=Goal.Rout || Plan.deploy || Plan.camp || Count(Company.Guard)<=LedFrom) return;
+            Delegated=true;
+            adviceTimer=adviceTime=0;
+            Advise(Stance.Press);
+            Announce("Your sergeants lead until you give an order");
+        }
 
         void Advise(Stance next)
         {
@@ -80,15 +91,13 @@ namespace Briarwatch
             if(!Middle(Company.Guard,out var us,out int friends) || !Middle(Company.Raider,out var them,out int foes)) return;
             var ahead=Vector3.ProjectOnPlane(them-us,Vector3.up);
             ahead=ahead.sqrMagnitude<1?Vector3.forward:ahead.normalized;
-            float gap=float.PositiveInfinity;
+            float gap=Gap(Company.Guard),march=Mathf.Max(0,Field.Opening-16);
             int shooters=0;
             foreach(var a in units)
             {
                 if(!a.Present || a.Team!=Company.Guard || a==Player) continue;
                 if(a.Loaded) shooters++;
-                foreach(var b in units) if(b.Present && b.Team==Company.Raider) gap=Mathf.Min(gap,(a.Position-b.Position).sqrMagnitude);
             }
-            gap=Mathf.Sqrt(gap);
             if(Plan.goal is Goal.Rout or Goal.Defend)
             {
                 bool outshoot=shooters*3>=friends && !(Commanded && Stance==Stance.Hold);
@@ -98,8 +107,8 @@ namespace Briarwatch
                         if(adviceTime<1 && gap>14) Advise(outshoot || Plan.camp?Stance.Hold:Stance.Line);
                         else if(!rallied && friends<foes*.6f && gap<9){rallied=true;Advise(Stance.Regroup);Announce("Close ranks");}
                         break;
-                    case Stance.Line: if(gap<12 || adviceTime>20) Advise(Stance.Press); break;
-                    case Stance.Hold: if(gap<8 || adviceTime>(Plan.camp?45:18)) Advise(Stance.Press); break;
+                    case Stance.Line: if(gap<12 || adviceTime>20+march*.5f) Advise(Stance.Press); break;
+                    case Stance.Hold: if(gap<8 || adviceTime>(Plan.camp?45:18)+march*.5f) Advise(Stance.Press); break;
                     case Stance.Regroup: if(adviceTime>7) Advise(Stance.Press); break;
                 }
             }

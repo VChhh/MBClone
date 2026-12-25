@@ -233,7 +233,7 @@ namespace Briarwatch.Tests
             ChooseFloat();
             Skirmishers(new Roster(0,0),new Roster(1,0));
             var me=game.Player;
-            Foe().Teleport(me.Position+Vector3.forward*45,0);
+            Foe().Teleport(me.Position+Vector3.forward*45,0);Foe().Stun(99);
             Assert.AreEqual(Art.Float,game.Spell);
             float ground=me.Position.y;
             int health=me.Health;

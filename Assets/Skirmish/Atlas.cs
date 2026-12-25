@@ -149,7 +149,7 @@ namespace Briarwatch
             if(prisoner>=0){message="First decide what to do with "+lords[prisoner].name+".";return true;}
             return false;
         }
-        public void Stop(){route.Clear();toSite=toLord=toBand=toMark=toFolk=-1;}
+        public void Stop(){route.Clear();toSite=toLord=toBand=toMark=toFolk=-1;toStrife=false;}
         bool Leave(Vector2 goal)
         {
             if(Halted()) return false;
@@ -256,6 +256,7 @@ namespace Briarwatch
             Pass(hours);
             if(!there || Barred) return;
             if(mark>=0 && afield){greet=MarkBase+mark;message=Marks[mark].name+".";}
+            else if(toStrife) message=Nearby!=null?"You reached the battle.":SiegeOf(here)!=null?"The besiegers' camp lies before you.":"The fighting here is over.";
             else if(site<0 && toLord<0 && toBand<0 && toFolk<0) message="You halted in open country.";
             Stop();
         }
@@ -294,6 +295,7 @@ namespace Briarwatch
             Roam(hours);
             Watch();
             hour+=hours;
+            Rage();
             if(hour>=24)
             {
                 hour-=24;
@@ -309,7 +311,7 @@ namespace Briarwatch
             for(int i=0;i<lords.Length;i++)
             {
                 var l=lords[i];
-                if(l.held>0 || l.men<=0 || (l.At-Spot).sqrMagnitude>Touch*Touch) continue;
+                if(l.held>0 || l.men<=0 || (l.At-Spot).sqrMagnitude>Touch*Touch || FightOf(i)!=null) continue;
                 if(i==toLord)
                 {
                     Stop();
@@ -349,8 +351,8 @@ namespace Briarwatch
                 if(l.held>0) continue;
                 if(l.follow>0){l.At=Spot+new Vector2(14+i*3,-12);continue;}
                 float gap=(l.At-Spot).magnitude;
-                bool hunts=afield && day>=quietUntil && gap<85 && Enemy(i) && Dares(i,Force(i));
-                var goal=hunts?Spot:Map[l.at];
+                bool hunts=afield && FightOf(i)==null && day>=quietUntil && gap<85 && Enemy(i) && Dares(i,Force(i));
+                var goal=hunts?Spot:Post(i);
                 float speed=hunts?15*Ease(LandAt(l.At)):Vector2.Distance(l.At,goal)/rest;
                 l.At=Vector2.MoveTowards(l.At,goal,speed*hours);
             }
@@ -401,7 +403,7 @@ namespace Briarwatch
             for(int i=bands.Count-1;i>=0;i--)
             {
                 if(i==raid) continue;
-                if(day%4==0 && bands[i].men<44) bands[i].men++;
+                if(day%4==0 && bands[i].men<60) bands[i].men++;
                 foreach(var l in lords)
                     if(l.held==0 && l.men>bands[i].men && (l.At-bands[i].At).sqrMagnitude<30*30)
                     {
@@ -415,7 +417,7 @@ namespace Briarwatch
         {
             var den=dens[Chance(700+salt*11+bands.Count)%dens.Length];
             if((den-Spot).magnitude<Sight+20) return;
-            var b=new Band{At=den,men=Mathf.Clamp(4+level+day/6+Chance(800+salt)%9-4,4,44)};
+            var b=new Band{At=den,men=Mathf.Clamp(4+level+day/6+Chance(800+salt)%9-4,4,60)};
             Wander(b,salt+bands.Count);
             bands.Add(b);
         }

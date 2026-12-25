@@ -32,6 +32,7 @@ namespace Briarwatch
 
         public void Prepare(BattlePlan plan)
         {
+            Layout(plan);
             SetClimate(plan.region,plan.hour,plan.weather==Weather.Snow);
             Objective=Point(0,plan.Walled ? 13 : plan.goal==Goal.Defend ? -10 : 0);
             if(plan.camp) Entrench();
@@ -56,6 +57,20 @@ namespace Briarwatch
                     for (float dx=-width*.5f+.6f;dx<width*.5f;dx+=1.8f)
                         m.Part(null,Steel,center+new Vector3(dx,height*.5f,0),new(.95f,1.2f,depth));
             }
+            void House(float x,float z)
+            {
+                Wall(x,z,4.6f,4,2.6f,paint:"B79C78");
+                var roof=Point(x,z)+Vector3.up*2.6f;
+                for(int side=-1;side<=1;side+=2) m.Part(null,side<0?"7A4A33":"8A5539",roof+new Vector3(0,.7f,side*1.15f),new(5.2f,.16f,2.9f),'b',side*32);
+                m.Part(null,Wood,Point(x,z)+new Vector3(0,.95f,-2.02f),new(.95f,1.9f,.08f));
+                foreach(float dx in new[]{-1.5f,1.5f}) m.Part(null,plan.hour==Hour.Night?"+FFC766":Ink,Point(x,z)+new Vector3(dx,1.5f,-2.02f),new(.6f,.6f,.08f));
+            }
+            void Fruit(float x,float z,int k)
+            {
+                Wall(x,z,.85f,.85f,3.1f);
+                m.Part(null,k%2==0?"747F32":"C77A35",Point(x,z)+Vector3.up*4,new(4.3f,3.8f,4.3f),'g');
+            }
+            if(Open) Furnish(plan,(x,z,width,depth,height,paint)=>Wall(x,z,width,depth,height,paint:paint),House,Fruit);
             if (plan.region==Region.Quarry)
             {
                 for(int i=-1;i<=1;i+=2)
@@ -68,21 +83,13 @@ namespace Briarwatch
             if (plan.region==Region.Ford) Flood(plan.Walled?-7:0);
             if (plan.region==Region.Hamlet)
                 foreach(var (x,z) in plan.town?new[]{(-15f,-9f),(17f,-10f),(-19f,14f),(19f,14f),(-11f,21f),(11f,21f)}:plan.Walled?new[]{(-15f,-9f),(17f,-10f)}:new[]{(-9f,3f),(9f,-3f),(-17f,-6f),(17f,6f),(-15f,12f),(15f,-13f)})
-                {
-                    Wall(x,z,4.6f,4,2.6f,paint:"B79C78");
-                    var roof=Point(x,z)+Vector3.up*2.6f;
-                    for(int side=-1;side<=1;side+=2) m.Part(null,side<0?"7A4A33":"8A5539",roof+new Vector3(0,.7f,side*1.15f),new(5.2f,.16f,2.9f),'b',side*32);
-                    m.Part(null,Wood,Point(x,z)+new Vector3(0,.95f,-2.02f),new(.95f,1.9f,.08f));
-                    foreach(float dx in new[]{-1.5f,1.5f}) m.Part(null,plan.hour==Hour.Night?"+FFC766":Ink,Point(x,z)+new Vector3(dx,1.5f,-2.02f),new(.6f,.6f,.08f));
-                }
+                    House(x,z);
             if (plan.region==Region.Orchard)
             {
                 for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++)
                 {
                     if(i==0 || j==1) continue;
-                    float x=6*i+Mathf.Sign(i)*4,z=j*6;
-                    Wall(x,z,.85f,.85f,3.1f);
-                    m.Part(null,(i+j)%2==0?"747F32":"C77A35",Point(x,z)+Vector3.up*4,new(4.3f,3.8f,4.3f),'g');
+                    Fruit(6*i+Mathf.Sign(i)*4,j*6,i+j);
                 }
             }
             if (plan.Walled)
@@ -122,11 +129,15 @@ namespace Briarwatch
                 transform=Matrix4x4.Translate(p), area=area
             });
             float level=indoors?floorLevel:Center.y;
-            Box(new Vector3(Center.x,level-.5f,Center.z),new(60,1,60),0);
+            float wide=2*bound+2,deep=wide+apron;
+            var middle=new Vector3(Center.x,level,Center.z-apron*.5f);
+            Box(middle+Vector3.down*.5f,new(wide,1,deep),0);
             foreach(var wall in walls)
                 Box(new Vector3(wall.center.x,level+1,wall.center.z),new(wall.size.x,4,wall.size.z),1);
-            data=NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0),inputs,
-                new Bounds(new Vector3(Center.x,level,Center.z),new Vector3(62,16,62)),Vector3.zero,Quaternion.identity);
+            var settings=NavMesh.GetSettingsByIndex(0);
+            // Open country has no narrow doors, so a coarser mesh is good enough there.
+            if(Open){settings.overrideVoxelSize=true;settings.voxelSize=.3f;}
+            data=NavMeshBuilder.BuildNavMeshData(settings,inputs,new Bounds(middle,new Vector3(wide+2,16,deep+2)),Vector3.zero,Quaternion.identity);
             if(data) nav=NavMesh.AddNavMeshData(data);
         }
 
@@ -149,8 +160,10 @@ namespace Briarwatch
         public Vector3 NextCorner(Vector3 start,Vector3 end,NavMeshPath path)
         {
             if (!nav.valid || !Blocked(start+Vector3.up*.5f,end+Vector3.up*.5f,.6f)) return end;
-            if(!NavMesh.SamplePosition(start,out var a,3,NavMesh.AllAreas) ||
-               !NavMesh.SamplePosition(end,out var b,4,NavMesh.AllAreas)) return end;
+            // The mesh is flat. Hills only exist in the ground below it.
+            Vector3 Flat(Vector3 p){if(Open) p.y=Center.y;return p;}
+            if(!NavMesh.SamplePosition(Flat(start),out var a,3,NavMesh.AllAreas) ||
+               !NavMesh.SamplePosition(Flat(end),out var b,4,NavMesh.AllAreas)) return end;
             if(!NavMesh.CalculatePath(a.position,b.position,NavMesh.AllAreas,path)) return end;
             var points=path.corners;
             for(int i=1;i<points.Length;i++)

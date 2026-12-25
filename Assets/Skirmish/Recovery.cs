@@ -40,7 +40,7 @@ namespace Briarwatch
         bool InfirmaryValid()
         {
             wounded??=new();
-            return Size<=50 && wounded.TrueForAll(p=>p!=null && (uint)p.kind<4 && (uint)p.tier<3 &&
+            return Size<=MostMen && wounded.TrueForAll(p=>p!=null && (uint)p.kind<4 && (uint)p.tier<3 &&
                 p.returns>day && p.returns-day<=3);
         }
 

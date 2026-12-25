@@ -19,8 +19,9 @@ namespace Briarwatch
         void Deploy(Company team,Roster roster)
         {
             var slots=new int[5];
+            int first=units.Count;
             bool ally=team==Company.Guard;
-            if(ally && Plan.deploy && Plan.goal!=Goal.Hold)
+            if(ally && Plan.deploy && Plan.goal!=Goal.Hold && Elapsed<=0)
                 foreach(var template in Plan.formation)
                 {
                     var directive=Orders(template.group);
@@ -28,20 +29,21 @@ namespace Briarwatch
                     directive.Shape=template.rank;
                     directive.Point=template.Origin(Field);
                 }
-            int span=Mathf.Min(10,roster.Total);
+            // Larger armies stand wider rather than deeper.
+            int span=Mathf.Min(roster.Total,Plan.Walled?roster.Total>50?14:10:Mathf.Clamp(roster.Total/4,10,24));
             for(int i=0;i<roster.Total;i++)
             {
                 Role role=roster.At(i);
                 int row=i/span;
                 int width=Mathf.Min(span,roster.Total-row*span);
                 float x=(i%span-(width-1)*.5f)*(span>6 ? 2.3f : 3.1f);
-                float z=8+row*2.1f;
                 // Defenders of a keep start inside it, and its attackers outside.
                 bool south=Plan.goal==Goal.Hold?!ally:ally;
+                float front=south?Field.South:Field.North,z=front+row*2.1f;
                 int tier=roster.TierAt(i);
                 if(role==Role.Archer || role==Role.Mage) z+=3.6f;
                 if(role==Role.Cavalry) x+=(i%span>=width*.5f ? 4 : -4);
-                if(ally && Mathf.Abs(x)<1.35f && Mathf.Abs(z-12)<2) x-=1.75f;
+                if(ally && Mathf.Abs(x)<1.35f && Mathf.Abs(z-front-4)<2) x-=1.75f;
                 if(Plan.Walled && team!=Stormers && role==Role.Archer && Field.Closed && perches<RampartSpots)
                 {
                     // Skip the stretch above each ladder.
@@ -71,6 +73,7 @@ namespace Briarwatch
                 if(!ally && Plan.difficulty==Temper.Elite) u.Train(15);
                 if(ally) groups[(int)u.Division]++;
             }
+            RaiseColors(team,first);
             if(!ally) RaiseWarlord(slots);
         }
 
@@ -81,7 +84,7 @@ namespace Briarwatch
             {
                 var (id,hero)=Plan.heroes[i];
                 float side=(i%2==0?-1:1)*(2.6f+i/2*1.8f);
-                var at=ClearSpawn(Field.Point(side,Plan.goal==Goal.Hold?10:-11));
+                var at=ClearSpawn(Field.Point(side,Plan.goal==Goal.Hold?Field.North+2:-3-Field.South));
                 var u=Spawn(Company.Guard,Hero.Job(id),at.x-Field.Center.x,at.z-Field.Center.z,hero.gear);
                 if(hero.rides && !Plan.Walled){u.Ride=new Steed(models,u.Position,hero.gear.breed,hero.gear.breedGrade);u.Mount(true);}
                 u.Train(25+10*hero.level);
@@ -146,6 +149,7 @@ namespace Briarwatch
                     unit.Brain.Think=unit.Brain.Repath=0;
             Announce(group+"   /   "+instruction+(Orders(group).Priority==Group.All?"":"   /   "+target));
             cues.Play("Horn",.3f);
+            if(instruction==Order.Charge) Shout(Company.Guard);
         }
 
         void UpdateCommand(float dt)
@@ -255,7 +259,7 @@ namespace Briarwatch
             }
             if(!InHall && (ai.Fleeing || led && order.Order==Order.Retreat))
             {
-                var exit=Field.Point(0,allied!=(Plan.goal==Goal.Hold)?-28:28);
+                var exit=Field.Exit(u.Position,allied!=(Plan.goal==Goal.Hold));
                 if((exit-u.Position).sqrMagnitude<6) {u.Rout();return;}
                 var escape=ai.Travel(u,this,exit,5,"Flee");
                 u.Move(escape,escape,dt,Field);return;
@@ -271,8 +275,8 @@ namespace Briarwatch
             bool ordered=false;
             bool behindWall=enemy && Field.Blocked(u.Chest,enemy.Chest);
             bool guardGate=Field.Closed && !storming && behindWall;
-            // When only a few are left on both sides, a mage who knows nothing but frost has to close in, or nobody ever wins.
-            bool shouldShoot=(u.Loaded || u.Job==Role.Mage && u.Gear.field.Offensive && (u.Gear.field.Deadly || Count(u.Team)>3 || enemy && Count(enemy.Team)>3)) &&
+            // When only a few are left on both sides, the mages close in as well, or it takes minutes until somebody wins.
+            bool shouldShoot=(u.Loaded || u.Job==Role.Mage && u.Gear.field.Offensive && (Count(u.Team)>3 || enemy && Count(enemy.Team)>3)) &&
                 distance>3.1f && !holdFire && !behindWall;
             if(u.Swing<=0)
             {
@@ -330,8 +334,9 @@ namespace Briarwatch
                 intent="Envelop";
             }
             if(!holdFire && SoldierSpell(u,enemy,behindWall,distance) && ai.Charging>0)return;
-            float range=shouldShoot?Mathf.Min(19,Sight):u.Reach*.76f;
-            float speed=u.Mounted?9+u.Gear.riding*.67f:ordered?3.9f:2.7f;
+            float range=shouldShoot?Bowshot(u,enemy):u.Reach*.76f;
+            // Soldiers hurry over open ground and slow down before they meet the enemy.
+            float speed=u.Mounted?9+u.Gear.riding*.67f:ordered || Field.Open && distance>16?3.9f:2.7f;
             float remain=Vector3.Distance(destination,u.Position);
             bool move=ordered?remain>.85f:behindWall || distance>range;
             Vector3 v=move ? ai.Travel(u,this,Field.Clamp(destination),speed,intent):Vector3.zero;
@@ -367,7 +372,7 @@ namespace Briarwatch
             {
                 if(u.Shots<=0)return;
                 u.Shots--;
-                projectiles.Launch(u,enemy.Chest+enemy.Motion*(distance/40),false);
+                projectiles.Launch(u,enemy.Chest+enemy.Motion*(distance/40)+Stray(u,distance),false);
                 cues.Play("Bow",u.Position,.35f);
                 u.Shoot(Weaponry.Of(u.Gear.ranged).rest);
             }
@@ -378,6 +383,28 @@ namespace Briarwatch
                 u.LowStrike=enemy.Mounted;
                 u.StartSwing(skilled && ai.StrikeIndex%4==0,side);
             }
+        }
+
+        // How far a soldier shoots. High ground adds to it, and shooting uphill takes away.
+        float Bowshot(Fighter u,Fighter enemy)
+        {
+            // Spells do not carry as far as arrows.
+            if(!Field.Open || !u.Loaded) return Mathf.Min(19,Sight);
+            return Mathf.Min(27+(enemy?Mathf.Clamp((u.Position.y-enemy.Position.y)*2,-5,9):0),Sight);
+        }
+        // Long shots land around their mark rather than on it.
+        static Vector3 Stray(Fighter u,float distance)
+        {
+            float wide=Mathf.Max(0,distance-15)*.06f,turn=u.Shots*2.4f+u.Slot;
+            return new Vector3(Mathf.Sin(turn),Mathf.Cos(turn*1.7f)*.4f,Mathf.Cos(turn))*wide;
+        }
+        // Enemies that somebody on the player's side can see. In fog and at night an army has to look for the other.
+        public bool Spotted(Fighter enemy)
+        {
+            if(!Field.Open) return true;
+            float far=Sight*Sight*1.7f;
+            foreach(var u in units) if(u.Present && u.Team==Company.Guard && (u.Position-enemy.Position).sqrMagnitude<far) return true;
+            return false;
         }
 
         // Choose a pike for a charge and a shield-compatible arm for close foot combat.

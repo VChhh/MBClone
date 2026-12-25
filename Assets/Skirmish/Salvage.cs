@@ -52,7 +52,7 @@ namespace Briarwatch
         // An arrow of the captain's that hit nobody can be used again.
         public void Spent(Vector3 at)
         {
-            if(Plan.goal!=Goal.Duel && (at-Field.Center).sqrMagnitude<Battlefield.Radius*Battlefield.Radius) Leave(new Drop{Arrows=1},at);
+            if(Plan.goal!=Goal.Duel && (at-Field.Clamp(at)).sqrMagnitude<4) Leave(new Drop{Arrows=1},at);
         }
 
         void Gather()

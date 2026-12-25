@@ -267,11 +267,12 @@ namespace Briarwatch
             pack??=new();news??=new();
             pack.RemoveAll(i=>i==null || !i.Valid);
             HaulValid();
-            if(lords?.Length!=9 || Array.Exists(lords,l=>l==null || (uint)l.at>=Sites || (uint)l.house>3) || pacts?.Length!=3 || fief?.Length!=Sites || swords?.Length!=Sites ||
+            if(lords?.Length is not (>=9 and <=MostLords) || Array.Exists(lords,l=>l==null || (uint)l.at>=Sites || (uint)l.house>3) || pacts?.Length!=3 || fief?.Length!=Sites || swords?.Length!=Sites ||
                craft?.Length!=4 || bounty?.Length!=4 || heroes?.Length!=4 || Array.Exists(heroes,h=>h?.gear==null)) return false;
-            foe=foe is >=0 and <9?foe:-1;prisoner=prisoner is >=0 and <9?prisoner:-1;spouse=spouse is >=0 and <9?spouse:-1;
+            foe=(uint)foe<lords.Length?foe:-1;prisoner=(uint)prisoner<lords.Length?prisoner:-1;spouse=(uint)spouse<lords.Length?spouse:-1;
+            foreach(var l in lords) if(l.hero is <0 or >4) l.hero=0;
             if(!gear.field.Valid || Array.Exists(heroes,h=>!h.gear.field.Valid))return false;
-            troops.Resize(49);gear.Check();
+            troops.Resize(MostMen-1);gear.Check();
             foreach(var h in heroes) h.gear.Check();
             return (uint)side<=3;
         }

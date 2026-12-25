@@ -36,7 +36,6 @@ namespace Briarwatch
         public bool Has(Art art)=>casting && (opening==art || reserve==art);
         public bool Offensive=>casting && (Attack(opening) || Attack(reserve));
         // Frost slows, but hardly hurts anyone in armor.
-        public bool Deadly=>casting && (Attack(opening) && opening!=Art.Rime || Attack(reserve) && reserve!=Art.Rime);
         public static bool Attack(Art art)=>art is Art.Ember or Art.Rime or Art.Starbolt or Art.Lightning;
         public Art Other(Art art)=>art==opening?reserve:opening;
         public bool Valid
@@ -58,7 +57,7 @@ namespace Briarwatch
             bool captain=role==Role.Captain, archer=role==Role.Archer, mage=role==Role.Mage;
             var kit=new FieldKit {
                 chosen=true,casting=captain || mage,
-                opening=mage?Art.Rime:first,reserve=first==Art.Mend?Art.Ember:Art.Mend
+                opening=first,reserve=first==Art.Mend?Art.Ember:Art.Mend
             };
             if(captain || archer){kit.second=Carry.Launcher;kit.third=Carry.Ammunition;}
             if(captain || role is Role.Infantry or Role.Cavalry)kit.fourth=Carry.Shield;

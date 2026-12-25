@@ -19,7 +19,8 @@ namespace Briarwatch
             int columns=Shape switch {
                 Rank.Column => Mathf.Min(2,count),
                 Rank.Square => Mathf.CeilToInt(Mathf.Sqrt(count)),
-                _ => Mathf.Min(count,10)
+                // Large divisions stand wider, four ranks deep at most.
+                _ => Mathf.Min(count,Mathf.Clamp(Mathf.CeilToInt(count*.25f),10,24))
             };
             columns=Mathf.Max(1,columns);
             int row=i/columns;

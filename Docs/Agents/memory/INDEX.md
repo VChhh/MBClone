@@ -9,6 +9,8 @@ One line per entry. How to add one: [../README.md](../README.md).
 - [Shared hit bounds](shared-hit-bounds.md): projectiles use hand-built bounds; keep them in step with fighter size
 - [Obstacle navigation](obstacle-navigation.md): add obstacles through Battlefield.Prepare; ask `Field.Closed`, not the gate, whether a wall keeps people out
 - [Siege balance](siege-balance.md): what made sieges one-sided, and how to measure changes
+- [Battle pace](battle-pace.md): why even battles were lost on large fields, and what slow fights break
+- [War on the map](war-on-the-map.md): how lasting battles and sieges are stored, and what to check when lords move
 - [Holding soldiers](holding-soldiers.md): why Hold and the fortified camp first made battles worse, and the rules that fixed it
 - [Battle film](battle-film.md): how to record a video of a campaign battle, and why it can fail after a balance change
 - [Campaign allegiance](campaign-allegiance.md): the player may leave Tide; use `Marches.side` and `Change`, and give new save fields defaults

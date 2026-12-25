@@ -34,7 +34,8 @@ namespace Briarwatch
         public bool Rules(int site)=>places[site].owner==side && (Ruler || fief[site]);
         public bool Built(int site,Works w)=>(works[site]&(int)w)!=0;
         // Garrison the settlement grows to by itself, and the most it can hold.
-        public int Quarters(int site)=>(places[site].type switch {SiteType.Village=>11,SiteType.Town=>16,_=>22})+
+        // Walls are manned more heavily the longer the war goes on.
+        public int Quarters(int site)=>(places[site].type switch {SiteType.Village=>11+Mathf.Min(5,day/40),SiteType.Town=>16+Mathf.Min(16,day/12),_=>22+Mathf.Min(18,day/12)})+
             (Built(site,Works.Barracks)?6:0)+(law==Law.Levy && places[site].owner==side?4:0);
         public int Wealth(int site)=>Built(site,Works.Market)?6:4;
 

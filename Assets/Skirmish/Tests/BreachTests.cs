@@ -69,16 +69,13 @@ namespace Briarwatch.Tests
         [UnityTest]
         public IEnumerator EnginesCanBeDestroyed()
         {
-            Siege(Goal.Siege,new Roster(16,6),new Roster(8,4));
+            Siege(Goal.Siege,new Roster(16,6),new Roster(8,4),p=>p.gate=1.6f);
             var foe=game.Units.First(u=>u.Team==Company.Raider);
             int health=game.Ram.Health;
             game.Wreck(game.Ram.Position,1,100,Company.Guard);
             Assert.AreEqual(health,game.Ram.Health,"Nobody breaks their own engine");
             game.Wreck(game.Ram.Position,1,100,Company.Raider);
             Assert.AreEqual(health-100,game.Ram.Health);
-            game.Wreck(game.Ram.Position,1,9999,Company.Raider);
-            Assert.IsNull(game.Ram);
-            Assert.AreEqual("The ram is destroyed",game.Notice);
             game.Wreck(game.Scorpion.Position,1,9999,Company.Guard);
             Assert.IsNull(game.Scorpion);
             foreach(var u in game.Units.Where(u=>u.Team==Company.Raider)) u.Train(3000);
@@ -91,6 +88,9 @@ namespace Briarwatch.Tests
             Assert.IsNull(game.Tower);
             Assert.AreEqual(2,game.Field.Ladders.Count);
             Assert.IsTrue(top.All(u=>!u.Perched && u.Position.y<game.Field.Ground(u.Position).y+1),"They fall with it");
+            game.Wreck(game.Ram.Position,1,9999,Company.Raider);
+            Assert.IsNull(game.Ram);
+            Assert.AreEqual("The ram is destroyed",game.Notice);
             for(int i=0;i<20 && game.Playing;i++){Tick(30);game.Player.Heal(200);}
             yield return null;
         }

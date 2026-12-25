@@ -473,7 +473,7 @@ namespace Briarwatch.Tests
             w.craft[0]=2;
             Assert.Greater(w.Limit,before);
             w.renown=500;
-            Assert.AreEqual(50,w.Limit);
+            Assert.AreEqual(Marches.MostMen,w.Limit);
         }
 
         [Test]

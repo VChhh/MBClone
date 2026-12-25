@@ -165,7 +165,46 @@ def music():
     save("Music/Battle", battle.x, .85)
 
 
+# Many people shouting at once. Every voice is a buzz of harmonics, shaped by the vowel it holds.
+def crowd(seconds, people, vowels, contour, seed):
+    dice = np.random.default_rng(seed)
+    x = t(seconds)
+    total = np.zeros(len(x))
+    for _ in range(people):
+        base = dice.uniform(105, 215)
+        start = dice.uniform(0, .13)
+        y = np.clip(x - start, 0, None)
+        part = np.clip(y / (seconds - .13), 0, 1)
+        shake = 1 + .012 * np.sin(2 * np.pi * dice.uniform(4.5, 7) * y + dice.uniform(0, 6))
+        f = base * np.interp(part, *contour["pitch"]) * shake
+        phase = 2 * np.pi * np.cumsum(f) / RATE
+        voice = np.zeros(len(x))
+        low, high = vowels[0], vowels[-1]
+        for k in range(1, 22):
+            at = f * k
+            gain = 0
+            for a, b, width, weight in ((low[0], high[0], 130, 1), (low[1], high[1], 170, .6), (low[2], high[2], 260, .3)):
+                gain = gain + weight * np.exp(-((at - (a + (b - a) * part)) / width) ** 2)
+            voice += np.sin(phase * k + dice.uniform(0, 6)) * (gain + .03) / k ** .35
+        rough = lowpass(dice.uniform(-1, 1, len(x)), 1900) * .5
+        total += (voice + rough) * np.interp(part, *contour["loud"]) * (x >= start) * dice.uniform(.6, 1)
+    return highpass(total, 140)
+
+
+def voices():
+    ah, oh, ay = (760, 1180, 2550), (480, 860, 2450), (560, 1750, 2500)
+    save("Sounds/WarCry", crowd(1.7, 16, (oh, ah), {
+        "pitch": ([0, .25, .8, 1], [.85, 1.3, 1.22, .8]), "loud": ([0, .12, .7, 1], [0, 1, .85, 0])}, 77), .8)
+    hail = crowd(.95, 18, (ay, ah), {"pitch": ([0, .3, 1], [1.1, 1.5, 1.05]), "loud": ([0, .1, .55, 1], [0, 1, .8, 0])}, 78)
+    three = np.zeros(int(RATE * 3.4))
+    for i, at in enumerate((0, 1.1, 2.2)):
+        s = int(at * RATE)
+        three[s:s + len(hail)] += hail * (.85 + .1 * i)
+    save("Sounds/Cheer", three, .8)
+
+
 if __name__ == "__main__":
     effects()
     music()
+    voices()
     for f in sorted(OUT.glob("*/*.wav")): print(f, f"{f.stat().st_size / 1024:.0f} KB")

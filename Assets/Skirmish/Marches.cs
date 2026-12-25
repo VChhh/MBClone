@@ -185,6 +185,7 @@ namespace Briarwatch
         public void Companion(int id)
         {
             if(Has(id)){message="Already travelling with you.";return;}
+            if(VassalOf(id)>=0){message="A lord has land to look after.";return;}
             if(standing[Notables.Home(id+Notables.Companion)]<20 && !Pay(85))return;
             switch(id){case 0:healer=true;break;case 1:scout=true;break;case 2:warden=true;break;default:sage=true;break;}
             message=id switch {
@@ -290,7 +291,10 @@ namespace Briarwatch
             if(!Stake(plan,op)) return false;
             bool meeting=op is Operation.Meet or Operation.Sally, small=op is Operation.Lair or Operation.Rescue;
             // A lord who attacks a friendly keep or town has to storm its walls.
-            plan.goal=op==Operation.Bout?Goal.Duel:op==Operation.Guard || op==Operation.Meet && Shielded?
+            bool fray=meeting && Fray!=null;
+            // The besiegers stand before the walls, and the garrison comes out to help.
+            bool relief=meeting && afield && SiegeOf(here) is {} siege && siege.attacker==lords[foe].house && lords[foe].at==here && Ally(Site.owner);
+            plan.goal=op==Operation.Bout?Goal.Duel:op==Operation.Guard || op==Operation.Meet && Shielded && !fray?
                 Fortified?Goal.Hold:meeting?Goal.Rout:Goal.Defend:
                 op==Operation.Claim?Fortified?Goal.Siege:Goal.Control:Goal.Rout;
             plan.deploy=drilled && op!=Operation.Bout;plan.formation=formation;plan.friendlyFire=false;plan.manualBlock=false;
@@ -328,19 +332,21 @@ namespace Briarwatch
             // Lords of the owner's side help to hold a settlement.
             if(op==Operation.Claim) foreach(int i in LordsAt(here)) if(lords[i].house==Site.owner && i!=spouse) n+=lords[i].men/2;
             faced=n;n=Odds(n);
-            plan.enemies=Army(plan.opposing,Mathf.Clamp(n,3,50));
-            plan.relief=plan.goal==Goal.Rout && n>52?Army(plan.opposing,Mathf.Min(50,n-50)):null;
+            plan.enemies=Army(plan.opposing,Mathf.Clamp(n,3,BattlePlan.Most));
+            plan.relief=plan.goal==Goal.Rout && n>BattlePlan.Most+4?Army(plan.opposing,Mathf.Min(BattlePlan.Most,n-BattlePlan.Most)):null;
+            plan.support=null;
+            plan.ground=afield?1+Mathf.FloorToInt((x+Wide)/60)*31+Mathf.FloorToInt((y+High)/60)*17:1000+here;
             plan.waves=op==Operation.Bout?2:op==Operation.Guard && plan.goal==Goal.Defend?1:0;
             plan.difficulty=trial==Temper.Recruit?Temper.Recruit:trial==Temper.Elite || level>=6?Temper.Elite:Temper.Veteran;
             against=plan.enemies.Total+(plan.relief?.Total??0);
             plan.heroes.Clear();plan.lords.Clear();
             plan.prowess=Mathf.Min(60,20+day/3);
             if(meeting) foreach(int i in HostOf(foe)) plan.lords.Add((i,lords[i].name,true));
-            aid=null;helper=-1;garrison=0;kin.Clear();
+            aid=null;helpers.Clear();garrison=0;kin.Clear();
             if(op!=Operation.Bout)
             {
                 for(int i=0;i<4;i++) if(Fit(i)) plan.heroes.Add((i,heroes[i]));
-                if(!small) Muster(plan,op is Operation.Patrol or Operation.Raid or Operation.Ambush,op==Operation.Guard || meeting && Shielded);
+                if(!small) Muster(plan,op is Operation.Patrol or Operation.Raid or Operation.Ambush,op==Operation.Guard || meeting && Shielded && !fray,relief);
             }
             return true;
         }
@@ -356,6 +362,7 @@ namespace Briarwatch
             Exercise(6,patients*12);
             if(!sent) Exercise(4,(won?20:8)+Size);
             int beaten=foe,fame=0;
+            var battle=op==Operation.Meet?Fray:null;
             if(won)
             {
                 Learn(Lesson.Win);
@@ -369,7 +376,8 @@ namespace Briarwatch
                 crowns+=purse;captives+=prisoners;wins++;renown+=fame;
                 Gain(sent?25:45+12*kills);drill+=warden?3:2;Fought();Schooling(kills);
                 if(op is Operation.Patrol or Operation.Guard or Operation.Lair) Favor(here,3);
-                if(helper>=0){lords[helper].favor+=6;lords[helper].deeds++;}
+                // Shared among many, the thanks of each lord are smaller.
+                foreach(var (i,_) in helpers){lords[i].favor+=Mathf.Max(2,8-2*helpers.Count);lords[i].deeds++;}
                 foreach(var c in contracts)
                     if(c.target==here && (c.kind==Errand.Lair && op==Operation.Lair || c.kind==Errand.Rescue && op==Operation.Rescue)) c.done=true;
                 string found=Spoils(kills+4,op==Operation.Meet);
@@ -391,6 +399,7 @@ namespace Briarwatch
                     else message+="   /   "+lords[beaten].name+" got away";
                     foe=-1;quietUntil=day+3;
                     Slight(lords[beaten].house,2);
+                    if(battle==null) Relieved(here,lords[beaten].house);
                     Tell("You defeated "+lords[beaten].name+" near "+Site.name+".");
                 }
             }
@@ -405,6 +414,7 @@ namespace Briarwatch
                 if(fell && op!=Operation.Patrol) Captured(beaten);
                 else {Regroup();message="Defeated. The survivors regrouped in "+Site.name+".";}
             }
+            if(battle!=null) Conclude(battle,won);
             bool arrived=won && op==Operation.Ambush;
             if(arrived)
             {
@@ -487,7 +497,7 @@ namespace Briarwatch
             var state=record.world;
             if(state==null || state.version!=1 || state.places==null || !state.Grow() || state.troops==null ||
                state.gear==null || state.here<0 || state.here>=Marches.Sites || !(state.cargo?.Length>=3) ||
-               state.purchased?.Length!=3 || state.peaceUntil?.Length!=3 || state.troops.Total>49 || state.level<1 || state.day<1 || (uint)state.gear.weapon>=Weaponry.Melee ||
+               state.purchased?.Length!=3 || state.peaceUntil?.Length!=3 || state.troops.Total>=Marches.MostMen || state.level<1 || state.day<1 || (uint)state.gear.weapon>=Weaponry.Melee ||
                (uint)state.gear.mail>3 || (uint)state.gear.ranged>=Weaponry.Ranged || (uint)state.art>=Arts.Count ||
                Array.Exists(state.places,p=>p==null || (uint)p.owner>3) || state.courier>=Marches.Sites || !state.Sound())
                 throw new InvalidDataException("Invalid campaign file.");

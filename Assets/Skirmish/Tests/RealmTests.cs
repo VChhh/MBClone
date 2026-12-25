@@ -429,7 +429,7 @@ namespace Briarwatch.Tests
                     var plan=new BattlePlan();
                     if(!w.Plan(op,plan)) break;
                     plan.Validate();
-                    Assert.IsTrue(plan.friends.Total<=49 && plan.enemies.Total is >0 and <=50);
+                    Assert.IsTrue(plan.friends.Total<BattlePlan.Most && plan.enemies.Total is >0 and <=BattlePlan.Most);
                     var lost=new Roster(0,0);
                     for(int k=0;k<4;k++) lost[k]=rng.Next(plan.friends[k]+1);
                     bool won=rng.Next(3)>0;

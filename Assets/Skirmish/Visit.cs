@@ -556,6 +556,7 @@ namespace Briarwatch
         {
             bound=size;
             var stand=Node(null,"Tournament ground",Vector3.zero);
+            var flags=new Heap(m);
             string[] cloth={"8A6B4E","6F7F58","9A5B4A","5E7386","B09A6A","7B5C74",color};
             for(int i=0;i<48;i++)
             {
@@ -575,9 +576,10 @@ namespace Briarwatch
                     person.localRotation=turn;
                     m.Part(stand,(i+row)%3==0?"A8744F":"E0B08C",seat+Vector3.up*(1.52f+row*.3f),new(.36f,.36f,.36f),'g');
                 }
-                if(i%12==0) Banner(Ground(Center+turn*Vector3.forward*(size+2.4f)),color);
+                if(i%12==0) Banner(flags,Ground(Center+turn*Vector3.forward*(size+2.4f)),color);
             }
             m.Batch(stand);
+            flags.Raise(stand);
         }
     }
 }

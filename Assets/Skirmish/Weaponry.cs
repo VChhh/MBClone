@@ -144,7 +144,7 @@ namespace Briarwatch
         {
             int harm=unit.Smoulder(dt,out var from);
             if(harm<=0 || !from) return;
-            Damage(from,unit,harm,Wound.Fire);
+            Damage(from,unit,Worn(from,unit,harm),Wound.Fire);
         }
 
         // Extra force that depends on how the enemy stands.

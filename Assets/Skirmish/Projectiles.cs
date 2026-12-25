@@ -74,7 +74,7 @@ namespace Briarwatch
         public Vector3 AimPoint(Fighter unit, Ray ray)
         {
             ray.origin = ray.GetPoint(Mathf.Max(0, Vector3.Dot(unit.Chest - ray.origin, ray.direction)));
-            Trace(unit,ray,65,.18f,out var target,out var point);
+            Trace(unit,ray,battle.Field.Open?120:65,.18f,out var target,out var point);
             if (!target) return point;
             float y=point.y-target.Position.y;
             var zone=Struck(target,y);
@@ -205,7 +205,7 @@ namespace Briarwatch
                 if (unit.Present && (unit.Chest-impact).sqrMagnitude<=radius*radius && !battle.Field.Blocked(impact,unit.Chest,.01f) &&
                     (!walled || unit.Perched || battle.Field.Inside(unit.Position)==inside))
                 {
-                    battle.Damage(shot.Owner,unit,shot.Damage+shot.Owner.Gear.skill,Wound.Fire,track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225);
+                    battle.Damage(shot.Owner,unit,battle.Worn(shot.Owner,unit,shot.Damage+shot.Owner.Gear.skill),Wound.Fire,track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225);
                     if (unit.Present && (unit.Team!=shot.Owner.Team || battle.Plan.friendlyFire)) unit.Ignite(shot.Owner,shot.Owner==battle.Player?6:3);
                 }
             battle.Wreck(impact,radius,shot.Damage*3/2,shot.Owner.Team);
@@ -280,7 +280,7 @@ namespace Briarwatch
                     foreach(var unit in battle.Units)
                         if(unit.Present && (unit.Chest-impact).sqrMagnitude<=radius*radius &&
                             !battle.Field.Blocked(impact,unit.Chest,.01f))
-                            battle.Damage(shot.Owner,unit,(shot.Owner==battle.Player ? force : force/2)+shot.Owner.Gear.focus*3,
+                            battle.Damage(shot.Owner,unit,battle.Worn(shot.Owner,unit,(shot.Owner==battle.Player ? force : force/2)+shot.Owner.Gear.focus*3),
                                 shot.Art==Art.Rime ? Wound.Frost : Wound.Fire);
                     if (shot.Art!=Art.Rime) battle.Wreck(impact,radius*.7f,shot.Owner==battle.Player ? force : force/2,shot.Owner.Team);
                     Burst(impact,radius,shot.Art==Art.Rime?"+72D5E6":shot.Art==Art.Starbolt?"+CA8BFF":"+FF7837");
@@ -288,7 +288,7 @@ namespace Briarwatch
                 else if (shot.Kind==Launcher.Firepot) Shatter(shot,impact);
                 else if (victim)
                 {
-                    battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,shot.Kind.HasValue?Weaponry.Of(shot.Kind.Value).wound:Wound.Pierce,
+                    battle.Damage(shot.Owner,victim,battle.Worn(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill),shot.Kind.HasValue?Weaponry.Of(shot.Kind.Value).wound:Wound.Pierce,
                         Struck(victim,impact.y-victim.Position.y),track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225,
                         trait:shot.Kind==Launcher.Hatchet?Trait.Splits:Trait.None);
                     if (shot.Track<0 && !shot.Kind.HasValue) battle.Wreck(impact,1,60,shot.Owner.Team);

@@ -67,6 +67,11 @@ namespace Briarwatch
         public int Tier, Champion=-1, Lord=-1;
         public string Title;
         public bool Sheathed;
+        // Carries the colors of the army on the back. Everyone nearby stands firmer for it.
+        public bool Bearer { get; private set; }
+        public void TakeColors() { Bearer=true; if (view!=null) { view.Remove(); view=new FighterView(this,art); } }
+        // Shouting with a raised weapon, in seconds. For show only.
+        public float Cheer;
         // A spirit belongs to whoever called it and fades after a while.
         public Fighter Master;
         public float Lasting;
@@ -362,6 +367,7 @@ namespace Briarwatch
             lunging=false;
             return Present;
         }
+        public void Halt(){velocity=Vector3.zero;Speed=0;}
         public void Push(Vector3 away)=>velocity=Vector3.ProjectOnPlane(away,Vector3.up).normalized*8;
 
 
@@ -457,6 +463,7 @@ namespace Briarwatch
             CollisionDelay-=dt;
             Flash = Mathf.Max(0, Flash - dt);
             Fallen=Mathf.Max(0,Fallen-dt);
+            Cheer=Mathf.Max(0,Cheer-dt);
             Chill=Mathf.Max(0,Chill-dt);
             Haste=Mathf.Max(0,Haste-dt);
             shellTime=Mathf.Max(0,shellTime-dt);

@@ -49,7 +49,7 @@ namespace Briarwatch.Tests
             game.Depart(Operation.Patrol);
             int bow=Marches.Track(Launcher.Bow);
             var foe=game.Units.First(u=>u.Team==Company.Raider && u.Job==Role.Infantry);
-            foe.Teleport(game.Field.Point(0,-10.25f),180);
+            foe.Teleport(game.Player.Position+Vector3.forward*1.75f,180);
             foe.Stun(2);
             game.Controls.Attack=true;
             Tick(18);
@@ -433,7 +433,7 @@ namespace Briarwatch.Tests
             game.Begin(false);
             Assert.AreEqual(100,game.Units.Count);
             Tick(35);
-            Assert.IsTrue(game.Units.All(u=>Vector3.Distance(u.Position,game.Field.Center)<30));
+            Assert.IsTrue(game.Units.All(u=>Vector3.Distance(u.Position,game.Field.Center)<game.Field.Radius+1));
             Assert.Greater(game.Units.Count(u=>u.Speed>.1f),50);
             yield return null;
         }
