@@ -30,7 +30,7 @@ namespace Briarwatch
         public int Defenders(int site)=>places[site].troops+posted[site].Total;
         public Party Leads(int companion)=>parties.Find(p=>p.hero==companion);
         public Convoy Escorts(int companion)=>convoys.Find(c=>c.lead==companion+1);
-        public bool Abroad(int companion)=>Leads(companion)!=null || Escorts(companion)!=null;
+        public bool Abroad(int companion)=>Leads(companion)!=null || Escorts(companion)!=null || heroes[companion].herald>0;
         public bool Beside(Party p)=>(p.At-Spot).sqrMagnitude<42*42;
         public int Command(Party p)=>Mathf.Min(30,10+heroes[p.hero].level*2+craft[0]*2);
 
@@ -282,6 +282,7 @@ namespace Briarwatch
                 p!=null?$"Leads {p.men.Total} of {w.Command(p)} men near {w.places[w.Near(p)].name}":
                 c!=null?"Leads the caravan to "+w.places[c.to].name:
                 seat>=0?"Governs "+w.places[seat].name:
+                h.herald>0?$"Speaks for you until day {h.herald}":
                 h.rest>0?$"Recovering for {h.rest} more days":head>=0?"With the company   /   Leads the "+DivisionName(head).ToLowerInvariant():"With the company";
             Write(card,-66,about,17);
             float y=-112;
@@ -316,6 +317,7 @@ namespace Briarwatch
                     if(p.duty!=Duty.Escort && w.Beside(p)) Slim(Button(card,"Exchange soldiers",Top,249,-312,238,()=>ExchangePage(id)),46);
                 }
                 else if(w.Fit(id)) Cell(0,1,$"Lead a party   {Marches.PartyCost}",()=>Do(()=>w.Entrust(id)));
+                if(p==null && w.CanHerald(id) && w.renown>=Marches.HeraldAt) Cell(1,1,$"Speak for me   /   {Marches.Herald} days",()=>Do(()=>w.SendHerald(id)));
             }
             Report(r,-616);
         }

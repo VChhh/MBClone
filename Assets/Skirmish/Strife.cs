@@ -146,7 +146,9 @@ namespace Briarwatch
             foreach(int i in winners) men+=lords[i].men;
             foreach(int i in losers) beaten+=lords[i].men;
             foreach(int i in winners) lords[i].men=Mathf.Max(3,lords[i].men-Mathf.RoundToInt(beaten*.5f*lords[i].men/men));
-            string hero=lords[Greatest(winners)].name,place=places[s.site].name;
+            var first_=lords[Greatest(winners)];
+            first_.bound=Mathf.Min(40,first_.bound+beaten/6);
+            string hero=first_.name,place=places[s.site].name;
             foreach(int i in losers) Tell($"{hero} {(Rout(i,s.site)?"captured":"defeated")} {lords[i].name} near {place}.");
         }
         // One beaten lord in three is taken. The others escape to their nearest holding with what is left.

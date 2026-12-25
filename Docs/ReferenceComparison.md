@@ -104,6 +104,23 @@ Since 1.5, *Bannerlord* also has [battle sites](https://www.gamespress.com/MOUNT
 
 **Drawing speed**, measured on the development computer at 1920 x 1080 with 100 a side: about 6 ms for a picture and 4 to 5 ms for a step of the rules. The limit of 100 a side leaves some room.
 
+## Gaps closed on 25 December, after the fifth review
+
+Claude compared the game with the three references again at `ee110f1`, and the user chose all ten gaps. The reference column is general knowledge unless it has a link, and linked statements come from search summaries of those pages. Values are in [Skirmish.md](Skirmish.md).
+
+| # | Gap | In the reference games | In Briarwatch before | Now |
+| --- | --- | --- | --- | --- |
+| A | Time of day and seasons | A battle has the light of the hour on the map. *Bannerlord* has seasons, and snow slows armies | The light followed the day number. *Measured:* an attack at 22:00 on day 1 was fought at dawn. No seasons | Battles have the light of the hour, and you can wait for night or morning. Four seasons change weather, roads, prices, harvests and the look of the land |
+| B | Morale of the company | It settles at a level set by leadership, size of the company, food and recent battles, and a report explains it (*Warband*) | It rose on every day with food until it was 100 | It moves toward a level with reasons, and a page lists them |
+| C | Prisoners | Any soldier with a blunt weapon can take prisoners. They have a rank and a price, slow you down and can escape. Captives of a beaten enemy can join you | Only the captain's own blows took prisoners, each worth 15 crowns | All of that |
+| D | The end of a house | A faction without land is destroyed, and its lords leave or join others | A house could not be destroyed. *Measured:* it held 4 to 9 settlements again after 150 days | A house without land for 15 days ends, and its lords scatter |
+| E | Honor and right to rule | Deeds give honor, and a new king needs a [right to rule](https://www.alteredgamer.com/mount-and-blade-warband/69500-warband-rise-to-the-throne-guide-part-2). Companions can spread the word (*Warband*) | Renown, crowns and favor only | Both, and companions who speak for you |
+| F | Taking a town by other means | [Explosives, poison and bribery](https://www.gamebanshee.com/k3r93) in *With Fire & Sword*, depending on skill | Storm, wait, or demand surrender | A bribed guard, a poisoned well or a tunnel under the wall, chosen in the siege camp. No firearms and no stealth mission |
+| G | Lords among themselves | Lords have friends and rivals, quarrel over land, and ask you to take a side (*Warband*) | Lords only had an opinion of the player | All of that. A lord may even leave the house after a quarrel |
+| H | Laws | Dozens of policies that add up (*Bannerlord*) | Three laws, one at a time | Nine laws, any number at once, each with a price |
+| I | Peace with terms | Daily tribute, and land or prisoners as part of a deal (*Bannerlord*) | One payment in crowns for 20 days of peace | A sum, a daily tribute, a settlement and captured lords, proposed by either side |
+| J | Smaller things | Force supplies or volunteers from a village. Send a messenger to a lord. Spare horses speed up soldiers on foot. A report on income and costs | Only raiding, which also burns the village. Lords had to be found in person. Income and wages were each one number | All four |
+
 ## Gaps still open
 
 What is left of the second review, made at `a080716`. The user has seen these and has not chosen them. Everything else in that review has been closed or turned down. Linked statements come from search summaries of those pages; the rest is general knowledge.

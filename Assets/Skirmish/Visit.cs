@@ -52,7 +52,7 @@ namespace Briarwatch
             Player.Sheathed=true;
             Horse.Root.gameObject.SetActive(false);
             var site=World.Site;
-            Field.SetClimate(World.Country,World.Clock);
+            Field.SetClimate(World.Country,World.Clock,false,World.Time);
             Field.Settle(site,World.here,World.Shade(World.Site.owner));
             bool keep=site.type==SiteType.Keep;
             var inside=keep?Room.Hall:Room.Tavern;

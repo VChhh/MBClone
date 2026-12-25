@@ -20,10 +20,13 @@ namespace Briarwatch
         // Where the mood of a place is heading.
         public int Devotion(int site)
         {
-            int n=Foreign(site)?45:75;
+            // People get used to a new ruler sooner when there is no old one to wait for.
+            int n=!Foreign(site)?75:Gone(Origin(site))?60:45;
             if(Rules(site))
             {
-                n+=(governor[site]>=0?10:0)-(tax-1)*8+(law==Law.Justice?10:law==Law.Levy?-8:0)+(Built(site,Works.Granary)?5:0)+Mathf.Clamp(standing[site]/2,-12,15);
+                n+=(governor[site]>=0?10:0)-(tax-1)*8+Lawful(site)+(Built(site,Works.Granary)?5:0)+Mathf.Clamp(standing[site]/2,-12,15)+Mathf.Clamp(honor/10,-6,6);
+                // A new crown has to be believed.
+                if(Crowned) n+=Mathf.Clamp((right-40)/4,-10,15);
             }
             // Where others rule there are good years and bad ones.
             else if(Foreign(site)) n-=(site*7+day/30*11+fate%30)%30;
@@ -43,11 +46,12 @@ namespace Briarwatch
                 // Nobody rises while the company is in town, or against walls full of soldiers.
                 if(own && i==here && !afield || Defenders(i)>=14+(Rising-loyal[i])/2) continue;
                 // The three old keeps are never handed to the player's side by somebody else.
-                if(Great(i) && Origin(i)==side) continue;
+                var to=Refuge(i);
+                if(Great(i) && to==side || to==places[i].owner) continue;
                 if(Fortune(950+i,100)>=10+Rising-loyal[i]) continue;
                 var ruler=places[i].owner;
-                Change(i,Origin(i),8);
-                Tell($"{places[i].name} rose against House {ruler} and returned to House {places[i].owner}.");
+                Change(i,to,8);
+                Tell($"{places[i].name} rose against House {ruler} and {(to==Origin(i)?"returned to":"joined")} House {to}.");
             }
         }
 
@@ -60,7 +64,7 @@ namespace Briarwatch
             if(!Deciding) return;
             taken=-1;
             loyal[here]=Mathf.Min(100,loyal[here]+20);Favor(here,8);
-            Opinion(Nature.Kind,2);Feel(Act.Mercy,6);
+            Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Honor(2);
             message="Nobody was harmed, and the market opened the next morning.   +20 loyalty, +8 standing";
         }
         public void Plunder()
@@ -70,7 +74,7 @@ namespace Briarwatch
             taken=-1;crowns+=take;morale=Mathf.Min(100,morale+10);
             Site.prosperity=Mathf.Max(1,Site.prosperity-1);Site.stock=0;
             loyal[here]=Mathf.Max(0,loyal[here]-15);Favor(here,-15);
-            Regard(Origin(here),-6);Opinion(Nature.Kind,-3);Opinion(Nature.Greedy,1);Feel(Act.Raid,8);
+            Regard(Origin(here),-6);Opinion(Nature.Kind,-3);Opinion(Nature.Greedy,1);Feel(Act.Raid,8);Honor(-3);
             message=$"The company took what it could carry.   +{take} crowns, +10 morale, -15 loyalty";
             Tell("You plundered "+Site.name+".");
         }
@@ -82,7 +86,7 @@ namespace Briarwatch
             Site.prosperity=1;works[here]=0;rising[here]=0;Site.troops=Mathf.Min(Site.troops,3);
             Burn(here,20);
             loyal[here]=5;Favor(here,-40);
-            Regard(Origin(here),-15);Opinion(Nature.Kind,-8);Feel(Act.Raid,16);
+            Regard(Origin(here),-15);Opinion(Nature.Kind,-8);Feel(Act.Raid,16);Honor(-8);Recognize(-5);
             message=$"{Site.name} burned for two days.   +{take} crowns. Nobody will live off this land for twenty days.";
             Tell("You burned "+Site.name+" to the ground.");
         }
@@ -101,7 +105,7 @@ namespace Briarwatch
             if(!Soothing()) return;
             if(cargo[0]<Bread){message=$"That needs {Bread} grain. You hold {cargo[0]}.";return;}
             cargo[0]-=Bread;calmed[here]=day+5;
-            loyal[here]=Mathf.Min(100,loyal[here]+12);Favor(here,3);Feel(Act.Mercy,2);
+            loyal[here]=Mathf.Min(100,loyal[here]+12);Favor(here,3);Feel(Act.Mercy,2);Honor(1);
             message="Bread was handed out on the square.   +12 loyalty, +3 standing";
         }
         public void Punish()
@@ -110,7 +114,7 @@ namespace Briarwatch
             if(Defenders(here)+Size<12){message="You need more soldiers for that.";return;}
             calmed[here]=day+8;
             loyal[here]=Mathf.Min(100,Mathf.Max(loyal[here],Restless)+8);Favor(here,-8);
-            Opinion(Nature.Kind,-2);Opinion(Nature.Proud,1);
+            Opinion(Nature.Kind,-2);Opinion(Nature.Proud,1);Honor(-2);
             message="Three men hang by the gate. The town is quiet.   -8 standing";
         }
 

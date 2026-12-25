@@ -90,7 +90,7 @@ namespace Briarwatch
         {
             if(foe>=0) return;
             bool escort=contracts.Exists(c=>c.kind==Errand.Escort);
-            if(Chance(71)>=(escort?38:Load>12?14:0)) return;
+            if(Chance(71)>=(escort?38:Load>12?14:0)/(Warded(Spot)?2:1)) return;
             ambush=Mathf.Clamp(4+level+Chance(72)%4+Size/6,4,24);
             message=$"{ambush} raiders rush out at your wagons.";
         }
@@ -145,7 +145,7 @@ namespace Briarwatch
             if(unsworn && !Hired){message="Land is taken for a banner. Find a house to pay you, swear to one or raise your own.";return;}
             if(afield || Safe || !Fortified){message="Lay siege to an enemy keep or town.";return;}
             Learn(Lesson.Siege);
-            camp=here;campDays=0;engines=0;making=0;battered=0;
+            camp=here;campDays=0;engines=0;making=0;battered=0;wary=0;Unplot();
             message="The camp is up. Wait them out, build engines, or attack.";
         }
         public void Decamp(){camp=-1;engines=0;making=0;sortie=false;message="You struck the camp.";}
@@ -191,7 +191,7 @@ namespace Briarwatch
             }
             Change(here,side,5);
             if(side==House.Free || renown>=15*(Fiefs+1)) fief[here]=true;
-            Seized();tally.conquered++;
+            Seized();tally.conquered++;if(Great(here)) Recognize(4);
             Tell((side==House.Free?"You":"House "+side)+" took "+Site.name+".");
         }
         void Blockade()
@@ -204,6 +204,7 @@ namespace Briarwatch
                 battered=Mathf.Min(100,battered+(Built(here,Works.Walls)?18:28)+3*Helps(Office.Engineer));
                 if(battered==100) message="The old wall has come down. The way in is open.";
             }
+            Dig();
             if(campDays>=2) Site.troops=Mathf.Max(2,Site.troops-Mathf.Max(1,Site.troops/9));
             if(making!=0 && --makingLeft<=0){engines|=(Engines)making;message=$"The {EngineName((Engines)making)} is ready.";making=0;}
             if(foe<0 && Site.troops>=6 && Chance(300)<16){sortie=true;message="The gates opened at night. The garrison is in your camp.";}

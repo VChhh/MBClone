@@ -204,6 +204,7 @@ namespace Briarwatch
             }
             s.Add("What do you make of the company?",()=>message=Has(f.Friend) && (day+companion)%2==0?$"{Notables.Pal(f.Friend)} is the best of them. I would not say so.":
                 Has(f.Rival)?$"I would trust {Notables.Pal(f.Rival)} with the latrines, and check them afterwards.":h.mood>=80?"I have ridden with worse. I have never ridden with better.":"They are learning. So are you.");
+            if(h.herald==0 && renown>=HeraldAt) s.Add($"Tell people why I should rule.   {Herald} days",()=>SendHerald(companion));
             s.Add("We part ways here.",()=>
             {
                 if(Abroad(companion) || Array.IndexOf(governor,companion)>=0){message="Finish what you gave me to do first.";return;}
@@ -225,6 +226,7 @@ namespace Briarwatch
             if(office?.Length!=4) office=new int[4];
             for(int i=0;i<4;i++) if(office[i]<0 || office[i]>Friends || office[i]>0 && (!Has(office[i]-1) || Array.IndexOf(office,office[i])<i)) office[i]=0;
             foreach(var h in heroes) if(h!=null) h.mood=Mathf.Clamp(h.mood,0,100);
+            Honored();
             for(int g=0;g<4;g++)
             {
                 var f=formation[g];

@@ -407,7 +407,7 @@ namespace Briarwatch.Tests
         public static void Act(Marches w,System.Random rng)
         {
             int n=rng.Next(4);
-            switch(rng.Next(40))
+            switch(rng.Next(45))
             {
                 case 0: case 1: w.Travel(rng.Next(Marches.Sites)); break;
                 case 2:
@@ -448,7 +448,7 @@ namespace Briarwatch.Tests
                 case 11: w.BuyHorse(rng.Next(3));w.Reforge(n);w.Train(rng.Next(8)); break;
                 case 12: w.Diplomacy((House)rng.Next(4));if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);if(rng.Next(2)==0){if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);} break;
                 case 13: w.Drink();w.Mercenary();w.Rumor();w.Govern();w.Fortify(); break;
-                case 14: w.Build(rng.Next(Marches.Sites),(Works)(1<<n));w.Appoint(rng.Next(Marches.Sites));w.Grant(rng.Next(Marches.Sites),rng.Next(w.lords.Length));w.Decree();w.Host();w.Attend(); break;
+                case 14: w.Build(rng.Next(Marches.Sites),(Works)(1<<n));w.Appoint(rng.Next(Marches.Sites));w.Grant(rng.Next(Marches.Sites),rng.Next(w.lords.Length));w.Decree((Law)rng.Next(11));w.Host();w.Attend(); break;
                 case 15: w.OpenShop((Shop)rng.Next(4));w.Outfit();w.Enlist();w.Trade(rng.Next(Marches.Goods),n<2); break;
                 case 16: if(!w.Besieging) w.Encamp(); else if(n==0) w.Demand(); else if(n==1) w.Decamp(); else w.Make(n==2?Engines.Ram:Engines.Mangonel); break;
                 case 17: w.LetGo();if(w.ambush>0 && n>1) w.Send(Operation.Ambush);if(n==0) w.Abandon(); else w.Pacify();if(w.ambush>0) w.Abandon();if(w.sortie) w.Decamp(); break;
@@ -497,6 +497,20 @@ namespace Briarwatch.Tests
                     w.BreakOff(fight,rng.Next(clash.enemies.Total),rng.Next(4),new Roster(rng.Next(2),0),rng.Next(10,100));
                     break;
                 case 33: w.Bet(); break;
+                case 40: if(n==0) w.Linger(); else if(n==1) w.FreeCaptives(); else if(n==2) w.TakeIn(); else {w.captives+=rng.Next(4);w.Enlist(rng.Next(6)-1);w.Ransom();} break;
+                case 41: if(!w.Besieging) w.Encamp(); w.cargo[(int)TradeGood.Timber]+=n;w.Plot((Scheme)rng.Next(3)); break;
+                case 42:
+                    var other=(House)rng.Next(4);
+                    w.marshal|=n==0;
+                    w.Treat(other,rng.Next(-8,9)*50,rng.Next(-8,9)*2,rng.Next(3)==0?rng.Next(Marches.Sites):-1,n<2);
+                    break;
+                case 43: if(n<2) w.Exact(n==0); else if(n==2) w.BuySpare(); else w.SellSpare(); break;
+                case 44:
+                    w.SendMessenger(rng.Next(w.lords.Length),(Word)rng.Next(3));
+                    if(n==0) w.SendHerald(rng.Next(Marches.Friends));
+                    // An answer for two lords who quarrel, from either of them.
+                    if(w.Quarreling && n>0){var talk=w.Converse(Marches.LordBase+(n==1?w.quarrelA:w.quarrelB)-1).Replies;if(talk.Count>0) talk[rng.Next(System.Math.Min(3,talk.Count))].act();}
+                    break;
                 case 32: if(n==0) w.Divide(); else w.Claim(rng.Next(9)); break;
                 case 31: w.Fasten(4+rng.Next(3),rng.Next(3)); break;
                 case 30: w.Train(n);w.Take((Perk)(n*4+rng.Next(4))); break;

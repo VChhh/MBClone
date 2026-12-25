@@ -10,7 +10,7 @@ namespace Briarwatch
         public int Food { get{int n=0;for(int i=0;i<cargo.Length;i++) if(Edible(i)) n+=cargo[i];return n;} }
         // Morale a day for each kind of food beyond the first.
         public int Variety { get{int n=-1;for(int i=0;i<cargo.Length;i++) if(Edible(i) && cargo[i]>0) n++;return Mathf.Max(0,n);} }
-        public int Rations=>(Size+11)/12;
+        public int Rations=>(Size+captives/2+herd/2+11)/12;
 
         // The cooks take from the largest store first.
         void Eat(int loads)

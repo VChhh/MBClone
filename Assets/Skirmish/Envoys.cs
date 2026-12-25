@@ -64,7 +64,7 @@ namespace Briarwatch
         public string Title(Motion m,int on,int to)=>m switch {
             Motion.War=>"War with House "+(House)on,Motion.Peace=>"Peace with House "+(House)on,
             Motion.Trade=>"A trade pact with House "+(House)on,Motion.Alliance=>"An alliance with House "+(House)on,
-            Motion.Law=>"A new law: "+(Law)on,Motion.Land=>places[on].name+" for "+(to<0?"you":lords[to].name),_=>""};
+            Motion.Law=>(Stands((Law)on)?"An end to the law: ":"A new law: ")+LawName((Law)on),Motion.Land=>places[on].name+" for "+(to<0?"you":lords[to].name),_=>""};
 
         // Why a question cannot be put to the council, or null.
         public string Obstacle(Motion m,int on,int to=-1)
@@ -74,6 +74,7 @@ namespace Briarwatch
             {
                 var h=(House)on;
                 if((uint)on>2 || h==side) return "That house is your own.";
+                if(Gone(h)) return $"House {h} is no more.";
                 bool war=AtWar(side,h);
                 if(m==Motion.War) return war?$"You are already at war with House {h}.":null;
                 if(m==Motion.Peace)
@@ -87,7 +88,7 @@ namespace Briarwatch
                 return regard[on]<FriendlyAt?$"House {h} does not trust you yet.":null;
             }
             if(m==Motion.Law)
-                return !Enum.IsDefined(typeof(Law),on) || (Law)on==law?"That is the law already.":day<lawDay?$"The council will not change the law again before day {lawDay}.":null;
+                return on<1 || on>LawCount?"The council does not decide that.":day<lawDay?$"The council will not change the law again before day {lawDay}.":null;
             if(m!=Motion.Land || (uint)on>=Sites) return "The council does not decide that.";
             bool free=places[on].owner==side && !Capital(on) && grant[on]<0 && !fief[on];
             bool heirs=to<0?!Ruler:to<lords.Length && Ruler && lords[to].house==side;
@@ -101,7 +102,7 @@ namespace Briarwatch
             return seats;
         }
         public int Votes(int lord)=>2+(Array.IndexOf(grant,lord)>=0?1:0);
-        public int MyVotes=>2+Mathf.Min(4,renown/40)+Mathf.Min(3,Fiefs)+(Ruler?3:0);
+        public int MyVotes=>(Stands(Law.Council)?0:2)+Mathf.Min(4,renown/40)+Mathf.Min(3,Fiefs)+(Ruler?3:0);
 
         // What a lord would say without being asked for a favor.
         int Taste(int lord,Motion m,int on,int to)
@@ -118,9 +119,9 @@ namespace Briarwatch
             if(m==Motion.Trade) return By(2,-2,-1,4)+regard[on]/20;
             if(m==Motion.Alliance) return By(1,1,-2,0)+regard[on]/20-1+Wars();
             if(m==Motion.Law)
-                return (Law)on switch {Law.Levy=>By(-3,3,1,-1),Law.Markets=>By(1,-1,-1,4),Law.Justice=>By(4,0,1,-3),_=>law switch {Law.Levy=>By(2,-2,-1,1),Law.Markets=>By(-1,1,2,-3),_=>By(-3,1,0,3)}};
+                return Leaning((Law)on,By);
             if(to==lord) return 9;
-            return to>=0?By(1,-1,-3,-2):renown/40-Fiefs*2+By(1,0,-2,-1);
+            return to>=0?By(1,-1,-3,-2)+(Chums(lord,to)?6:Foes(lord,to)?-6:0):renown/40-Fiefs*2+By(1,0,-2,-1);
         }
         public bool Swayed(int lord)=>(swayed>>lord&1)!=0;
         // True when the lord will vote yes. A friend leans the player's way.
@@ -128,7 +129,8 @@ namespace Briarwatch
         {
             if(lord==asker) return true;
             int pull=present?Mathf.Clamp(lords[lord].favor/8,-3,3)+(Swayed(lord)?6:0)+(lord==spouse?3:0):0;
-            return Taste(lord,motion,subject,heir)+(opposed?-pull:pull)>0;
+            int bond=asker<0?0:Chums(lord,asker)?2:Foes(lord,asker)?-2:0;
+            return Taste(lord,motion,subject,heir)+bond+(opposed?-pull:pull)>0;
         }
         public (int yes,int no) Tally(bool present=true)
         {
@@ -223,25 +225,24 @@ namespace Briarwatch
                     message=$"{Us} made an alliance with House {h}.";Tell(message);
                     break;
                 case Motion.Law:
-                    law=(Law)on;lawDay=day+8;
-                    message="New law: "+law+", "+LawUse(law)+".";
+                    Enact((Law)on);
                     break;
                 case Motion.Land:
                     if(to<0){fief[on]=true;message=places[on].name+" is yours to hold.";Tell(message);}
                     else
                     {
-                        grant[on]=to;lords[to].favor+=25;
+                        grant[on]=to;lords[to].favor+=25;Echo(to,16);
                         message=$"{places[on].name} now belongs to {lords[to].name}.   +25 favor";
                         Tell(lords[to].name+" was granted "+places[on].name+".");
                     }
                     break;
             }
         }
-        void Settle(House h)
+        void Settle(House h,bool home=true)
         {
-            peaceUntil[(int)h]=day+Peace;
+            peaceUntil[(int)h]=day+Peace;if(Crowned) Recognize(3);
             // Prisoners go home when the war ends.
-            foreach(int i in new List<int>(Kept())) if(lords[i].house==h) Unchain(lords[i],1);
+            if(home) foreach(int i in new List<int>(Kept())) if(lords[i].house==h) Unchain(lords[i],1);
             if(foe>=0 && lords[foe].house==h) foe=-1;
             if(offer==(int)h) offer=-1;
             Regard(h,5);
@@ -252,11 +253,11 @@ namespace Briarwatch
         {
             int i=(int)h;
             bool ally=Allied(h),trade=Trading(h);
-            alliedUntil[i]=tradeUntil[i]=peaceUntil[i]=0;
+            alliedUntil[i]=tradeUntil[i]=peaceUntil[i]=0;tribute[i]=0;
             Regard(h,ally?-50:trade?-30:-15);
             if(ally || trade)
             {
-                renown=Mathf.Max(0,renown-(ally?10:5));
+                renown=Mathf.Max(0,renown-(ally?10:5));Honor(-6);Recognize(-4);
                 for(int o=0;o<3;o++) if(o!=i) Regard((House)o,-10);
             }
             if(call==i || call>=0 && callOn==i) call=-1;
@@ -283,7 +284,7 @@ namespace Briarwatch
             call=-1;
             if(!Allied(friend)) return;
             if(join){Declare(enemy);Regard(friend,10);message=$"You ride with House {friend} against House {enemy}.   +10 regard";return;}
-            alliedUntil[(int)friend]=0;Regard(friend,-15);renown=Mathf.Max(0,renown-2);
+            alliedUntil[(int)friend]=0;Regard(friend,-15);renown=Mathf.Max(0,renown-2);Honor(-2);
             message=$"House {friend} waited for you. The alliance is over.";Tell(message);
         }
 
@@ -332,7 +333,7 @@ namespace Briarwatch
             int who=seats[Fortune(901,seats.Count)],best=2;
             var pick=Motion.None;int on=0;
             foreach(var m in new[]{Motion.War,Motion.Peace,Motion.Trade,Motion.Alliance,Motion.Law})
-                for(int k=0;k<(m==Motion.Law?4:3);k++)
+                for(int k=0;k<(m==Motion.Law?LawCount+1:3);k++)
                 {
                     if(Obstacle(m,k)!=null) continue;
                     int want=Taste(who,m,k,-1);
@@ -394,6 +395,7 @@ namespace Briarwatch
                 int on=i;var h=(House)i;
                 if(h==w.side) continue;
                 var card=Box(r,Top,-286,-176-row++*158,540,146,"1C3944");
+                if(w.Gone(h)){Write(card,-24,$"HOUSE {h.ToString().ToUpperInvariant()}",18,Quiet);Write(card,-73,$"House {h} ended on day {w.FellOn(h)}.",16,Quiet);continue;}
                 bool war=w.AtWar(w.side,h);
                 Write(card,-24,$"HOUSE {h.ToString().ToUpperInvariant()}   /   "+(war?"At war":w.Allied(h)?$"Allied until day {w.alliedUntil[i]}":w.Trading(h)?$"Trade pact until day {w.tradeUntil[i]}":$"Truce until day {w.peaceUntil[i]}"),18,war?Danger:Accent);
                 Write(card,-54,$"Regard {w.regard[i]}   /   {w.LandsOf(h)} settlements"+(w.Allied(h) && w.Trading(h)?$"   /   Trade pact until day {w.tradeUntil[i]}":""),15,Quiet);
@@ -444,10 +446,9 @@ namespace Briarwatch
             {
                 Write(right,y,"THE COUNCIL",20,Accent);
                 Wrap(right,y-46,w.day<w.councilDay?$"The council meets again on day {w.councilDay}.":"Ask the lords for war, peace, a law or land. Each votes by nature, and friends lean your way.",16,Quiet,500,48);
-                var law=(Law)(lawPick&3);
-                if(law==w.law) law=(Law)(((int)law+1)&3);
-                Put(right,-130,y-104,250,"Law   /   "+law,()=>lawPick=((int)law+1)&3);
-                Put(right,130,y-104,250,"Ask for this law",()=>w.Propose(Motion.Law,(int)law));
+                var law=(Law)(lawPick%Marches.LawCount+1);
+                Put(right,-130,y-104,250,"Law   /   "+Marches.LawName(law),()=>lawPick++,w.Stands(law));
+                Put(right,130,y-104,250,w.Stands(law)?"Ask to end this law":"Ask for this law",()=>w.Propose(Motion.Law,(int)law));
                 Write(right,y-140,Marches.LawUse(law),15,Quiet);
                 int land=w.Vacant(landPick%Marches.Sites);
                 if(land<0) Write(right,y-184,"There is no free land to give.",16,Quiet);

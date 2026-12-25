@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Briarwatch
 {
-    public enum Law { None, Levy, Markets, Justice }
     [Flags] public enum Works { None=0, Market=1, Granary=2, Barracks=4, Walls=8 }
     public enum Shop { None, Smithy, Weavery, Winery }
 
@@ -23,8 +22,7 @@ namespace Briarwatch
         static int[] Nobody(){var a=new int[Sites];Array.Fill(a,-1);return a;}
         public int[] grant=Nobody(), governor=Nobody();
         public int[] works=new int[Sites], rising=new int[Sites], ready=new int[Sites];
-        public Law law;
-        public int lawDay, hostDay, feast=-1, feastEnds, feasted=-1;
+        public int hostDay, feast=-1, feastEnds, feasted=-1;
         public int[] glut=new int[Sites*Goods];
         public int[] pleas={0,0,0};
         public int[] shops=new int[Sites];
@@ -36,7 +34,7 @@ namespace Briarwatch
         // Garrison the settlement grows to by itself, and the most it can hold.
         // Walls are manned more heavily the longer the war goes on.
         public int Quarters(int site)=>(places[site].type switch {SiteType.Village=>11+Mathf.Min(5,day/40),SiteType.Town=>16+Mathf.Min(16,day/12),_=>22+Mathf.Min(18,day/12)})+
-            (Built(site,Works.Barracks)?6:0)+(law==Law.Levy && places[site].owner==side?4:0);
+            (Built(site,Works.Barracks)?6:0)+(Stands(Law.Levy) && places[site].owner==side?4:0);
         public int Wealth(int site)=>Built(site,Works.Market)?6:4;
 
         public int Yield(int site)
@@ -44,16 +42,19 @@ namespace Briarwatch
             var p=places[site];
             if(p.owner!=side || Burned(site)) return 0;
             int n=p.prosperity*(tax+(fief[site]?2:0))+(Built(site,Works.Granary)?3:0)+(governor[site]>=0?2+heroes[governor[site]].level/3:0);
+            n=Crop(site,n);
             if(grant[site]>=0) n/=2;
-            return law==Law.Justice?n*4/5:n;
+            return Taxed(site,n);
         }
         public int Income
         {
             get
             {
                 int n=0;
-                for(int i=0;i<Sites;i++) n+=(Wanted(side)?0:Yield(i))+Takings(i);
-                return n+(Hired?hirePay:0)+Tolls;
+                for(int i=0;i<Sites && !Wanted(side);i++) n+=Yield(i);
+                n+=Tithed(n);
+                for(int i=0;i<Sites;i++) n+=Takings(i);
+                return n+(Hired?hirePay:0)+Tolls+Tribute-WardenCost;
             }
         }
 
@@ -100,21 +101,9 @@ namespace Briarwatch
             if((uint)lord>=lords.Length || lords[lord].house!=side || places[site].owner!=side || grant[site]>=0 || Capital(site)){message="That land cannot be granted.";return;}
             grant[site]=lord;fief[site]=false;
             foreach(var l in lords) if(l.house==side && l!=lords[lord]) l.favor-=3;
-            lords[lord].favor+=25;
+            lords[lord].favor+=25;Echo(lord,16);
             message=$"{places[site].name} now belongs to {lords[lord].name}.   +25 favor";
             Tell(lords[lord].name+" was granted "+places[site].name+".");
-        }
-
-        public static string LawUse(Law l)=>l switch {
-            Law.Levy=>"larger garrisons, less goodwill",Law.Markets=>"cheaper goods at home",Law.Justice=>"growing goodwill, a fifth less income",_=>"no special law"};
-        public void Decree()
-        {
-            if(!Ruler){message="Only a ruler can set the law.";return;}
-            if(day<lawDay){message=$"The council will not change the law again before day {lawDay}.";return;}
-            law=(Law)(((int)law+1)%4);lawDay=day+8;
-            // Nobody was asked.
-            foreach(int i in Seats()) if(Taste(i,Motion.Law,(int)law,-1)<0) lords[i].favor--;
-            message="New law: "+law+", "+LawUse(law)+".";
         }
 
         public void Host()
@@ -125,7 +114,7 @@ namespace Briarwatch
             if(cargo[(int)TradeGood.Wine]<2){message="A feast needs two loads of wine.";return;}
             if(!Pay(100)) return;
             Feel(Act.Feast,8);
-            cargo[(int)TradeGood.Wine]-=2;hostDay=day+15;renown+=4;morale=Mathf.Min(100,morale+15);
+            cargo[(int)TradeGood.Wine]-=2;hostDay=day+15;renown+=4;Recognize(2);morale=Mathf.Min(100,morale+15);
             foreach(var l in lords) if(l.house==side && l.held==0) l.favor+=8;
             Tell("You held a feast in "+Site.name+".");
             Advance();
@@ -155,9 +144,8 @@ namespace Briarwatch
                     rising[i]=0;
                 }
                 if((day+i)%9==0) places[i].prosperity=Mathf.Clamp(places[i].prosperity+1,1,Mathf.Max(places[i].prosperity,Wealth(i)));
-                if(day%4==0 && places[i].owner==side && law==Law.Justice) Favor(i,1);
-                if(day%4==0 && places[i].owner==side && law==Law.Levy) Favor(i,-1);
             }
+            Justice();
             for(int i=0;i<glut.Length;i++) glut[i]-=Math.Sign(glut[i]);
             if(day%12==0) for(int i=0;i<3;i++) pleas[i]=Mathf.Max(0,pleas[i]-1);
             if(day>feastEnds) feast=-1;
@@ -185,7 +173,7 @@ namespace Briarwatch
                 if(Array.IndexOf(grant,i)<0) l.favor--;
                 if(l.favor==-9) Tell(l.name+" is restless and speaks against you.");
                 if(l.favor>-12) continue;
-                var to=side!=House.Thorn && AtWar(side,House.Thorn)?House.Thorn:side==House.Ash?House.Tide:House.Ash;
+                if(Elsewhere(side) is not {} to) continue;
                 l.house=to;l.favor=-20;l.follow=0;
                 string land="";
                 for(int s=0;s<Sites;s++) if(grant[s]==i){Change(s,to,places[s].troops);land=" with "+places[s].name;}
@@ -285,7 +273,7 @@ namespace Briarwatch
                 var d=Distances(c.to);
                 for(int s=0;s<Sites;s++) if(Linked(c.at,s) && d[s]<d[c.at]){c.at=s;break;}
                 c.road++;
-                if(EnemyNear(c.at) && Chance(200+i)<(c.lead>0?4:14)){if(c.lead>0) heroes[c.lead-1].rest=5;Tell("Raiders took your caravan near "+places[c.at].name+".");convoys.RemoveAt(i);continue;}
+                if(EnemyNear(c.at) && Chance(200+i)<(c.lead>0?4:14)/(Stands(Law.Wardens)?2:1)){if(c.lead>0) heroes[c.lead-1].rest=5;Tell("Raiders took your caravan near "+places[c.at].name+".");convoys.RemoveAt(i);continue;}
                 if(c.at!=c.to) continue;
                 int gain=22+c.road*9+places[c.at].prosperity*3+craft[1]*3+(Perked(Perk.Caravaneer)?10:0)+(c.lead>0?8+heroes[c.lead-1].level*2:0);
                 if(Trading(places[c.at].owner)) gain+=gain/3;
@@ -293,24 +281,11 @@ namespace Briarwatch
             }
         }
 
-        // Captured soldiers can join the company, one a day at first and more with leadership.
-        public int enlistDay, enlisted;
-        public void Enlist()
-        {
-            if(captives==0){message="You hold no prisoners.";return;}
-            if(Size>=Limit){message=Full;return;}
-            if(enlistDay!=day){enlistDay=day;enlisted=0;}
-            if(enlisted>craft[0]){message="No more of them are willing today.";return;}
-            if(!Pay(6)) return;
-            Blend(side);
-            captives--;enlisted++;troops[0]++;Blend(Rival(here));morale=Mathf.Max(0,morale-3);
-            message="A prisoner took your colors. The others are not pleased.   -3 morale";
-        }
-
         bool Governed()
         {
             foreach(var a in new[]{grant,governor,works,rising,ready,shops}) if(a?.Length!=Sites) return false;
-            if(pleas?.Length!=3 || !Enum.IsDefined(typeof(Law),law)) return false;
+            if(pleas?.Length!=3) return false;
+            Lawbook();Negotiable();Plotted();
             if(cargo.Length<Goods) Array.Resize(ref cargo,Goods);
             if(glut?.Length!=Sites*Goods) glut=new int[Sites*Goods];
             for(int i=0;i<Sites;i++)

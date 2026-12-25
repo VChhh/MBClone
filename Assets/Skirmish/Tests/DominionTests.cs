@@ -481,10 +481,10 @@ namespace Briarwatch.Tests
             Assert.AreEqual(-1,w.grant[0],"The capital is not given away");
 
             w.lawDay=0;
-            w.Decree();
-            Assert.AreEqual(Law.Levy,w.law);
-            w.Decree();
-            Assert.AreEqual(Law.Levy,w.law,"Laws last a while");
+            w.Decree(Law.Levy);
+            Assert.IsTrue(w.Stands(Law.Levy));
+            w.Decree(Law.Levy);
+            Assert.IsTrue(w.Stands(Law.Levy),"Laws last a while");
 
             w.here=0;w.hostDay=0;w.cargo[(int)TradeGood.Wine]=2;w.crowns=500;
             favor=w.lords.Sum(l=>l.favor);

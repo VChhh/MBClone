@@ -63,6 +63,7 @@ namespace Briarwatch
             // A lord who was struck down is taken. One who rode away has an even chance.
             var enemy=units.Find(u=>u.Lord>=0 && u.Lord==World.foe);
             bool caught=!enemy || !enemy.Alive || !enemy.Routed || Kills%2==0;
+            World.subdued=Subdued.Copy();
             World.Finish(operation,won,operation==Operation.Bout?won?Plan.waves+1:Wave-1:Kills,Wounded,losses,!Player.Alive,caught:caught);
             Report=SaveWorld()?World.message:SaveProblem;
         }
@@ -178,7 +179,7 @@ namespace Briarwatch
             Button(r,"Companions",Top,-140,-394,268,RetinuePage);
             int lords=0;foreach(int _ in World.Kept()) lords++;
             Button(r,$"Prisoners   /   {World.captives+lords}",Top,140,-394,268,PrisonPage);
-            Button(r,"Recruit a prisoner   6",Top,420,-394,268,()=>Change(World.Enlist));
+            Button(r,"Morale and money",Top,420,-394,268,StatePage);
         }
 
         string Companions()
@@ -210,8 +211,9 @@ namespace Briarwatch
             {
                 int n=i;
                 bool owned=(World.stable&(1<<i))!=0;
-                Cell(0,i,3,new[]{"Cob","Courser   fast, light","Destrier   slow, tough"}[i]+(owned?"":"   "+(60+i*45)),()=>World.BuyHorse(n),(int)World.gear.breed==i);
+                Cell(0,i,4,new[]{"Cob","Courser   fast, light","Destrier   slow, tough"}[i]+(owned?"":"   "+(60+i*45)),()=>World.BuyHorse(n),(int)World.gear.breed==i);
             }
+            Cell(0,3,4,$"Spare horse   {Marches.HorsePrice}   /   {World.herd} led",World.BuySpare,World.herd>0);
             int shop=World.shops[World.here];
             if(World.Site.type!=SiteType.Town) Wrap(r,-308,"Workshops and caravans are bought in towns.",15,Quiet,900,40);
             else
@@ -225,9 +227,11 @@ namespace Briarwatch
                 Slim(Button(r,"Caravans   /   "+World.convoys.Count,Top,shop!=0?376:421,-308,shop!=0?362:269,CaravanPage),46);
             }
             int fine=World.bounty[(int)World.Site.owner];
-            Cell(2,0,fine>0?3:2,"Steal goods",World.Steal);
-            Cell(2,1,fine>0?3:2,"Sell gear from your pack",()=>tab=5);
-            if(fine>0) Cell(2,2,3,"Pay your fine   "+fine,World.PayFine);
+            int cells=2+(fine>0?1:0)+(World.herd>0?1:0);
+            Cell(2,0,cells,"Steal goods",World.Steal);
+            Cell(2,1,cells,"Sell gear from your pack",()=>tab=5);
+            if(World.herd>0) Cell(2,2,cells,"Sell a spare horse   "+Marches.HorseSale,World.SellSpare);
+            if(fine>0) Cell(2,cells-1,cells,"Pay your fine   "+fine,World.PayFine);
             if(World.Site.type==SiteType.Town)
             {
                 Slim(Button(r,"Guild bank",Top,-375,-406,362,BankPage),36);
@@ -386,9 +390,11 @@ namespace Briarwatch
             var right=Box(r,Middle,284,0,556,404,"1A3540");
             bool rover=World.unsworn,free=World.side==House.Free && !rover;
             Write(left,-30,rover?World.Hired?"PAID BY HOUSE "+World.Employer.ToString().ToUpperInvariant():"INDEPENDENT":(World.cause>0?"THE CAUSE OF "+World.Claimant.ToUpperInvariant():free?"YOUR OWN BANNER":"HOUSE "+World.side.ToString().ToUpperInvariant())+"    /    "+(World.cause>0?"CAPTAIN":free?"RULER":World.marshal?"MARSHAL":"CAPTAIN"),22,Accent);
-            Write(left,-64,$"{World.Fiefs} fiefs    /    {World.Holds} of 3 keeps"+(World.spouse>=0?"    /    Married to "+World.lords[World.spouse].name:""),16,Quiet);
+            Write(left,-60,$"{World.Fiefs} fiefs   /   {World.Holds} of 3 keeps   /   Honor {World.honor}   /   Right to rule {World.right}"+(World.spouse>=0?"   /   Married to "+World.lords[World.spouse].name:""),World.spouse>=0?13:15,Quiet);
             var rows=new List<(string text,Action act,bool on)[]>();
             void Row(params (string text,Action act,bool on)[] cells)=>rows.Add(cells);
+            // Buttons that open a page instead of changing something.
+            var opens=new HashSet<Action>{EnvoyPage,ArmyPage,LawPage};
             void Draw(int row,float step)
             {
                 var cells=rows[row];
@@ -396,7 +402,7 @@ namespace Briarwatch
                 for(int i=0;i<cells.Length;i++)
                 {
                     var act=cells[i].act;
-                    bool page=act==(Action)EnvoyPage || act==(Action)ArmyPage;
+                    bool page=opens.Contains(act);
                     Slim(Button(left,cells[i].text,Top,-264+w*.5f+i*(w+8),-106-row*step,w,()=>{if(page) act(); else Change(act);},cells[i].on),step-5);
                 }
             }
@@ -404,17 +410,21 @@ namespace Briarwatch
             for(int i=0;i<3;i++)
             {
                 var house=(House)i;
-                if(house==World.side) continue;
+                if(house==World.side || World.Gone(house)) continue;
                 int calm=World.peaceUntil[i]-World.day;
                 if(World.Hired && World.Employer==house){Row(($"Contract until day {World.hiredUntil}   /   {World.hirePay} daily",()=>World.message=World.StoryGoal,true),("Break the contract",World.Quit,false));continue;}
                 if(rover){Row(($"House {house}   /   "+(World.Hostile(house)?"Hostile":"No quarrel"),()=>World.Diplomacy(house),false));continue;}
-                if(World.offer==i && calm<=0){Row(("Peace   /   "+(World.offerCrowns>0?$"they pay {World.offerCrowns}":World.offerCrowns<0?$"you pay {-World.offerCrowns}":"no payment"),World.Accept,true),("Refuse",World.Refuse,false));continue;}
+                if(World.offer==i && calm<=0){Row(("Peace   /   "+World.OfferTitle,World.Accept,true),("Refuse",World.Refuse,false));continue;}
                 if(World.Allied(house) || World.Trading(house)){Row(($"House {house}   /   "+(World.Allied(house)?$"Allied until day {World.alliedUntil[i]}":$"Trade pact until day {World.tradeUntil[i]}"),EnvoyPage,false));continue;}
-                Row(($"House {house}   /   "+(calm>0?$"Break truce ({calm} days)":"At war. Buy truce   "+World.TruceCost(house)),()=>World.Diplomacy(house),false));
+                var truce=($"House {house}   /   "+(calm>0?$"Break truce ({calm} days)"+(World.Paid(house)!=0?$"   /   {World.Paid(house):+0;-0} a day":""):"At war. Buy truce   "+World.TruceCost(house)),(Action)(()=>World.Diplomacy(house)),false);
+                if(calm>0 || !World.Ruler){Row(truce);continue;}
+                Action terms=()=>TermsPage(house);
+                opens.Add(terms);
+                Row(truce,("Make terms",terms,false));
             }
             if(World.Ruler)
             {
-                Row(("Law   /   "+World.law,World.Decree,false),("Tax rate   /   "+World.tax,World.marshal?World.Govern:()=>{World.marshal=true;World.Govern();},false));
+                Row(($"Laws   /   {World.LawsInForce} in force",LawPage,false),("Tax rate   /   "+World.tax,World.marshal?World.Govern:()=>{World.marshal=true;World.Govern();},false));
                 Row(("Hold a feast",World.Host,false),("The army",ArmyPage,World.summons!=Summons.None),("Envoys, votes",envoys.Item2,envoys.Item3));
             }
             else if(!rover) Row(($"Become marshal   /   {Marches.MarshalAt} renown",World.Govern,World.renown>=Marches.MarshalAt),envoys);
@@ -427,7 +437,7 @@ namespace Briarwatch
             (string,Action,bool) trial=("Difficulty   /   "+Marches.TrialName(World.trial),()=>{World.trial=Next(World.trial);World.message=Marches.TrialUse(World.trial);},false);
             if(free || rover) Row(trial); else Row(((World.Parting?"Really?   ":"")+"Leave House "+World.side,World.Part,World.Parting),trial);
             for(int i=0;i<rows.Count;i++) Draw(i,Mathf.Min(50,246f/Mathf.Max(1,rows.Count-1)));
-            Write(left,-388,World.Ruler?"Law: "+Marches.LawUse(World.law):rover?"Lords of any house may offer a contract. Meet them on the road or in their halls.":"A marshal sets laws and taxes.",14,Quiet,26);
+            Write(left,-388,World.Ruler?"Lords remember what you decide without them.":rover?"Lords of any house may offer a contract. Meet them on the road or in their halls.":"A marshal sets laws and taxes.",14,Quiet,26);
             Write(right,-30,"NEWS",18,Accent);
             for(int i=0;i<World.news.Count;i++) Wrap(right,-72-i*41,World.news[i],15,Cream,524,38);
             if(World.news.Count==0) Write(right,-80,"No news has reached you yet.",16,Quiet);

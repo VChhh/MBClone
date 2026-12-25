@@ -34,7 +34,7 @@ namespace Briarwatch
         {
             if(begun) return;
             begun=true;
-            fate=luck;Settle();
+            fate=luck;Settle();Acquaint();
             if(unsworn){side=House.Free;message="No banner, no orders. The valley pays well for a good company.";}
             captain=Clean(captain);
             switch(past)

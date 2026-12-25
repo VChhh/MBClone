@@ -63,10 +63,13 @@ namespace Briarwatch
                         Nature.Proud=>"Gifts mean little. Hard to win over, and harder to persuade.",
                         _=>"Gifts mean a lot. Changes sides early, for a high price."});
                     Add("Favor",l.favor.ToString());
-                    Add("Last seen",l.cell>0?"Your prisoner":l.held>0?"In captivity":w.Known(n)?$"Day {l.seen}{Bar3}{w.places[Closest(new Vector2(l.sx,l.sy))].name}{Bar3}{l.count} soldiers":"Nobody can say");
+                    Add("Friends",string.Join(Bar3,w.Near(n,true).Select(i=>w.lords[i].name)));
+                    Add("Rivals",string.Join(Bar3,w.Near(n,false).Select(i=>w.lords[i].name)));
+                    Add("Last seen",l.gone?"Left the country":l.cell>0?"Your prisoner":l.held>0?"In captivity":w.Known(n)?$"Day {l.seen}{Bar3}{w.places[Closest(new Vector2(l.sx,l.sy))].name}{Bar3}{l.count} soldiers":"Nobody can say");
                     break;
                 case 2:
                     var h=great[n];
+                    Add("Fate",w.Gone(h)?$"House {h} ended on day {w.FellOn(h)}.":"");
                     Add("Settlements",w.LandsOf(h).ToString());
                     Add("Lords",string.Join(Bar3,w.lords.Where(x=>x.house==h).Select(x=>x.name)));
                     Add("At war with",string.Join(Bar3,great.Where(x=>x!=h && w.AtWar(h,x)).Select(x=>"House "+x)));

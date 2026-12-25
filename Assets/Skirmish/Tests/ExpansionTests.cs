@@ -496,6 +496,8 @@ namespace Briarwatch.Tests
             Assert.AreEqual(1,w.wounded.Count,"Sela rescued a fourth infantryman");
             Assert.IsTrue(w.Home);
             w.Promote(2);Assert.AreEqual(1,w.troops.riders);
+            w.Ransom();Assert.AreEqual(1,w.captives,"Brokers wait in towns");
+            w.here=System.Array.FindIndex(w.places,p=>p.owner==House.Tide && p.type==SiteType.Town);
             w.Ransom();Assert.AreEqual(0,w.captives);
             w.renown=Marches.MarshalAt-1;w.Govern();Assert.IsFalse(w.marshal);
             w.renown=Marches.MarshalAt;w.Govern();Assert.IsTrue(w.marshal);

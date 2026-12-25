@@ -301,13 +301,13 @@ namespace Briarwatch
                 if(!target.Alive && target.Team!=Player.Team && !target.Summoned)
                 {
                     Kills++;
-                    if(kind==Wound.Blunt) Wounded++;
                 }
             }
             // A spirit is nobody's loss.
             if(!target.Alive && !target.Summoned)
             {
                 if(target.Team!=attacker.Team) Credit(attacker);
+                Subdue(attacker,target,kind);
                 Unhorse(target);
                 LeaveBehind(target);
                 if(target.Title!=null) Mourn(target);

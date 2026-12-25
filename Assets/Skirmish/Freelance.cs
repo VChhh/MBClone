@@ -37,6 +37,7 @@ namespace Briarwatch
             if(!Hired) return;
             var h=Employer;
             foreach(var l in lords) if(l.house==h) l.favor-=8;
+            Honor(-4);
             Dismissed();message="You broke your contract. The lords of House "+h+" will remember.   -8 favor";
         }
         void Dismissed(){employer=0;hirePay=0;foe=-1;camp=-1;engines=0;making=0;sortie=false;foreach(var l in lords) if(l.follow>0) l.follow=0;}
@@ -76,7 +77,7 @@ namespace Briarwatch
         // Taking a neutral lord's purse. Every house talks about it, but only one sends soldiers.
         void Waylay(int lord)
         {
-            bounty[(int)lords[lord].house]+=100;lords[lord].favor-=25;Feel(Act.Crime,8);
+            bounty[(int)lords[lord].house]+=100;lords[lord].favor-=25;Feel(Act.Crime,8);Honor(-5);
             foe=lord;cornered=true;
             message=lords[lord].name+" draws a sword. House "+lords[lord].house+" will want you for this.";
         }
@@ -84,7 +85,7 @@ namespace Briarwatch
         // An enemy for raiders and brigands to be, near a place that has no quarrel with the player.
         House Stranger(House owner)
         {
-            foreach(var h in new[]{House.Thorn,House.Ash,House.Tide}) if(h!=owner && h!=side && !Ally(h) && AtWar(owner,h)) return h;
+            foreach(var h in new[]{House.Thorn,House.Ash,House.Tide}) if(h!=owner && h!=side && !Gone(h) && !Ally(h) && AtWar(owner,h)) return h;
             foreach(var h in new[]{House.Thorn,House.Ash,House.Tide}) if(h!=owner && !Ally(h)) return h;
             return House.Thorn;
         }

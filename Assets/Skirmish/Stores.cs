@@ -34,6 +34,8 @@ namespace Briarwatch
         public int level=1, xp, rest;
         // What the companion thinks of the company, the next day a promise counts, and the day of return after leaving.
         public int mood=60, asked, away;
+        // The day a companion returns from speaking for the captain, or -1 after that.
+        public int herald;
         public bool rides;
         public Loadout gear=new();
         public static Role Job(int id)=>Marches.Fellows[id].Calling switch {Calling.Seer=>Role.Mage,Calling.Hunter=>Role.Archer,Calling.Lancer=>Role.Cavalry,_=>Role.Infantry};
@@ -214,6 +216,7 @@ namespace Briarwatch
             }
             Favor(here,-10);bounty[(int)Site.owner]+=40;
             // One's own house takes it personally.
+            Honor(-2);
             if(Home){renown=Mathf.Max(0,renown-3);foreach(var l in lords) if(l.house==side) l.favor-=3;}
             message=$"Caught. House {Site.owner} wants {bounty[(int)Site.owner]} crowns from you.";
         }
@@ -232,7 +235,7 @@ namespace Briarwatch
             bounty[(int)Site.owner]+=120;
             Favor(here,-30);
             foreach(var l in lords) if(l.house==Site.owner) l.favor-=10;
-            Opinion(Nature.Kind,-5);Feel(Act.Raid,12);
+            Opinion(Nature.Kind,-5);Feel(Act.Raid,12);Honor(-5);
             message=$"You stripped {Site.name}.   +{take} crowns, +3 grain.   House {Site.owner} wants you caught.";
             Tell("You raided "+Site.name+".");
         }

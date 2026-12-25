@@ -1,6 +1,6 @@
 ---
 type: decision
-updated: 2026-12-24
+updated: 2026-12-25
 by: codex, claude
 ---
 
@@ -27,6 +27,8 @@ On 2026-12-24 the user asked for more weapon types and said they need not be lim
 On 2026-12-24 Claude suggested ten features. The user chose more spells, deeper sieges and diplomacy, and said the others are "too rpg": the game should feel more like *Mount & Blade*. Turned down: creatures and undead, dungeons to explore, enchanting and potions, a late-game undead threat, soldiers with names and traits, story events on the road, and stealth. Do not suggest them again. Prefer systems about armies, sieges and houses, and make new magic a tool for the battlefield.
 
 On 2026-12-24 the user chose all ten gaps of the fourth review: cavalry, shields and formations, horse archers, captains of divisions, recruits by people, conquest and loyalty, mercenaries and claimants, more companions, smaller things, and a larger world. Systems of this kind are what they want. They have seen the few gaps that are left and did not pick them.
+
+On 2026-12-25 the user chose all ten gaps of the fifth review (time and seasons, morale, prisoners, the end of a house, honor, siege schemes, lords among themselves, laws, peace terms, smaller things). They then asked for good features from other similar games, beyond the three references.
 
 **Codex's order of work**
 

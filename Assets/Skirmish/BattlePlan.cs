@@ -89,6 +89,9 @@ namespace Briarwatch
         // The allied side starts behind its own wagons and stakes.
         [NonSerialized] public bool camp;
         [NonSerialized] public Lists lists;
+        [NonSerialized] public Season season=Season.Summer;
+        // Somebody inside has left the small gate open.
+        [NonSerialized] public bool door;
         [NonSerialized] public float harm=1, gate=1;
         [NonSerialized] public Engines engines=Engines.All;
         // The defenders' engine on the gatehouse, and whether houses stand behind the wall.

@@ -124,7 +124,7 @@ namespace Briarwatch
                 else if(l.house==house)
                 {
                     // Those who fought for the old ruler to the end are not forgiven, and do not ask.
-                    if(l.favor<=-15 && l!=(spouse>=0?lords[spouse]:null)) l.house=(House)((h+1+Array.IndexOf(lords,l)%2)%3);
+                    if(l.favor<=-15 && l!=(spouse>=0?lords[spouse]:null)) l.house=Elsewhere(house)??house;
                     else l.favor+=8;
                 }
                 l.follow=l.called=l.under=0;
@@ -132,7 +132,7 @@ namespace Briarwatch
             Turn(House.Free,house,true);
             strifes.RemoveAll(s=>s.attacker==house && places[s.site].owner==house);
             for(int i=0;i<Sites;i++) if(places[i].owner==house){loyal[i]=Mathf.Min(100,loyal[i]+15);Favor(i,10);}
-            crowned|=1<<h;throne=h;cause=0;marshal=true;renown+=20;
+            landless[h]=0;crowned|=1<<h;throne=h;cause=0;marshal=true;renown+=20;
             ending=10;finale=true;told|=1<<h;
             message=Claimants[h].name+" rules House "+house+". You are marshal.   +20 renown";
             Tell(message);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using static Briarwatch.Models;
 
 namespace Briarwatch
 {
@@ -21,7 +20,7 @@ namespace Briarwatch
         public int FriendAt(int lord)=>NatureOf(lord) switch {Nature.Kind=>6,Nature.Proud=>16,_=>10};
         // Lords change sides more easily for somebody with a claim to their own house.
         public int JoinPrice(int lord)=>(NatureOf(lord) switch {Nature.Greedy=>260,Nature.Proud=>200,_=>150})/(Claims(lords[lord].house)?2:1);
-        public int JoinFavor(int lord)=>(NatureOf(lord) switch {Nature.Greedy=>18,Nature.Proud=>40,_=>30})-(Claims(lords[lord].house)?16:0);
+        public int JoinFavor(int lord)=>(NatureOf(lord) switch {Nature.Greedy=>18,Nature.Proud=>40,_=>30})-(Claims(lords[lord].house)?16:0)-Esteem(lord)-Kinship(lord)+(Crowned?Mathf.Clamp((50-right)/5,-8,8):0);
         // A bold lord attacks at odds that others would wait out.
         bool Dares(int lord,int men)=>NatureOf(lord)==Nature.Bold?men*2>Size:men*3>Size*2;
         static string Greeting(int lord,bool ally)=>NatureOf(lord) switch {
@@ -41,7 +40,7 @@ namespace Briarwatch
         {
             if(prisoner<0) return;
             var l=lords[prisoner];
-            l.cell=1;l.kept=0;l.held=9;l.favor-=10;Regard(l.house,-4);
+            l.cell=1;l.kept=0;l.held=9;l.favor-=10;Regard(l.house,-4);Echo(prisoner,-8);
             Opinion(Nature.Kind,-3);
             message=l.name+" rides with you in chains.   -10 favor, and kind lords think less of you";
             prisoner=-1;
@@ -71,7 +70,7 @@ namespace Briarwatch
         {
             var l=lords[lord];
             if(l.cell<=0) return;
-            l.favor+=12;renown+=2;Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,3);
+            l.favor+=12;renown+=2;Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,3);Honor(2);Echo(lord,8);
             Unchain(l,2);message=l.name+" is free to go.   +12 favor, +2 renown";
         }
         static void Unchain(Lord l,int rest){l.cell=0;l.kept=0;l.held=Mathf.Max(1,rest);}
@@ -110,28 +109,24 @@ namespace Briarwatch
                 int theirs=Arms(h),ours=Arms(side),held=0;
                 foreach(int i in Kept()) if(lords[i].house==h) held++;
                 int luck=Fortune(800+(int)h,100)-held*15;
-                if(theirs*10<ours*9 && luck<45) offerCrowns=Mathf.Clamp((ours-theirs)*3,40,400);
-                else if(theirs*10>ours*16 && luck<30) offerCrowns=-Mathf.Clamp((theirs-ours)*3,60,400);
-                else if(luck<12) offerCrowns=0;
+                if(theirs*10<ours*9 && luck<45) Shape(h,Mathf.Clamp((ours-theirs)*3,40,400));
+                else if(theirs*10>ours*16 && luck<30) Shape(h,-Mathf.Clamp((theirs-ours)*3,60,400));
+                else if(luck<12) Shape(h,0);
                 else continue;
                 offer=(int)h;offerEnds=day+5;
                 message=Terms;Tell(message);
                 return;
             }
         }
-        public string Terms=>offer<0?null:"House "+(House)offer+" "+(offerCrowns>0?$"offers peace and {offerCrowns} crowns.":offerCrowns<0?$"wants {-offerCrowns} crowns for peace.":"offers peace.");
+        public string Terms=>offer<0?null:$"House {(House)offer} offers peace   /   {OfferTitle}";
         public void Accept()
         {
             if(offer<0) return;
             var h=(House)offer;
-            if(offerCrowns<0 && !Pay(-offerCrowns)) return;
-            if(offerCrowns>0) crowns+=offerCrowns;
-            peaceUntil[offer]=day+Peace;Regard(h,5);
-            // Prisoners go home when the war ends.
-            foreach(int i in new List<int>(Kept())) if(lords[i].house==h) Unchain(lords[i],1);
-            if(foe>=0 && lords[foe].house==h) foe=-1;
+            if(crowns<-offerCrowns){message="You need "+-offerCrowns+" crowns.";return;}
             Opinion(Nature.Kind,3);Opinion(Nature.Bold,-2);
-            offer=-1;message=$"Peace with House {h} for {Peace} days.";Tell(message);
+            Sign(h,offerCrowns,offerDaily,offerSite,true);
+            offer=-1;
         }
         public void Refuse()
         {
@@ -149,35 +144,6 @@ namespace Briarwatch
             }
             if(offer>2 || offer==(int)side) offer=-1;
             return true;
-        }
-    }
-
-    public sealed partial class BattleHud
-    {
-        // Prisoners: common soldiers together, and captured lords one by one.
-        void PrisonPage()
-        {
-            Overlay=true;
-            var w=World;
-            var r=Page("Prisoners",Middle,0,0,1000,620);
-            Button(r,"Back",Top,-411,-49,130,WorldPage);
-            Write(r,-48,"PRISONERS",28,Accent);
-            void Do(Action act){act();battle.SaveWorld();PrisonPage();}
-            Slim(Button(r,$"Ransom   /   {w.captives} prisoners",Top,-205,-120,400,()=>Do(w.Ransom)),52);
-            Slim(Button(r,"Recruit a prisoner   6",Top,205,-120,400,()=>Do(w.Enlist)),52);
-            int row=0;
-            foreach(int id in w.Kept())
-            {
-                int i=id;var l=w.lords[i];
-                var card=Box(r,Top,0,-202-row++*76,940,68,"1C3944");
-                Label(card,Middle,-312,0,290,60,16,Cream).text=$"{l.name}   /   House {l.house}   /   "+(l.cell==1?"with the company":w.places[l.cell-2].name);
-                Slim(Button(card,$"Ransom   {w.KeptValue(i)}",Middle,-60,0,190,()=>Do(()=>w.SellLord(i))),50);
-                Slim(Button(card,"Set free",Middle,140,0,190,()=>Do(()=>w.FreeLord(i))),50);
-                Slim(Button(card,l.cell==1?"Lock up here":"Take along",Middle,342,0,200,()=>Do(()=>w.Jail(i))),50);
-                if(row==5) break;
-            }
-            if(row==0) Wrap(r,-230,"You hold no lords. A lord you defeat can be ransomed, released or kept. The longer you keep one, the higher the ransom, but some escape.",17,Quiet,800,70);
-            Report(r,-586);
         }
     }
 }

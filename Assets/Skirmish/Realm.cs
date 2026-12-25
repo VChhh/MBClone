@@ -18,6 +18,9 @@ namespace Briarwatch
         public int seen, count;
         // Where the player keeps this lord, and for how many days. See Nobles.cs.
         public int cell, kept;
+        // Soldiers of other houses this lord drags along in chains, and whether the lord has left the country for good.
+        public int bound, bid;
+        public bool gone;
         public Vector2 At { get=>new(x,y); set{x=value.x;y=value.y;} }
         public Lord(string name,House house,int at,int men){this.name=name;this.house=house;this.at=at;this.men=men;}
     }
@@ -53,7 +56,7 @@ namespace Briarwatch
 
         public bool AtWar(House a,House b)
         {
-            if(a==b) return false;
+            if(a==b || Gone(a) || Gone(b)) return false;
             if(a==side || b==side)
             {
                 var other=a==side?b:a;
@@ -170,6 +173,8 @@ namespace Briarwatch
             for(int i=0;i<lords.Length;i++)
             {
                 var l=lords[i];
+                if(l.gone) continue;
+                if(day%6==0) l.bound-=(l.bound+2)/3;
                 if(l.held>0)
                 {
                     if(l.cell>0 || --l.held>0) continue;
@@ -182,11 +187,13 @@ namespace Briarwatch
                 if(l.follow>0){l.follow--;l.at=here;continue;}
                 if(FightOf(i)!=null) continue;
                 bool home2=places[l.at].owner==l.house;
-                if(home2 && l.men<Banner(day)) l.men=Mathf.Min(Banner(day),l.men+(places[l.at].type==SiteType.Town?3:2)+Mathf.Min(2,day/80)+Desperate(l.house));
+                if(home2 && l.men<Banner(day)) l.men=Mathf.Min(Banner(day),l.men+(places[l.at].type==SiteType.Town?3:2)+Mathf.Min(2,day/80)+(l.house==side && Stands(Law.Muster)?1:0)+Desperate(l.house));
                 // Orders and besieged friends do not wait for a rest day.
                 int need=Obeyed(i);
                 if(need<0 && !(SiegeOf(l.at) is {} ours && ours.attacker==l.house)) need=Relief(i);
                 if((day+i)%2==0 && l.under==0 && need<0) continue;
+                // Snow on the roads costs everybody a day now and then.
+                if(Time==Season.Winter && (day+i)%5==0) continue;
                 int orders=Marshalled(i);
                 // Nobody leaves a siege that is going well.
                 if(need<0 && l.men>=11 && SiegeOf(l.at) is {} camped && camped.attacker==l.house) continue;
@@ -235,7 +242,7 @@ namespace Briarwatch
                 // The strongest lord and the three who have the shortest way.
                 var near=Distances(lords[lead].at);
                 var host=new List<int>();
-                for(int i=0;i<lords.Length;i++) if(i!=lead && lords[i].house==(House)h && lords[i].held==0 && lords[i].follow==0) host.Add(i);
+                for(int i=0;i<lords.Length;i++) if(i!=lead && lords[i].house==(House)h && lords[i].held==0 && lords[i].follow==0 && !Foes(i,lead)) host.Add(i);
                 host.Sort((a,b)=>near[lords[a].at]!=near[lords[b].at]?near[lords[a].at]-near[lords[b].at]:a-b);
                 if(host.Count>3) host.RemoveRange(3,host.Count-3);
                 host.Add(lead);
@@ -327,7 +334,7 @@ namespace Briarwatch
         public void Released()
         {
             if(prisoner<0) return;
-            var l=lords[prisoner];l.favor+=20;l.held=2;prisoner=-1;renown+=3;Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,5);message=l.name+" will remember this.   +20 favor, +3 renown";
+            var l=lords[prisoner];l.favor+=20;l.held=2;Echo(prisoner,8);prisoner=-1;renown+=3;Honor(3);Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,5);message=l.name+" will remember this.   +20 favor, +3 renown";
         }
 
         // Lords of one's own side who are present lend their men.
@@ -431,7 +438,7 @@ namespace Briarwatch
             unsworn=false;employer=0;hirePay=0;
             for(int i=0;i<Sites;i++) if(fief[i]) places[i].owner=House.Free; else if(places[i].owner==old) Release(i);
             for(int h=0;h<3;h++) peaceUntil[h]=Mathf.Max(peaceUntil[h],day+6);
-            Turn(old,House.Free,rover);
+            Turn(old,House.Free,rover);Recognize(renown/10);
             message="You raised your own banner."+(rover?"":" House "+old+" gives you three days.");
         }
         // Land the player leaves behind forgets its governor.
@@ -444,7 +451,7 @@ namespace Briarwatch
         void Turn(House old,House to,bool rover=false)
         {
             camp=-1;engines=0;making=0;sortie=false;
-            side=to;marshal=false;foe=-1;offer=-1;
+            side=to;marshal=false;foe=-1;offer=-1;laws=0;tribute=new int[3];
             Forsake(old,to);
             saga=0;sagaMark=wins;
             foreach(var l in lords)
@@ -491,6 +498,7 @@ namespace Briarwatch
             int friend=FriendAt(id),gift=GiftWorth(id);
             s.Line=id==spouse?"The hall is too quiet when you are away.":
                 Greeting(id,ally);
+            Mediate(id,s);
             if(ally && l.follow==0)
                 s.Add(l.favor>=friend || leader || id==spouse?"Ride with me for six days.":$"Ride with me.   (needs {friend} favor)",()=>
                 {
@@ -506,7 +514,7 @@ namespace Briarwatch
                 s.Add($"Join my banner.   {JoinPrice(id)} crowns",()=>
                 {
                     if(!Pay(JoinPrice(id))) return;
-                    var old=l.house;l.house=side;message="Then my sword is yours.";
+                    var old=l.house;l.house=side;Recognize(3);Echo(id,8);message="Then my sword is yours.";
                     Tell(l.name+" left House "+old+" to follow you.");
                 });
             if(spouse<0 && l.favor>=40)
@@ -514,7 +522,7 @@ namespace Briarwatch
                 {
                     if(l.deeds<1){message="Kind words and silk. Now do something for me, and ask again.";return;}
                     if(!Pay(120)) return;
-                    spouse=id;renown+=20;l.favor+=20;Regard(l.house,20);
+                    spouse=id;renown+=20;l.favor+=20;Regard(l.house,20);Recognize(10);Echo(id,16);
                     if(l.house!=side && l.house!=House.Free) peaceUntil[(int)l.house]=Mathf.Max(peaceUntil[(int)l.house],day+30);
                     message="Yes. I had wondered how long you would take.";
                     Tell("You married "+l.name+".");

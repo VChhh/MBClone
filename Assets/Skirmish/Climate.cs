@@ -18,9 +18,10 @@ namespace Briarwatch
         static readonly string[] White={
             "E4EAEC","DCE4E8","D3DDE2","E9EEEF","C2C6C6","CDD0CE","B9B08C","8F9C86","98A48C","5F7F80","7F9C9A","A4B8B6"};
 
-        public void SetClimate(Region region,Hour hour,bool snow=false)
+        public void SetClimate(Region region,Hour hour,bool snow=false,Season season=Season.Summer)
         {
-            var palette=snow?White:region switch {Region.Quarry=>Dust,Region.Orchard=>Autumn,_=>null};
+            // Snow lies all winter, whether or not more of it is falling.
+            var palette=snow || season==Season.Winter?White:region==Region.Quarry?Dust:region==Region.Orchard || season==Season.Autumn?Autumn:null;
             if(palette!=null)
             {
                 var swap=new Dictionary<Material,Material>();

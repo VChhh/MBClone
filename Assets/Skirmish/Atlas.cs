@@ -36,7 +36,8 @@ namespace Briarwatch
         // Position in open country. In a settlement the company stands where the settlement is, and
         // afield it uses the nearest one for weather, news and work.
         public bool afield;
-        public float x, y, hour=8;
+        public float x, y, hour=Morning;
+        const float Morning=8;
         public List<Band> bands=new();
         // The band behind an ambush, or -1 for raiders who came out of nowhere.
         public int raid=-1;
@@ -91,11 +92,12 @@ namespace Briarwatch
         {
             get
             {
-                float men=Size;
-                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(scout?.05f:0)+.015f*Helps(Office.Scout))*(Load>Wagons*3/4?.88f:1)*(Perked(Perk.Pathfinder)?1.06f:1);
+                // Prisoners in chains slow everybody down.
+                float men=Size+captives*.5f;
+                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(scout?.05f:0)+.15f*Remounted+.015f*Helps(Office.Scout))*(Load>Wagons*3/4?.88f:1)*(Perked(Perk.Pathfinder)?1.06f:1)*Going;
             }
         }
-        public float Sight=>120+(scout?30:0)+8*Helps(Office.Scout)+craft[3]*14+(Perked(Perk.FarSight)?30:0);
+        public float Sight=>(120+(scout?30:0)+8*Helps(Office.Scout)+craft[3]*14+(Perked(Perk.FarSight)?30:0))*Haze;
         public bool Sees(Vector2 p)=>(p-Spot).sqrMagnitude<=Sight*Sight;
 
         // Days that a march along a straight line takes.
@@ -348,7 +350,8 @@ namespace Briarwatch
                 return;
             }
         }
-        bool Bold(Band b)=>day>=quietUntil && b.calm<=day && b.men*4>=Size*3;
+        // Raiders dare more in the dark.
+        bool Bold(Band b)=>day>=quietUntil && b.calm<=day && b.men*(Dark?5:4)>=Size*3*(Warded(b.At)?2:1);
 
         void Roam(float hours)
         {
@@ -472,7 +475,7 @@ namespace Briarwatch
             if(Array.TrueForAll(lords,l=>l.x==0 && l.y==0)) Settle();
             return true;
         }
-        public Marches()=>Settle();
+        public Marches(){Settle();Acquaint();}
         // Give every army the position of its settlement.
         void Settle()
         {

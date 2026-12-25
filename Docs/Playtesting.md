@@ -2,7 +2,14 @@
 
 ## Verification record
 
-Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after closing gaps A to J of the fourth review. Of 256 tests, 246 passed and the ten optional ones were skipped. `CompanyPreviews` passed in a separate run. The other optional tests were not repeated for these changes. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+Claude ran the Unity 6000.3.2f1 Play Mode suite on 25 December 2026, after closing gaps A to J of the fifth review. Of 277 tests, 265 passed and the 12 optional ones were skipped. `RulerPreviews` passed in a separate run. The other optional tests were not repeated for these changes. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+
+**Wars and growth since gaps A to J of the fifth review.** 25 December. Battles themselves were not measured again: only their hour, the season, the starting courage and a bribed gate changed.
+
+* **Wars:** 24 simulated wars of 300 days, by a vassal of Tide who does not fight and does not settle quarrels. The houses ended with 9.6 (Tide), 6.5 (Thorn) and 8.0 (Ash) settlements on average. About two of the 18 lords left a house after a quarrel in each war. An earlier run of 20 wars, before lords who leave went to the weakest house, had about 70 changes of owner, 325 battles, 80 sieges (31 successful) and 9 revolts in each.
+* **A house without land:** in six wars in which Thorn lost everything on day 30, it ended for good in three and held 7 to 10 settlements again at some point in the other three.
+* **Growth:** with a win every day, 30, 60 and 100 renown came on days 11 to 18, 18 to 25 and 32 to 39.
+* **Trade:** 400 crowns became 1,320 and 1,720 in 60 days.
 
 **Battles and wars since gaps A to J of the fourth review.** 24 December, captain idle and healed every step:
 
@@ -234,6 +241,10 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | CompanyWordsTests | Everything the new people say, and every message it leads to, is translated. |
 | TheCompanyPagesCanBeShownInAnotherLanguage | The new pages have a translation for every phrase. |
 | CompanyPreviews | Optional graphics test. The new pages, captains in front of their divisions, and the practice yard. |
+| RulingTests | The hour and season of battles; waiting for night; morale and its reasons; guarding, selling and losing prisoners; freed people; the end of a house; honor, right to rule and heralds; bribes, poison and tunnels; laws that add up; peace with tribute or land; quarrels; demands; messengers; spare horses. |
+| BluntWeaponsTakePrisonersAndABribedGateIsOpen | The captain's blunt blows take prisoners and a sword does not. The gate is open when a guard was bribed. |
+| PagesForRulersOpenAndCanBeShownInAnotherLanguage | Opens every page that came with these rules and finds a translation for every phrase. |
+| RulerPreviews | Optional graphics test. The same pages in English and Chinese, the map in spring, autumn and a winter night, battles in three seasons, and a siege through the open gate at night. |
 | PreviewFrontier | Optional graphics test. Captures the open map, help, stories, lords, new town and village menus, weapon practice, promotion trees, field equipment, spell requirements, directed charges and a battle without its captain. |
 | Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, maps, weather, close combat, siege, Chinese text, the largest text size and lower quality. Restores the previous quality tier. |
 
@@ -294,4 +305,10 @@ $run.ExitCode
 41. Hire a mercenary company, and take up a claimant's cause to the end.
 42. Travel with companions who quarrel. Note whether their moods change too fast or too slowly.
 43. Cross the larger map from Gullhaven to Blackmere. Note whether the way feels too long.
-44. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+44. Attack at night on purpose, and play into winter. Note whether nights are too dark and winter too slow.
+45. Look at *Morale and money* after a defeat, a late payday and a long siege. Note whether the reasons are clear and the level feels fair.
+46. Give a division blunt weapons and take prisoners. March with them, sell them and recruit a few. Note whether escapes are annoying.
+47. Besiege a town and try a bribe, poison and a tunnel. Note whether a night attack through the open gate is too easy.
+48. As a ruler, make several laws, settle a quarrel between two lords, and make peace for land or a tribute. Note whether the other side's demands make sense.
+49. Send messengers for a lord and for news, demand food from a village, and buy spare horses. Note whether each is worth its price.
+50. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

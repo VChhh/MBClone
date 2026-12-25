@@ -20,16 +20,18 @@ namespace Briarwatch
             int line=0;
             void Entry(string text)=>Wrap(log,-140-line++*46,text,16,Quiet,620,44);
             if(World.courier>=0) Entry($"Dispatch: reach {World.places[World.courier].name} by day {World.due}");
+            if(World.Quarreling) Entry($"{World.lords[World.quarrelA-1].name} and {World.lords[World.quarrelB-1].name} quarrel over {World.places[World.quarrelOver].name}. Speak with one of them before day {World.quarrelEnds}");
             foreach(var c in World.contracts) Entry(World.Describe(c));
             if(line==0) Entry("No other work. Ask the people you meet.");
-            Button(log,World.courier>=0?"Dispatch under way":"Carry a dispatch",Top,0,-366,300,()=>Change(World.Dispatch));
+            Button(log,World.courier>=0?"Dispatch under way":"Carry a dispatch",Top,-158,-366,300,()=>Change(World.Dispatch));
+            Button(log,World.messengers.Count>0?"Messengers   /   "+World.messengers.Count:"Send a messenger",Top,158,-366,300,MessengerPage);
 
             var side=Box(r,Middle,340,0,436,404,"1C3944");
             Write(side,-28,World.afield?"ON THE ROAD":"IN "+World.Site.name.ToUpperInvariant()+"    /    STANDING "+World.standing[World.here],18,Accent);
             int row=0;
             var people=new List<int>(World.PeopleHere());
             // Companions who travel with the company always have a moment to talk.
-            for(int i=0;i<Marches.Friends;i++) if(World.Has(i)) people.Add(Notables.Friend(i));
+            for(int i=0;i<Marches.Friends;i++) if(World.Has(i) && World.heroes[i].herald<=0) people.Add(Notables.Friend(i));
             people.AddRange(World.Followers());
             // A large company stands in a grid below the people of the place.
             int fellows=0,friends=people.FindAll(p=>Notables.Joins(p) && World.Has(Notables.Which(p))).Count;

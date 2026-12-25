@@ -134,6 +134,7 @@ namespace Briarwatch
             if((Plan.engines&Engines.Ram)!=0) Ram=new Ram(models,Field);
             if((Plan.engines&Engines.Mangonel)!=0) Engine=new Mangonel(models,Field);
             PrepareEngines();
+            if(Plan.door && Plan.goal==Goal.Siege){Field.Batter(Field.GateHP);Announce("The small gate is open");}
         }
 
         void UpdateSiege(float dt)

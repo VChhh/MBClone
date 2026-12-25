@@ -8,7 +8,7 @@ Claim an area here before editing it; remove the row when done.
 
 | Agent | Area or files | Task | Since |
 | --- | --- | --- | --- |
-| - | - | - | - |
+| | | None | |
 
 The [handover](HANDOVER.md) records the previous release. This page covers the latest changes. This repository is the only place to continue the work. Codex's old working copy, `Documents/ChatGPT/MBClone` under the user's home folder, lacks later fixes. Do not copy files from it over this repository.
 
@@ -20,7 +20,20 @@ The user chose to keep the same captain for each campaign. Single-player and mag
 
 The [reference comparison](../ReferenceComparison.md) traces the changes to the three reference games and lists what still differs.
 
-**Newest changes**, finished on 2026-12-24 and committed on 2026-12-25. They close gaps A to J of the fourth review, all chosen by the user:
+**Newest changes**, finished and committed on 2026-12-25. They close gaps A to J of the fifth review, all chosen by the user:
+
+- **Time and seasons:** battles have the light of the hour on the map, and you can wait for night or morning. Four seasons. See `Seasons.cs`.
+- **Morale** settles at a level with reasons. A page shows them, with income and costs. See `Spirits.cs`.
+- **Prisoners:** soldiers with blunt weapons take them too. They have ranks and prices, slow you down and escape. People freed from a beaten lord may join. See `Captives.cs`.
+- **The end of a house** that has no land for 15 days. See `Downfall.cs`.
+- **Honor, right to rule** and companions who speak for you. See `Honor.cs`.
+- **Siege camp:** bribe a guard, poison the well or undermine the wall. See `Schemes.cs`.
+- **Lords** have friends and rivals, quarrel, and may leave their house. See `Bonds.cs`.
+- **Nine laws** that stand together, and **peace with terms**: a sum, a tribute, land, prisoners. See `Laws.cs` and `Terms.cs`.
+- **Demands** in villages, **spare horses** and **messengers**. See `Demands.cs` and `Messengers.cs`.
+- **Changed on the way:** ransom brokers only sit in friendly towns. The old single law of a save becomes the first of the new ones. Help has seventeen topics.
+
+**Before that, in `ee110f1`**, gaps A to J of the fourth review:
 
 - **Soldiers in battle:** riders charge through, turn and charge again. Horse archers and javelin riders circle. Soldiers raise shields under arrows. Commanders and sergeants choose a shieldwall, square or wedge. See `Cavalry.cs`.
 - **Captains of divisions:** companions lead, train and rally a division. L with one division selected hands over only that one. See `Captains.cs`.
@@ -32,7 +45,7 @@ The [reference comparison](../ReferenceComparison.md) traces the changes to the 
 - **Larger world:** 24 settlements and 18 lords on almost twice the area. Older saves gain the new land and lords.
 - **Changed on the way:** the whole map fits in its window. The People, Council, help and encyclopedia pages have room for more lines. A house with little land raises more men.
 
-**Before that, in `6aaec45`:**
+**Earlier, in `6aaec45`:**
 
 - **Battlefield and pace:** open fields of 100 to 152 m with hills and groves, armies that start 36 to 88 m apart, and soldiers who wear each other down slowly. Sergeants lead until the captain's first order. See `Country.cs`.
 - **Armies:** up to 100 a side, companies of up to 80, and larger lords' armies, garrisons and raider bands.
@@ -100,11 +113,11 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 | Check | Result | Source |
 | --- | --- | --- |
-| Play Mode suite | 256 tests: 246 passed, 0 failed, ten optional ones skipped. Run in two halves at the same time, in two copies of the project. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
-| Optional tests | `CompanyPreviews` passed. The others were last run before the newest changes and not repeated | Verified by Claude on 2026-12-24 |
-| Battle balance | With an idle captain, even battles in the open are won about a third of the time with 12 a side and nearly always from 25 a side. Sieges are won, small keep defences mostly. See the first table in [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
-| Screen review | The new and changed pages in English, captains in front of their divisions, and the practice yard. The Chinese pages were checked for missing text only | Claude, on 2026-12-24, from screenshots |
-| Campaign balance | Simulated only: see *Balance* below | Measured by Claude, 2026-12-24, with temporary probes that are not in the project |
+| Play Mode suite | 277 tests: 265 passed, 0 failed, 12 optional ones skipped. Run in two halves at the same time, in two copies of the project. Unity 6000.3.2f1. | Verified by Claude on 2026-12-25, on the current code |
+| Optional tests | `RulerPreviews` passed. The others were last run before the newest changes and not repeated | Verified by Claude on 2026-12-25 |
+| Battle balance | With an idle captain, even battles in the open are won about a third of the time with 12 a side and nearly always from 25 a side. Sieges are won, small keep defences mostly. See the first table in [Playtesting.md](../Playtesting.md). Not repeated since the newest changes, which barely touch battles | Measured by Claude on 2026-12-24 |
+| Screen review | The newest pages in English and Chinese, the map in spring, autumn and a winter night, battles in three seasons, and a night siege through the open gate | Claude, on 2026-12-25, from screenshots |
+| Campaign balance | Simulated only: see *Balance* below | Measured by Claude, 2026-12-25, with temporary probes that are not in the project |
 | Windows x64 build, in `Builds/Briarwatch/` | **Out of date.** Built before the current changes. Do not rebuild until the user asks | |
 | Sounds and music | Generated and loaded. Nobody has listened to them | |
 | Manual playthrough | Not done | |
@@ -118,8 +131,11 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 - All three keep defences of 82 against 96 or 97 were lost. Large defences may be too hard.
 - Defending your own banner against equal or slightly larger numbers was lost all 12 times with an idle captain. It is won against 19. An active captain has not been measured.
 - House Tide ends strongest in most simulated wars, with about 10 of 24 settlements after 300 days. Its corner of the map is easier to hold.
+- Saves written now hold laws, prisoners, seasons and quarrels that `ee110f1` does not know. Going back with such a save has not been tried.
+- A captain who ignores every quarrel loses one or two lords in 300 days. Nobody has judged whether that is too harsh.
+- The orchard battlefield has autumn colors in every season except winter.
 - Going back to `6aaec45` with a save written now has not been tried. Such saves hold 24 settlements, 18 lords and twelve companions, and the old code expects 15, nine and four.
-- Trading on the larger map pays about half as much again as before, or more: 400 crowns became 1,430 and 1,930 in 60 days.
+- Trading on the larger map pays well: 400 crowns became 1,320 and 1,720 in 60 days.
 - When many companions stand together in battle, their names overlap.
 - At the largest text size, buttons with a name and a price wrap onto two lines in the Market.
 - Saves written by the new code hold weapons and skill progress that older code does not know. Going back to `a080716` with such a save has not been tried.
@@ -129,13 +145,13 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 ### Balance
 
-No manual playthrough has been recorded. These are Claude's simulation results from 2026-12-24. All were measured with the current rules.
+No manual playthrough has been recorded. These are Claude's simulation results from 2026-12-25, measured with the current rules.
 
-- **Growth:** a captain who wins a fight every day has 30 renown between days 11 and 18, 60 between days 18 and 27, and 100 between days 26 and 41.
-- **War:** in 300 days about 67 settlements change hands, with 350 battles between lords, 82 sieges (32 succeed) and 8 revolts. No house was eliminated in 20 wars.
-- **Marches:** 1.8 to 2.5 days for an average journey, longer with a large company.
-- **Trade:** 400 crowns become 1,430 to 1,930 in 60 days after wages.
-- **Theft** at home for 30 days: 240 crowns become 0, or 600 with high scouting, and renown falls to 0.
+- **Growth:** a captain who wins a fight every day has 30 renown between days 11 and 18, 60 between days 18 and 25, and 100 between days 32 and 39.
+- **War:** in 300 days about 70 settlements change hands, with 325 battles between lords, 80 sieges (31 succeed) and 9 revolts. The houses end with about 10 (Tide), 6 (Thorn) and 8 (Ash) settlements. A house that loses all its land ends about half of the time.
+- **Marches:** 1.8 to 2.7 days for an average journey, longer with a large company.
+- **Trade:** 400 crowns become 1,320 to 1,720 in 60 days after wages.
+- **Theft** at home for 30 days: 240 crowns become 0, or stay the same with some scouting, and renown falls to 0.
 
 Battles against walls depend on small differences; see [memory/siege-balance.md](memory/siege-balance.md).
 
@@ -145,7 +161,7 @@ Suggestions, not yet agreed with the user:
 
 1. Play through the manual checks in [Playtesting.md](../Playtesting.md) and tune the balance. This is now the most useful step.
 2. Decide from play whether the ballista should shoot less often, and whether the new pace feels right: `Skirmish.Grind` sets it.
-3. The [reference comparison](../ReferenceComparison.md) lists the few gaps left. The user has seen them and has not chosen them. Do not suggest what the user called "too rpg"; see [memory/product-direction.md](memory/product-direction.md).
+3. All ten gaps of the fifth review are closed. On 2026-12-25 the user asked for good features of similar games. Wait for them to choose from that list, in [ReferenceComparison.md](../ReferenceComparison.md). They have already seen the older gaps there and did not pick them. Do not suggest what the user called "too rpg"; see [memory/product-direction.md](memory/product-direction.md).
 4. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
 5. Build the player, when the user asks.
 6. Real art, animation and sound. The user said the art can wait.

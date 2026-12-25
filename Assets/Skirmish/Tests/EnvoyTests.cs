@@ -136,7 +136,7 @@ namespace Briarwatch.Tests
             {
                 int favor=w.lords[angry[0]].favor;
                 w.Vote(true);
-                Assert.AreEqual(Law.Levy,w.law,w.message);
+                Assert.IsTrue(w.Stands(Law.Levy),w.message);
                 Assert.AreEqual(favor-6,w.lords[angry[0]].favor);
                 Assert.AreEqual(57,w.renown);
             }
@@ -220,7 +220,7 @@ namespace Briarwatch.Tests
             w.councilDay=0;
             Assert.IsEmpty(w.Seats());
             w.Propose(Motion.Law,(int)Law.Markets);
-            Assert.AreEqual(Law.Markets,w.law,w.message);
+            Assert.IsTrue(w.Stands(Law.Markets),w.message);
         }
     }
 }

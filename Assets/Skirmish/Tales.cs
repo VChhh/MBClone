@@ -266,7 +266,7 @@ namespace Briarwatch
         {
             contracts.Remove(c);crowns+=c.reward;Gain(35);tally.work++;
             if(c.giver>=LordBase){lords[c.giver-LordBase].favor+=10;lords[c.giver-LordBase].deeds++;}
-            else Favor(c.giver,10);
+            else {Favor(c.giver,10);if(honor<40) Honor(1);}
             message=$"A pleasure doing business. (+{c.reward} crowns, +35 XP)";
         }
 
@@ -291,9 +291,9 @@ namespace Briarwatch
         {
             if(formation?.Length!=4 || Array.Exists(formation,f=>f==null || !f.field.Valid || !f.veteran.Valid || !f.elite.Valid) || standing?.Length!=Sites) return false;
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
-            vigor=Mathf.Clamp(vigor,20,100);PerksValid();
+            vigor=Mathf.Clamp(vigor,20,100);PerksValid();Minded();Acquainted();Outlived();Bounded();
             if(!Independent() || !Courtly() || !Peopled() || !Befriended() || !Rooted() || !Governable() || !Enlisted() || !Rightful() || !Recorded()) return false;
-            Embassy();
+            Embassy();Lettered();Herded();
             return chapter is >=0 and <=7 && ending is >=0 and <=10 && Stocked() && SkillsValid() && EffortValid() && InfirmaryValid() && ExchangeValid() && ForgeValid() && Governed() && Accounted() && WarehousesValid() && Bound() && Contested() && Marshaled() && Known() && Charted() && Wild();
         }
     }

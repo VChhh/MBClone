@@ -189,7 +189,7 @@ namespace Briarwatch.Tests
             int from=w.lords[0].at;
             Quiet(w);w.Rest();
             Assert.AreNotEqual(from,w.lords[0].at,"They are on their way");
-            for(int i=0;i<Marches.Season && w.summons!=Summons.None;i++){Quiet(w);w.Rest();}
+            for(int i=0;i<Marches.Service && w.summons!=Summons.None;i++){Quiet(w);w.Rest();}
             Assert.AreEqual(Summons.None,w.summons);
             Assert.Greater(w.summonsRest,w.day);
             w.CallLords();

@@ -366,7 +366,7 @@ namespace Briarwatch.Tests
             foreach(var l in w.lords) if(l.house==House.Thorn){l.men=0;l.held=60;}
             for(int i=0;i<60 && w.offer!=(int)House.Thorn;i++){Quiet(w);if(w.offer>=0) w.Refuse();w.Rest();}
             Assert.AreEqual((int)House.Thorn,w.offer,"A beaten house wants peace");
-            Assert.Greater(w.offerCrowns,0,"and pays for it");
+            Assert.IsTrue(w.offerCrowns>0 || w.offerDaily>0 || w.offerSite>=0 && w.places[w.offerSite].owner==House.Thorn,"and pays for it: "+w.OfferTitle);
             int crowns=w.crowns,paid=w.offerCrowns;
             w.prisoner=3;w.Keep();
             w.Accept();

@@ -96,6 +96,8 @@ namespace Briarwatch
         }
         // Nobody likes to march against home.
         const int Reluctance=10;
-        int Mood(Fighter u)=>Mathf.Max(5,World.morale-(u.Folk==Plan.opposing && u.Folk!=Plan.allied?Reluctance:0));
+        // A company in ordinary spirits fights with a full heart.
+        const int Heart=15;
+        int Mood(Fighter u)=>Mathf.Clamp(World.morale+Heart-(u.Folk==Plan.opposing && u.Folk!=Plan.allied?Reluctance:0),5,100);
     }
 }

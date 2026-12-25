@@ -9,12 +9,12 @@ namespace Briarwatch
     // Leading an army of lords. A marshal or a ruler calls them, and other marshals call the player.
     public sealed partial class Marches
     {
-        public const int Season=12, Respite=8;
+        public const int Service=12, Respite=8;
         public Summons summons;
         public int summonsAt=-1, summonsUntil, summonsRest;
 
         // Lords come for a name or for a friend. Proud ones expect more.
-        public bool Heeds(int lord)=>lord==spouse || lords[lord].favor*2+renown/3>=(NatureOf(lord)==Nature.Proud?24:16);
+        public bool Heeds(int lord)=>lord==spouse || lords[lord].favor*2+renown/3+Esteem(lord)>=(NatureOf(lord)==Nature.Proud?24:16);
         public int Answered { get { int n=0; foreach(var l in lords) if(l.called>0) n++; return n; } }
 
         public void CallLords()
@@ -31,7 +31,7 @@ namespace Briarwatch
                 l.called=1;l.under=l.until=0;come++;
             }
             if(come==0){message="No lord answers your call.";return;}
-            summons=Summons.Gather;summonsUntil=day+Season;summonsAt=-1;
+            summons=Summons.Gather;summonsUntil=day+Service;summonsAt=-1;
             message=$"{come} lords answer your call and march to you."+(stay>0?$" {stay} will not come.":"");
             Tell("You called the lords to arms.");
         }
@@ -75,6 +75,7 @@ namespace Briarwatch
         int Obeyed(int lord)
         {
             var l=lords[lord];
+            if(l.bid>day) return here;
             if(l.called==0) return -1;
             return summons==Summons.Gather?here:summonsAt;
         }

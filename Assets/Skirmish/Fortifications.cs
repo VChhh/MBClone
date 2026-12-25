@@ -33,7 +33,7 @@ namespace Briarwatch
         public void Prepare(BattlePlan plan)
         {
             Layout(plan);
-            SetClimate(plan.region,plan.hour,plan.weather==Weather.Snow);
+            SetClimate(plan.region,plan.hour,plan.weather==Weather.Snow,plan.season);
             Objective=Point(0,plan.Walled ? 13 : plan.goal==Goal.Defend ? -10 : 0);
             if(plan.camp) Entrench();
             if(plan.arena) Arena(BattlePlan.Color(plan.allied),plan.lists==Lists.Mounted?18.6f:12.6f);
