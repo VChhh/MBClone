@@ -29,12 +29,13 @@ namespace Briarwatch
         public float SpellDelay { get; private set; }
         public bool Regroup { get; private set; }
         public bool Playing => State is Phase.Fighting or Phase.Practice or Phase.Visiting;
-        public bool CanRide => Horse.Alive && (Horse.Root.position - Player.Position).sqrMagnitude <= 9;
+        public bool CanRide => Player.Mounted || Nearest!=null;
         public float HitMarker { get; private set; }
         public float Elapsed { get; private set; }
         Phase beforePause;
         Models models;
         Projectiles projectiles;
+        public Projectiles Missiles=>projectiles;
         ChaseCamera chase;
         BattleHud hud;
         CombatAudio cues;
@@ -226,6 +227,7 @@ namespace Briarwatch
                 }
                 else
                 {
+                    ManTheCamp();
                     Deploy(Company.Guard, Plan.friends);
                     DeployHeroes();
                     Deploy(Company.Raider, Plan.enemies);
@@ -279,17 +281,20 @@ namespace Briarwatch
 
         public void ToggleMount()
         {
-            if (!Playing || !CanRide || !Horse.Root.gameObject.activeSelf) return;
+            if (!Playing || !CanRide || Player.Aloft && !Player.Floating) return;
             bool mount = !Player.Mounted;
             Vector3 right = Player.transform.right;
-            if (mount) Horse.Root.SetPositionAndRotation(Player.Position, Player.transform.rotation);
+            if (mount)
+            {
+                Player.Ride = Nearest;
+                Player.Ride.Root.SetPositionAndRotation(Player.Position, Player.transform.rotation);
+            }
             else
             {
                 var side = Vector3.Dot(Player.Position - Field.Center, right) > 0 ? -right : right;
-                Horse.Root.position = Field.Clamp(Player.Position + side*1.7f);
+                Player.Ride.Root.position = Field.Clamp(Player.Position + side*1.7f);
             }
             Player.Mount(mount);
-            if(mount) Player.Ride=Horse;
             rideSpeed = 0;
         }
 
@@ -297,6 +302,7 @@ namespace Briarwatch
         {
             if (reloading) return;
             var c = Controls;
+            if (c.View && Playing) {Options.First=!Options.First;c.View=false;}
             if(hud.Overlay && !Finished)
             {
                 Journey(Mathf.Min(.067f,Time.deltaTime));
@@ -339,12 +345,12 @@ namespace Briarwatch
             Elapsed += dt;
             HitMarker = Mathf.Max(0,HitMarker-dt);
             SpellDelay = Mathf.Max(0,SpellDelay-dt);
-            Mana = Mathf.Min(100, Mana + dt*(Player.Gear.Has(Perk.Wellspring)?9:6));
+            if(!Player.Floating) Mana = Mathf.Min(100, Mana + dt*((Player.Gear.Has(Perk.Wellspring)?9:6)+(Player.Gear.weapon.Has(Trait.Channels) && !Player.Bow?3:0)));
             spared = Mathf.Max(0,spared-dt);
             if (InTown) { SimulateVisit(dt); return; }
             UpdateSiege(dt);
             if(Leaderless) {Watch(dt);if(Finished) return;Direct(dt);}
-            else {UpdateCommand(dt);DrivePlayer(dt);}
+            else {UpdateCommand(dt);Hover(dt);DrivePlayer(dt);}
             if(Learning) Teach(dt);
             IndexSoldiers();
             foreach (var unit in units)
@@ -352,6 +358,8 @@ namespace Briarwatch
                 if(unit.Routed) continue;
                 if (unit.Alive && unit != Player && unit != Dummy) DriveSoldier(unit,dt);
                 if(unit.Mounted && unit.Present) RideContact(unit,dt);
+                if(unit==Player && unit.Mounted && unit.Alive && State==Phase.Fighting) Exert(3,unit.Speed*dt/7);
+                if (unit.Burning) Smoulder(unit,dt);
                 if (unit.Lunged(dt)) LandShove(unit);
                 if (unit.Advance(dt)) Strike(unit);
                 if (unit.Alive || unit.Fall<1 || unit.Flash>0) unit.Pose(dt);

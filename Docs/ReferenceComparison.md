@@ -44,11 +44,46 @@ Claude listed these against `58bdb48`, and the user asked for all of them. The d
 | Weapon parts | Smithing combines researched parts (*Bannerlord*) | Three blades and three grips for each weapon. No research |
 | Encyclopedia | Browsable, in *Bannerlord* | Seven chapters, opened from Help |
 
+## Gaps closed on 24 December, after the second review
+
+The user chose these from the list below, and asked for weapons from beyond the three games and for a spell to float.
+
+| Gap | In Briarwatch now |
+| --- | --- |
+| Weapon types | 16 melee and 12 ranged weapons, eight of them magic. They include a spear used with a shield, a greatsword, a halberd, a throwing hatchet, a sling, a chakram and a wand |
+| Horses and movement | Ride any horse without a rider, jump, crouch, first-person view |
+| Float (own idea) | A spell that lets the captain fly for as long as the mana lasts |
+| Battle orders | Turn troops to face a direction. Hand the command to a companion or sergeant and take it back |
+| Fortified camp | Fight from behind stakes and wagons when attacked in the open, for one load of timber |
+| Skills that grow with use | All eight, up to 10. Books that teach are still missing |
+
+## Gaps still open, second review on 24 December
+
+Claude compared the three games with `a080716`. The right column was checked in the code, not in play. Numbers 4, 5, 7 and 17 have since been closed, and are listed above. The user has not chosen among the rest. Linked statements come from search summaries of those pages; the rest is general knowledge. Of these, the first four would change play the most.
+
+| # | Gap | In the reference games | In Briarwatch now |
+| --- | --- | --- | --- |
+| 1 | Enemy towns and stealth | You need a disguise to enter, and guards can notice you. *Bannerlord* added [stealth](https://wccftech.com/mount-and-blade-ii-bannerlord-1-3-beta-update-stealth-diplomacy/) in 1.3 | Anyone who is not wanted walks into an enemy town openly. Camps and prisons are ordinary fights |
+| 2 | Diplomacy | Rulers declare war, vote on land and laws, and since 1.3 form [alliances and trade agreements](https://www.taleworlds.com/en/News/587) | Truces and peace offers only. Laws and land are decided alone |
+| 3 | Depth of sieges | Walls can be breached, engines destroyed, stones dropped on attackers, and the last defenders fight inside the keep | The gate is the only thing that breaks. Engines cannot be destroyed, and the battle ends in the courtyard |
+| 6 | Companions | Many to find. They judge your deeds and each other (*Warband*), and take [roles in the party](https://gamepur.com/guides/the-different-clan-roles-and-how-they-work-in-mount-and-blade-ii-bannerlord) (*Bannerlord*) | Four, each with a fixed benefit and no opinions |
+| 8 | After a conquest | Spare, plunder or ruin the town. Unhappy towns revolt | No choice. Only lords can turn away from a ruler |
+| 9 | Books | Books teach skills (*Warband*) | None. Skills grow with use |
+| 10 | Courtship | Visits, poems, rivals and family consent | One question once favor reaches 40 and a favor has been done |
+| 11 | Events on the road | Small events with choices, and since 1.5 [battle sites to search](https://www.gamespress.com/MOUNT-BLADE-II-BANNERLORD-AND-WAR-SAILS-EXPAND-CAMPAIGN-CHOICE-IN-MAJO) | Ambushes and eight landmarks |
+| 12 | Contract variety | Dozens, such as training villagers, spying and hunting fugitives | Eight kinds |
+| 13 | Other powers | Mercenary companies, and in *Warband* claimants to a throne | Three houses, the player and raiders |
+| 14 | Executions and feuds | Captured lords can be executed, which since 1.5 can start a blood feud | Ransom, release or keep |
+| 15 | Town pastimes | Practice bouts for money, and tavern games (*Bannerlord*) | Tournaments only |
+| 16 | Start options | Since 1.5, start as a trader, lord or ruler, with modifiers and a seed to share | Allegiance, background and difficulty |
+| 18 | Record of a campaign | Kills, battles and days served | Weapon practice, and a report for the last battle only |
+
+Two larger differences need a decision of their own: **boats and naval battles** (*Bannerlord: War Sails*), and a **larger world** with more lords, settlements and soldiers.
+
 ## Differences that remain
 
 * **Succession is deferred by user choice.** Keep the current captain throughout each campaign. The company can fight on after a defeat in the field. Rescue and capture remain possible. Bannerlord has a different campaign lifecycle with heirs and inheritance. [TaleWorlds clan and party notes](https://www.taleworlds.com/en/News/486)
 * **Deferred by the user:** art, animation, multiplayer and player builds. Firearms are replaced by magic.
 * **Scale:** 15 settlements, nine lords and 50 soldiers a side. The reference games have many more.
-* **Not compared again yet.** No new review has been made since these gaps were closed.
 
 See [rules and tuning](Skirmish.md) for Briarwatch-specific numbers and [test coverage](Playtesting.md) for what has been verified. The numerical values are local design choices.

@@ -200,15 +200,26 @@ namespace Briarwatch
             Button(play,"Dodge",bottomRight,-92,376,126,()=>c.Dodge=true);
             Button(play,"Kick",bottomRight,-231,376,126,()=>c.Kick=true);
             Button(play,"Ride",bottomLeft,96,368,128,()=>c.Mount=true);
-            var orders=Box(play,new(0,.5f),350,40,356,404,Panel);
-            string[] names={"Charge","Follow","Hold","Advance","Back","Retreat","Division","Shape","Spacing","Fire control","Mounts","Split","Map"};
+            // These two act on touch and as long as the finger stays down.
+            void Hold(string name,float y,Action down,Action up)
+            {
+                var button=Button(play,name,bottomRight,-370,y,126,()=>{});
+                var touch=button.gameObject.AddComponent<EventTrigger>();
+                void On(EventTriggerType kind,Action act){var e=new EventTrigger.Entry{eventID=kind};e.callback.AddListener(_=>act());touch.triggers.Add(e);}
+                On(EventTriggerType.PointerDown,down);On(EventTriggerType.PointerUp,up);
+            }
+            Hold("Jump",178,()=>c.Jump=c.Rising=true,()=>c.Rising=false);
+            Hold("Crouch",244,()=>c.Crouch=c.Sinking=true,()=>c.Sinking=false);
+            var orders=Box(play,new(0,.5f),350,40,356,460,Panel);
+            string[] names={"Charge","Follow","Hold","Advance","Back","Retreat","Division","Shape","Spacing","Fire control","Mounts","Split","Face","Hand over","Map"};
             Action[] acts={()=>c.Command=0,()=>c.Command=1,()=>c.Command=2,()=>c.Command=3,()=>c.Command=4,()=>c.Command=5,
-                ()=>c.GroupNext=true,()=>c.Formation=true,()=>c.Spacing=true,()=>c.FireOrder=true,()=>c.RideOrder=true,()=>c.Split=true,()=>c.Tactics=true};
-            for(int i=0;i<13;i++) Slim(Button(orders,names[i],Top,i==12?0:i%2==0?-87:87,-34-i/2*56,166,acts[i],i<6),50);
+                ()=>c.GroupNext=true,()=>c.Formation=true,()=>c.Spacing=true,()=>c.FireOrder=true,()=>c.RideOrder=true,()=>c.Split=true,()=>c.Face=true,()=>c.Lead=true,()=>c.Tactics=true};
+            for(int i=0;i<15;i++) Slim(Button(orders,names[i],Top,i==14?0:i%2==0?-87:87,-34-i/2*56,166,acts[i],i<6),50);
             orders.gameObject.SetActive(false);
             Button(play,"Orders",bottomLeft,96,434,128,()=>orders.gameObject.SetActive(!orders.gameObject.activeSelf));
             Button(play,"Sprint",bottomLeft,96,500,128,()=>c.Sprint=!c.Sprint);
             Button(play,"Pause",Vector2.one,-90,-48,128,battle.TogglePause);
+            Button(play,"View",Vector2.one,-224,-48,128,()=>c.View=true);
         }
 
         // The control strip names the keys in use, or the pad's orders while its shoulder is held.
@@ -222,8 +233,8 @@ namespace Briarwatch
             shown=key;
             string K(string id,string text)=>c.Name(id)+"   "+text+"        ";
             hints.text=battle.InTown?(c.Pad?"Left stick   Walk        ":"")+K("Sprint","Run")+K("Ride","Speak, trade or enter")+(c.Pad?"START":"ESC")+"   Pause or leave":
-                c.Commanding?"X  Charge     A  Follow     B  Hold     Y  Advance     RB  Back     RT  Retreat     D-pad  Division, shape, spacing, fire     L3  Mounts     R3  Hold there     SELECT  Split":
-                (K("Dodge","Dodge")+K("Attack","Strike")+K("Guard","Guard")+K("Heavy","Heavy")+K("Ranged","Ranged")+K("Art","Spell")+K("Spell","Cast")+K("Ride","Ride")+
+                c.Commanding?"X  Charge     A  Follow     B  Hold     Y  Advance     RB  Back     RT  Retreat     D-pad  Division, shape, spacing, fire     L3  Mounts     R3  Hold there     SELECT  Split     LT  Face     START  Hand over":
+                (K("Jump","Jump")+K("Crouch","Crouch")+K("Dodge","Dodge")+K("Attack","Strike")+K("Guard","Guard")+K("Heavy","Heavy")+K("Ranged","Ranged")+K("Art","Spell")+K("Spell","Cast")+K("Ride","Ride")+
                     (c.Pad?"LB   Orders        ":K("Map","Orders"))+(c.Pad?"START":"ESC")+"   Pause").Replace("        ","     ");
         }
 
@@ -252,10 +263,10 @@ namespace Briarwatch
             string stance=player.Blocking ? "Guard  "+player.GuardLine : player.Preparing ? "Ready  "+player.ReadyLine :
                 player.Bow ? player.Gear.ranged.ToString() : player.Tool.name;
             string spell=battle.CastTime>0 ? $"Focus {battle.CastTime:0.0}s" : battle.SpellDelay>0 ?
-                $"{battle.SpellDelay:0.0}s" : $"{battle.SpellCost(battle.Spell)} MP";
+                $"{battle.SpellDelay:0.0}s" : player.Floating && battle.Spell==Art.Float ? $"{battle.Drain:0} MP a second" : $"{battle.SpellCost(battle.Spell)} MP";
             status.text=$"{stance}   /   {(player.Bow?battle.Ammo+" left":player.ShieldUp?"Shield  "+player.Shield:player.Tool.shield?"No shield":"Two hands")}\n"+
-                $"{battle.Spell}    /    {spell}    /    {player.Gear.field.Other(battle.Spell)}\n"+ (player.Mounted ? $"Horse  {battle.Horse.Health}" : "On foot") +
-                (battle.Dummy?"":"   /   "+battle.Orders(battle.Selected).Order);
+                $"{battle.Spell}    /    {spell}    /    {player.Gear.field.Other(battle.Spell)}\n"+ (player.Mounted ? $"Horse  {player.Ride.Health}" : player.Floating ? "Floating" : player.Crouched ? "Crouching" : "On foot") +
+                (battle.Dummy?"":"   /   "+(battle.Delegated?"Handed over":battle.Orders(battle.Selected).Order.ToString()));
             RefreshMap();
             crosshair.text = battle.Leaderless ? "" : battle.HitMarker > 0 ? "X" : "+";
             crosshair.color = Tint(battle.HitMarker > 0 ? Accent : Cream);
@@ -263,7 +274,8 @@ namespace Briarwatch
             prompt.text = battle.Learning ? battle.Lesson : battle.NoticeLeft>0 ? battle.Notice : battle.Leaderless ?
                 $"{battle.Controls.Name("Attack")}   Watch another soldier       {battle.Controls.Name("Sprint")}   Faster" : player.Preparing ?
                 $"Release   /   {battle.ReadyPower:P0}       {battle.Controls.Name("Guard")}   Cancel" : player.Mounted ? use+"    Dismount" :
-                battle.Handy != null ? use+"    " + battle.Handy : battle.CanRide && battle.Horse.Root.gameObject.activeSelf ? use+"    Mount Rowan" :
+                player.Floating ? $"{battle.Controls.Name("Jump")}   Rise       {battle.Controls.Name("Crouch")}   Sink"+(battle.Spell==Art.Float?$"       {battle.Controls.Name("Spell")}   Land":"") :
+                battle.Handy != null ? use+"    " + battle.Handy : battle.Nearest != null ? use+(battle.Nearest==battle.Horse?"    Mount Rowan":"    Mount this horse") :
                 battle.Dummy ? "Approach and strike, or aim with the bow" : "";
             occupied.Clear();
             foreach (var pair in markers)

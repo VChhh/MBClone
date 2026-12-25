@@ -5,11 +5,13 @@ namespace Briarwatch
 {
     public sealed partial class Marches
     {
-        // Keep these indices stable in old campaigns. Melee 0..3, launchers 4..6.
+        // One record for each family of weapons. Keep their order: old campaigns hold the same seven numbers,
+        // which once stood for the sabre, pike, maul, axe, bow, crossbow and javelin.
         public const int WeaponCount=7, MaxPractice=5;
         public int[] experience=new int[WeaponCount];
-        public static int Track(Launcher kind)=>4+(int)kind;
-        public static string WeaponName(int track)=>track<4?((Weapon)track).ToString():((Launcher)(track-4)).ToString();
+        public static int Track(Launcher kind)=>Weaponry.Of(kind).track;
+        public static int Track(Weapon kind)=>Weaponry.Of(kind).track;
+        public static string WeaponName(int track)=>Weaponry.Families[track];
         public static int Threshold(int rank)=>100*rank*(rank+1);
         public int Proficiency(int track)
         {
@@ -51,7 +53,7 @@ namespace Briarwatch
                 bar.rectTransform.localScale=new(fraction,1,1);
                 Label(row,Middle,342,0,196,48,16,Cream).text=rank==Marches.MaxPractice?"Mastered":$"{points} / {next}";
             }
-            Write(r,-602,"Each rank adds one damage with that weapon. Training targets and spells give no practice.",16,Quiet);
+            Write(r,-602,"Each rank adds one damage with every weapon of that family. Training targets and spells give no practice.",16,Quiet);
         }
     }
 }

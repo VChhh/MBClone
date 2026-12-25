@@ -213,6 +213,7 @@ namespace Briarwatch
             if(Barred) Stop();
         }
 
+        [NonSerialized] float paced;
         void Step(float hours)
         {
             Learn(Lesson.March);
@@ -235,6 +236,9 @@ namespace Briarwatch
                 else {route.Clear();route.Add(folk.At);}
             }
             float left=Pace*hours;
+            // Every road teaches a scout something.
+            paced+=left;
+            if(paced>=12){Exercise(7,(int)(paced/12));paced%=12;}
             for(int guard=0;guard<20 && left>.001f && route.Count>0;guard++)
             {
                 float ease=Ease(LandAt(at)),far=Vector2.Distance(at,route[0]);

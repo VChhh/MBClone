@@ -4,7 +4,8 @@ namespace Briarwatch
 {
     // Slot one is the wearer's graded melee weapon. Launcher refers to the
     // graded ranged weapon. Extra melee weapons are plain issues from stores.
-    public enum Carry { Empty, Launcher, Ammunition, Shield, Sword, Pike, Maul, Axe }
+    // The blades follow the order of the Weapon enum.
+    public enum Carry { Empty, Launcher, Ammunition, Shield, Sword, Pike, Maul, Axe, Spear, Greatsword, Halberd, Dagger, Rapier, Mace, Flail, Soulscythe, Runestaff, Emberblade, Frostaxe, Stormhammer }
 
     // Value type so copying a loadout or deploying a fighter never shares edits.
     [Serializable]
@@ -41,11 +42,11 @@ namespace Briarwatch
             get
             {
                 if(!chosen)return true;
-                if((uint)opening>4 || (uint)reserve>4 || opening==reserve)return false;
+                if((uint)opening>=Arts.Count || (uint)reserve>=Arts.Count || opening==reserve)return false;
                 for(int i=1;i<Slots;i++)
                 {
                     var item=this[i];
-                    if((uint)item>(int)Carry.Axe || item is not (Carry.Empty or Carry.Ammunition) && Count(item)>1)return false;
+                    if((uint)item>(int)Carry.Stormhammer || item is not (Carry.Empty or Carry.Ammunition) && Count(item)>1)return false;
                 }
                 return true;
             }
@@ -81,8 +82,8 @@ namespace Briarwatch
             kit.ClearDuplicate(primary);
             // A newly recruited soldier can inherit a template from a higher
             // rank, and changes of allegiance can remove the Ash Focus bonus.
-            if(!Arts.Allowed(kit.opening,power))kit.opening=kit.reserve==Art.Ember?Art.Rally:Art.Ember;
-            if(!Arts.Allowed(kit.reserve,power))kit.reserve=kit.opening==Art.Rally?Art.Ember:Art.Rally;
+            if(!Arts.Suits(kit.opening,role,power))kit.opening=kit.reserve==Art.Ember?Art.Rally:Art.Ember;
+            if(!Arts.Suits(kit.reserve,role,power))kit.reserve=kit.opening==Art.Rally?Art.Ember:Art.Rally;
             if(role==Role.Captain)kit.casting=true;
             return kit;
         }
@@ -90,11 +91,11 @@ namespace Briarwatch
         {
             if(Count(Carry.Launcher)==0)return 0;
             int bundles=Count(Carry.Ammunition);
+            var kind=Weaponry.Of(missile);
             // Throwing weapons include their first bundle.
-            if(missile==Launcher.Javelin)bundles++;
+            if(kind.thrown)bundles++;
             if(bundles==0)return 0;
-            return bundles*(missile switch {Launcher.Crossbow=>12,Launcher.Javelin=>8,_=>18})+
-                (calling==Calling.Hunter?6:0);
+            return bundles*kind.bundle+(calling==Calling.Hunter?Math.Min(6,kind.bundle):0);
         }
     }
 }

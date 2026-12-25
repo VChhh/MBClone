@@ -8,7 +8,7 @@ Open **Company → Promotion tree** to train fit soldiers. Each recruit has two 
 
 Choose **Field equipment** on Company, Captain or Custom battle. Select the captain, a companion or a division. In the campaign, use the **Rank** button to customize a division's veterans and elites. Each fighter carries four items and prepares two spells. A typical set is a sword, bow, ammunition and shield. Armor, horses and the pack have separate space. **Spell 1** and **Spell 2** show each spell's power requirement. Raise Focus or promote soldiers to unlock more spells. Choosing a spell enables automatic casting for that troop or companion.
 
-In **Campaign**, check **Company** for fit and wounded troops and **Captain → Weapon practice** for weapon ranks. **Market → Price book** compares prices you have seen and lets you march to a market. In friendly towns, open **Guild bank** to deposit or borrow, or take iron and timber to the **Forge** to outfit the company or fill an order. **Captain → Perks** and **Armor pieces** develop the captain further. **Help → Encyclopedia** describes places, lords, soldiers, goods and equipment. An owned workshop also has a **Warehouse** for supplies and daily production.
+In **Campaign**, check **Company** for fit and wounded troops and **Captain → Weapon practice** for weapon ranks. **Market → Price book** compares prices you have seen and lets you march to a market. In friendly towns, open **Guild bank** to deposit or borrow, or take iron and timber to the **Forge** to outfit the company or fill an order. **Captain → Melee weapons** and **Ranged weapons** list 16 melee and 12 ranged weapons, eight of them magic and sold only in towns. Skills grow as you use them. **Captain → Perks** and **Armor pieces** develop the captain further. If you are attacked in the open, a load of timber lets you **fight from a camp**. **Help → Encyclopedia** describes places, lords, soldiers, goods and equipment. An owned workshop also has a **Warehouse** for supplies and daily production.
 
 Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unity) and press Play. This is also the first enabled build scene. The terrain, characters and interface appear when the scene runs.
 
@@ -37,12 +37,15 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Heavy strike | F |
 | Kick, or bash with a raised shield | X |
 | Cast, switch between equipped spells | Q, Tab |
-| Mount or dismount | E near your horse |
+| Mount or dismount | E near your horse, or any horse that has lost its rider |
+| Jump, crouch | Space, C |
+| Float: rise, sink | Space, C, after casting the spell. Cast again to land. |
+| First person, or back over the shoulder | P |
 | Climb a ladder or fire the mangonel, in a siege | E beside it |
 | Take a weapon from the ground. Arrows are picked up by walking over them. | E beside it |
 | Take or leave a place on the wall, when defending a keep | E inside the wall, behind a ladder |
 | Speak, trade or go through a door, in a settlement | E beside the person or place |
-| All troops follow or charge | Space |
+| All troops follow or charge | T |
 | Show the map and orders | M |
 | Choose a troop group | G |
 | Charge, follow, hold, advance, back, retreat | F1 to F6 |
@@ -51,6 +54,8 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Formation shape, spacing | V, B. Choose Shieldwall with a movement or hold order to raise shields. |
 | Hold fire, dismount or remount troops | H, J |
 | Split the selected division, or send a detachment back | N |
+| Turn the selected troops to where you look | K |
+| Let your lieutenant command, or take the command back | L |
 | Pause or resume | Escape |
 | Leave the battle | R. In a campaign battle the first press pauses. **Break off** keeps your survivors when no enemy is close. **Give up** counts as a defeat. |
 
@@ -58,7 +63,7 @@ On the campaign map, click a place, a banner or open ground to march there. If y
 
 In menus, a gamepad or the arrow keys move the selection, A or Enter confirms, and B or Escape goes back.
 
-On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold, Y advance, RB back, RT retreat. The D-pad sets the division, shape, spacing and fire control, and Select splits a division. Both triggers together kick or bash. On a touch screen, **Orders** opens the same choices.
+On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold, Y advance, RB back, RT retreat. The D-pad sets the division, shape, spacing and fire control, Select splits a division, the left trigger turns it and Start hands over the command. Both triggers together kick or bash. A jumps, B crouches, and the left trigger with D-pad down changes the view. On a touch screen, **Orders** opens the same choices.
 
 ## Develop
 

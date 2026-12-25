@@ -11,7 +11,8 @@ namespace Briarwatch
         public Rank Shape;
         public float Gap=1.65f;
         public Vector3 Point, Forward=Vector3.forward;
-        public bool HoldFire, OnFoot;
+        // Watch: the ranks keep looking along Forward until the enemy reaches them.
+        public bool HoldFire, OnFoot, Watch;
 
         public Vector3 Offset(int i,int count)
         {
@@ -68,6 +69,8 @@ namespace Briarwatch
                 if(!other.Present || unit.Team==other.Team) continue;
                 float distance=(other.Position-unit.Position).sqrMagnitude;
                 if(other.Perched && !unit.CanShoot) continue;
+                // Out of reach overhead: only worth a look when nobody else is left.
+                bool above=other.Aloft && !unit.CanShoot && other.Position.y-unit.Position.y>2;
                 // While the gate stands, prefer enemies on the same side of the wall.
                 bool separated=game.Field.GateHP>0 && !unit.Perched && game.Field.Inside(unit.Position)!=game.Field.Inside(other.Position);
                 int priority=0;
@@ -79,6 +82,7 @@ namespace Briarwatch
                 }
                 if(unit.Mounted && other.Job is Role.Archer or Role.Mage) distance*=.56f;
                 if(separated) distance*=9;
+                if(above) distance+=2500;
                 if(priority<chosen || priority==chosen && distance>=best) continue;
                 chosen=priority;best=distance;
                 unit.Target=other;

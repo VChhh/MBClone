@@ -21,6 +21,9 @@ namespace Briarwatch
                 var house=foe?Plan.opposing:Plan.allied;
                 var kit=new Loadout{mail=Mail.Plate,weaponGrade=Grade.Fine,mailGrade=Grade.Fine,breed=Breed.Destrier,
                     power=3+Plan.prowess/12,skill=4+Plan.prowess/12,riding=3};
+                // Every lord has a favorite weapon, and later in a war an enchanted one.
+                kit.weapon=Plan.prowess>=45?new[]{Weapon.Stormhammer,Weapon.Soulscythe,Weapon.Emberblade,Weapon.Frostaxe}[id%4]:
+                    new[]{Weapon.Sword,Weapon.Mace,Weapon.Greatsword,Weapon.Axe,Weapon.Halberd}[id%5];
                 bool south=Plan.goal==Goal.Hold?foe:!foe;
                 float side=(k%2==0?-1:1)*(4.5f+k/2*3);k++;
                 var at=ClearSpawn(Field.Point(side,south?-14:14));

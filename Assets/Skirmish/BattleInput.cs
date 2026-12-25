@@ -28,6 +28,8 @@ namespace Briarwatch
         public Vector2 Move, Stick, Pointer;
         public bool Attack, Aim, Sprint, Mount, Order, Sword, Bow, Fire, Heavy, Start, Pause, Restart, Train, Back;
         public bool CycleWeapon;
+        // Jump and Crouch are single presses. Rising and Sinking last as long as the key is down.
+        public bool Jump, Crouch, Rising, Sinking, View, Face, Lead;
         public bool Held, Dodge, Kick, Split, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, FireOrder, RideOrder;
         public int Command=-1;
         public bool Touch = Application.isMobilePlatform;
@@ -58,7 +60,10 @@ namespace Briarwatch
             map["Interact"].started += c => { if(!Ordered(c)) Mount = true; };
             map["Previous"].performed += c => { if(!Ordered(c)) Sword = true; };
             map["Next"].performed += c => { if(!Ordered(c)) Bow = true; };
-            map["Jump"].performed += c => { if(!Ordered(c)) Order = true; };
+            map["Jump"].performed += c => { if(!Ordered(c)) Jump = Rising = true; };
+            map["Jump"].canceled += _ => Rising = false;
+            map["Crouch"].performed += c => { if(!Ordered(c)) Crouch = Sinking = true; };
+            map["Crouch"].canceled += _ => Sinking = false;
 
             foreach(var (part,label) in new[]{("Up","Forward"),("Down","Back"),("Left","Left"),("Right","Right")})
                 Track(part,label,"Move","Left stick",part.ToLowerInvariant());
@@ -83,18 +88,26 @@ namespace Briarwatch
             Button("Roll","<Keyboard>/leftCtrl","rightStickPress",() => Dodge=true);
             Button("Kick","<Keyboard>/x",null,() => Kick=true);
             Button("Arts","<Keyboard>/tab","dpad/up",() => CycleArt=true);
-            Button("Map","<Keyboard>/m","dpad/down",() => Tactics=true);
+            // With the left trigger held, the map button of a pad changes the view.
+            Button("Map","<Keyboard>/m","dpad/down",() => {if(Pad && Aim) View=true;else Tactics=true;});
+            Button("View","<Keyboard>/p",null,() => View=true);
+            Button("Rally","<Keyboard>/t",null,() => Order=true);
+            Button("Face","<Keyboard>/k",null,() => Face=true);
+            Button("Lead","<Keyboard>/l",null,() => Lead=true);
             Track("Guard","Guard or aim","Guard","LT");
             Track("Heavy","Heavy blow","Strong","RT");
             Track("Dodge","Dodge","Roll","R3");
             Track("Kick","Kick or bash","Kick","LT + RT");
+            Track("Jump","Jump or rise","Jump","A");
+            Track("Crouch","Crouch or sink","Crouch","B");
+            Track("View","First person","View","LT + D-pad down");
             Track("Melee","Melee weapon","Previous","D-pad left");
             Track("Ranged","Ranged weapon","Next","D-pad right");
             Track("Spell","Cast spell","Fireball","RB");
             Track("Art","Next spell","Arts","D-pad up");
             Track("Ride","Use or ride","Interact","Y");
             Track("Map","Orders map","Map","D-pad down");
-            Track("Rally","Rally or charge","Jump","A");
+            Track("Rally","Rally or charge","Rally",null);
             for(int i=0;i<6;i++)
             {
                 int n=i;
@@ -109,6 +122,8 @@ namespace Briarwatch
                 Button(id,"<Keyboard>/"+key,null,press);
                 Track(id,label,id,null);
             }
+            Track("Face","Face where aimed","Face",null);
+            Track("Lead","Hand over command","Lead",null);
             var command=map.AddAction("Command",InputActionType.Button,"<Gamepad>/leftShoulder");
             command.performed += _ => Commanding=Pad=true;
             command.canceled += _ => Commanding=false;
@@ -140,6 +155,8 @@ namespace Briarwatch
                 case "leftStickPress": RideOrder=true; break;
                 case "rightStickPress": Focus=true; break;
                 case "select": Split=true; break;
+                case "leftTrigger": Face=true; break;
+                case "start": Lead=true; break;
                 default: return false;
             }
             return true;
@@ -209,7 +226,11 @@ namespace Briarwatch
             {
                 int at=part.IndexOf('=');
                 var bind=at<0?null:binds.Find(b=>b.Id==part.Substring(0,at));
-                bind?.Action.ApplyBindingOverride(bind.Index,part.Substring(at+1));
+                if(bind==null) continue;
+                // A key saved before a new control came to use it stays with its old control.
+                string path=part.Substring(at+1),free=bind.Path;
+                foreach(var other in binds) if(other!=bind && other.Path==path) other.Action.ApplyBindingOverride(other.Index,free);
+                bind.Action.ApplyBindingOverride(bind.Index,path);
             }
         }
 
@@ -223,6 +244,7 @@ namespace Briarwatch
         {
             Pointer = Vector2.zero;
             Command=-1;
+            Jump=Crouch=View=Face=Lead=false;
             CycleWeapon=Dodge=Kick=Split=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=FireOrder=RideOrder=false;
             Attack = Mount = Order = Sword = Bow = Fire = Heavy = Start = Pause = Restart = Train = Back = false;
         }

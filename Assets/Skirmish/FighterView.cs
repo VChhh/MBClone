@@ -7,12 +7,13 @@ namespace Briarwatch
     sealed class FighterView
     {
         readonly Fighter unit;
+        readonly Models paint;
         readonly Transform root, torso, swordArm, bow, sword, shield, left, right, head, offArm, leftKnee, rightKnee, cape;
         readonly float lookOut, topple;
         readonly Renderer[] plates;
         readonly Material[] originals;
         readonly Material hit;
-        float stride, age;
+        float stride, age, low;
         bool flashing;
         readonly TrailRenderer blade;
         static readonly string[] Skins = { "E0B08C", "C99673", "A8744F", "7C5238", "D9A47E" };
@@ -20,6 +21,7 @@ namespace Briarwatch
         public FighterView(Fighter unit, Models m)
         {
             this.unit = unit;
+            paint = m;
             int seed = (unit.GetInstanceID() & 0x7fffffff) / 2;
             lookOut = seed % 97;
             topple = new[] { 0f, 55, -60, 170 }[seed % 4];
@@ -134,15 +136,7 @@ namespace Briarwatch
                 m.Part(swordArm, civil ? cloth : Hide, new(0,-.06f,.14f), new(.17f,.18f,.36f),'r',90);
                 m.Part(swordArm, glove, new(0,-.1f,.33f), new(.13f,.13f,.14f),'g');
                 sword = Node(swordArm, "Blade", new(0,-.12f,.33f));
-                bool pike=unit.Gear.weapon==Weapon.Pike;
-                float len=pike?2.28f:1.16f;
-                m.Part(sword, Gold, new(0,.04f,.09f), new(.32f,.06f,.09f),'b',-30);
-                m.Part(sword, unit.Gear.weapon==Weapon.Sword?Bone:Hide, new(0,len*.26f,len*.48f),
-                    new(.089f,len,.062f),'b',60);
-                if(unit.Gear.weapon is Weapon.Maul or Weapon.Axe)
-                    m.Part(sword,unit.Job==Role.Mage?"+BD8FFF":Steel,new(0,.56f,.92f),
-                        new(.24f,.32f,.34f),unit.Gear.weapon==Weapon.Maul?'b':'g',60);
-                else m.Part(sword, Steel, new(0,len*.55f,len*.95f), new(.11f,.26f,.09f),'c',60);
+                float len=Workshop.Melee(m,sword,unit.Gear.weapon,unit.Job==Role.Mage);
                 if(unit.Gear.weaponGrade>=Grade.Fine)
                     m.Part(sword,unit.Gear.weaponGrade==Grade.Master?"+BFE9FF":Gold,new(0,len*.29f,len*.5f),new(.03f,len*.86f,.07f),'b',60);
                 blade = Node(sword, "Edge", new(0,len*.5f,len*.9f)).gameObject.AddComponent<TrailRenderer>();
@@ -153,25 +147,42 @@ namespace Briarwatch
                 m.Part(shield, cloth, new(0,0,.065f), new(.59f,.04f,.59f),'r',90);
                 m.Part(shield, trim, new(0,0,.1f), new(.23f,.13f,.23f),'g',90);
                 bow = Node(torso, "Yew bow", new(-.33f,.28f,.46f));
-                if(unit.Gear.ranged==Launcher.Javelin)
-                    m.Part(bow,Wood,new(0,0,0),new(.058f,1.9f,.058f),'r',65);
-                else
-                {
-                bool cross=unit.Gear.ranged==Launcher.Crossbow;
-                if(cross) m.Part(bow,Hide,Vector3.zero,new(.1f,.13f,1.13f));
-                for (int i = -2; i <= 2; i++)
-                {
-                    m.Part(bow, i == 0 ? Gold : Wood, new(0,.29f*i,-.045f*i*i),
-                        new(.055f,.33f,.055f),'b',-16*i);
-                }
-                m.Part(bow, Bone, new(0,0,-.27f), new(.012f,1.43f,.012f));
-                m.Part(bow, Hide, new(0,-.05f,-.19f), new(.17f,.18f,.45f));
-                }
+                Workshop.Ranged(m,bow,unit.Gear.ranged);
             }
             plates = root.GetComponentsInChildren<Renderer>();
             originals = System.Array.ConvertAll(plates, r => r.sharedMaterial);
             hit = m.Paint("+FFF0AE");
             Animate(0);
+        }
+
+        // In first person only the arms and what they hold are drawn. The shadow stays whole.
+        bool veiled;
+        void Veil(bool on)
+        {
+            if (on == veiled) return;
+            veiled = on;
+            foreach (var part in torso.GetComponentsInChildren<Renderer>(true))
+            {
+                var at = part.transform;
+                if (part is TrailRenderer || at.IsChildOf(swordArm) || at.IsChildOf(offArm) || bow && at.IsChildOf(bow) || shield && at.IsChildOf(shield)) continue;
+                part.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+        }
+
+        // A turning circle of light carries a floating captain.
+        Transform glow;
+        void Glow()
+        {
+            if (!glow)
+            {
+                glow = Node(root, "Circle", new(0,-.06f,0));
+                for (int i = 0; i < 10; i++)
+                {
+                    var turn = Quaternion.Euler(0,i*36,0);
+                    paint.Part(glow, i%2==0 ? "+9FE8FF" : "+E4C8FF", turn*new Vector3(0,0,i%2==0 ? .62f : .42f), new(.3f,.03f,.06f)).localRotation = turn;
+                }
+            }
+            glow.localRotation = Quaternion.Euler(0,age*130,0);
         }
 
         public void Remove()
@@ -183,6 +194,8 @@ namespace Briarwatch
         public void Animate(float dt)
         {
             if (unit.Routed) return;
+            if (glow) glow.gameObject.SetActive(unit.Floating);
+            if (unit.Floating) Glow();
             if (flashing != (unit.Flash > 0))
             {
                 flashing = !flashing;
@@ -192,7 +205,10 @@ namespace Briarwatch
             stride += dt * unit.Speed * 2.6f;
             float pace = Mathf.Clamp01(unit.Speed * .4f), step = Mathf.Sin(stride) * pace, lift2 = Mathf.Cos(stride) * pace;
             float clock = lookOut + stride * .3f + (age += dt), breath = Mathf.Sin(clock * 1.7f);
-            root.localPosition = new(0, (unit.Mounted ? .82f : 0) + .045f * Mathf.Abs(step), Mathf.Sin(Mathf.PI * Mathf.Clamp01(unit.Swing)) * .13f);
+            bool air = unit.Aloft && !unit.Mounted;
+            low = Mathf.MoveTowards(low, unit.Crouched ? 1 : 0, dt*6);
+            Veil(unit.Veiled);
+            root.localPosition = new(0, (unit.Mounted ? .82f : -.4f*low) + .045f * Mathf.Abs(step), Mathf.Sin(Mathf.PI * Mathf.Clamp01(unit.Swing)) * .13f);
             // Bodies fall forward, backward or to a side.
             var fall = Quaternion.Euler(0, topple, 0);
             root.localRotation = fall * Quaternion.Euler(-88 * Mathf.Max(unit.Fall,Mathf.Min(1,unit.Fallen*3)), 0, 0) * Quaternion.Inverse(fall) *
@@ -200,12 +216,23 @@ namespace Briarwatch
             if (unit.Job == Role.Dummy) return;
             left.localRotation = unit.Mounted ? Quaternion.Euler(-52,0,-28) : Quaternion.Euler(step * 38 - 4,0,0);
             right.localRotation = unit.Mounted ? Quaternion.Euler(-52,0,28) : Quaternion.Euler(-step * 38 - 4,0,0);
+            if (low > 0)
+            {
+                left.localRotation = Quaternion.Euler(-74*low + step*22,0,0);
+                right.localRotation = Quaternion.Euler(-30*low - step*22,0,0);
+            }
+            // Legs trail behind in a spell and tuck in for a jump.
+            if (air)
+            {
+                left.localRotation = Quaternion.Euler(unit.Floating ? 16+5*breath : -46,0,0);
+                right.localRotation = Quaternion.Euler(unit.Floating ? 30-5*breath : -14,0,0);
+            }
             // A kick lifts the right leg straight ahead.
             if (unit.Lunge>0 && !unit.Bashing) right.localRotation = Quaternion.Euler(-88 * Mathf.Sin(Mathf.PI * unit.LungePart),0,0);
             float buckle = 70 * Mathf.Sin(Mathf.PI * Mathf.Clamp01(unit.Fall));
-            leftKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : 8 + 58 * Mathf.Max(0,-lift2) + buckle,0,0);
-            rightKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : 8 + 58 * Mathf.Max(0,lift2) + buckle,0,0);
-            float lean = unit.Mounted ? 0 : Mathf.Min(11, unit.Speed * 1.5f);
+            leftKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : air ? 44 : 96*low + 8 + 58 * Mathf.Max(0,-lift2) + buckle,0,0);
+            rightKnee.localRotation = Quaternion.Euler(unit.Mounted ? 58 : air ? 34 : 78*low + 8 + 58 * Mathf.Max(0,lift2) + buckle,0,0);
+            float lean = unit.Mounted ? 0 : Mathf.Min(11, unit.Speed * 1.5f) + 13*low;
             torso.localPosition = Vector3.up * (.94f + .008f * breath);
             if (cape) cape.localRotation = Quaternion.Euler(7 + Mathf.Min(44, unit.Speed * 5.5f) + 3 * breath + 4 * Mathf.Abs(step), 0, 3 * step);
             bool unarmed = unit.Sheathed || unit.Job == Role.Villager;
@@ -227,7 +254,7 @@ namespace Briarwatch
                 unit.Bow ? Quaternion.Euler(-84, 10, 0) : unit.ShieldUp ? Quaternion.Euler(unit.Blocking ? -96 : -62, unit.Blocking ? 34 : 0, 0) :
                 unit.Mounted ? Quaternion.Euler(-58, 20, 0) : Quaternion.Euler(-34 - step * 24, 14, 0);
             float draw = Mathf.Clamp01(unit.Cooldown * 2);
-            bow.localRotation = Quaternion.Euler(0,0,unit.Gear.ranged==Launcher.Crossbow ? 90 : -15 * draw);
+            bow.localRotation = Quaternion.Euler(0,0,unit.Gear.ranged is Launcher.Crossbow or Launcher.Repeater ? 90 : -15 * draw);
             float lift=unit.Preparing ? 1 : t>0 ? 1-Mathf.Clamp01(t*2.4f) : 0;
             if(unarmed)
             {
@@ -245,6 +272,8 @@ namespace Briarwatch
             swordArm.localRotation = Quaternion.Euler(unit.Bow ? -24 : side==Line.High ? -72*lift+20*Mathf.Sin(t*Mathf.PI) : (unit.Heavy ? -54 : -24) * cut,
                 unit.Bow ? -36 - 45 * draw : 68 * cut, 0);
             }
+            // In first person a long blade must not stand in the middle of the view.
+            if (veiled) swordArm.localPosition += new Vector3(.12f,-.22f,-.02f);
         }
     }
 }

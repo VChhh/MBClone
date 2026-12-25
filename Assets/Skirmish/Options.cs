@@ -15,7 +15,7 @@ namespace Briarwatch
         static void Write(string key,float value)=>PlayerPrefs.SetFloat(Profile+key,value);
         public static void Forget()
         {
-            foreach(string key in new[]{"MusicVolume","SoundVolume","Look","Invert","Taught","Text","View","Language","Window","Detail","Sync","Keys"})
+            foreach(string key in new[]{"MusicVolume","SoundVolume","Look","Invert","Taught","Text","View","Language","Window","Detail","Sync","Keys","First"})
                 PlayerPrefs.DeleteKey(Profile+key);
         }
         // Earlier versions stored only an on or off switch.
@@ -24,6 +24,8 @@ namespace Briarwatch
         public static float Sound { get=>Read("SoundVolume",Off("Sound")?0:.8f); set=>Write("SoundVolume",Mathf.Clamp01(value)); }
         public static float Look { get=>Read("Look",1); set=>Write("Look",Mathf.Clamp(value,.2f,3)); }
         public static bool Invert { get=>Read("Invert",0)>0; set=>Write("Invert",value?1:0); }
+        // The view from the captain's own eyes. A key switches it in battle.
+        public static bool First { get=>Read("First",0)>0; set=>Write("First",value?1:0); }
         public static bool Taught { get=>Read("Taught",0)>0; set=>Write("Taught",value?1:0); }
 
         // Text size, camera angle and language are read when a page is drawn.
@@ -76,14 +78,14 @@ namespace Briarwatch
             for(int i=0;i<c.Binds.Count;i++)
             {
                 var bind=c.Binds[i];
-                int column=i/10,row=i%10;
+                int column=i/12,row=i%12;
                 RectTransform button=null;
-                button=Button(r,bind.Label+"    /    "+bind.Name,Top,-388+388*column,-136-row*46,366,()=>
+                button=Button(r,bind.Label+"    /    "+bind.Name,Top,-388+388*column,-132-row*39,366,()=>
                 {
                     button.GetComponentInChildren<Text>().text=bind.Label+"    /    Press a key";
                     c.Rebind(bind,()=>OptionsPage(back));
                 });
-                Slim(button,42);
+                Slim(button,36);
             }
             Button(r,"Reset controls",Top,0,-628,300,()=>{c.ResetBinds();OptionsPage(back);});
         }
@@ -109,6 +111,7 @@ namespace Briarwatch
             var size=Options.Chosen.x>0?Options.Chosen:new Vector2Int(Screen.width,Screen.height);
             Pick(2,1,$"Resolution   /   {size.x} x {size.y}",Options.NextSize);
             Pick(0,2,"Detail   /   "+(Options.Detail==0?"Low":"High"),()=>Options.Detail=(Options.Detail+1)%QualitySettings.names.Length);
+            Pick(2,2,"View   /   "+(Options.First?"First person":"Over the shoulder"),()=>Options.First=!Options.First);
             Pick(1,2,"Vertical sync   /   "+(Options.Sync?"On":"Off"),()=>Options.Sync=!Options.Sync);
             Write(r,-540,"Text on the battle display changes when the next battle starts.",16,Quiet);
         }

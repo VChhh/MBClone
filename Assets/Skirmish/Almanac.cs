@@ -15,7 +15,7 @@ namespace Briarwatch
     // The encyclopedia. It reads the rules and the current campaign, so it cannot fall out of date.
     public sealed partial class BattleHud
     {
-        static readonly string[] chapters={"Settlements","Lords","Houses","Soldiers","Goods","Equipment","Companions"};
+        static readonly string[] chapters={"Settlements","Lords","Houses","Soldiers","Goods","Weapons","Armor","Companions"};
         static readonly House[] great={House.Tide,House.Thorn,House.Ash};
         const string Bar3="   /   ";
 
@@ -25,10 +25,11 @@ namespace Briarwatch
             2=>great.Select(h=>"House "+h).ToArray(),
             3=>Enumerable.Range(0,16).Select(i=>Marches.RankName((House)(i/4),i%4,2)).ToArray(),
             4=>Enumerable.Range(0,Marches.Goods).Select(i=>((TradeGood)i).ToString()).ToArray(),
-            5=>Enumerable.Range(0,20).Select(EquipmentName).ToArray(),
+            5=>Enumerable.Range(0,Weaponry.Melee+Weaponry.Ranged).Select(ArmName).ToArray(),
+            6=>Enumerable.Range(0,13).Select(i=>i<4?(Mail)i+" armor":Item.Pieces[(i-4)/3,(i-4)%3]).ToArray(),
             _=>Enumerable.Range(0,4).Select(i=>Notables.Name(Notables.Companion+i)).ToArray()
         };
-        static string EquipmentName(int i)=>i<4?((Weapon)i).ToString():i<7?((Launcher)(i-4)).ToString():i<11?(Mail)(i-7)+" armor":Item.Pieces[(i-11)/3,(i-11)%3];
+        static string ArmName(int i)=>i<Weaponry.Melee?((Weapon)i).ToString():((Launcher)(i-Weaponry.Melee)).ToString();
         static string Holder(House h)=>h==House.Free?"Independent":"House "+h;
 
         List<(string label,string text)> Entry(int chapter,int n)
@@ -90,7 +91,8 @@ namespace Briarwatch
                         TradeGood.Iron=>"Weapons at the forge, and work for a smithy.",TradeGood.Timber=>"Weapons at the forge, and siege engines.",
                         TradeGood.Wine=>"Feasts, and orders from lords.",_=>"Trade, workshops and orders."});
                     break;
-                case 5: Equipment(n,Add);break;
+                case 5: if(n<Weaponry.Melee) Describe(0,n,Add);else Describe(1,n-Weaponry.Melee,Add);break;
+                case 6: Protection(n,Add);break;
                 default:
                     int who=Notables.Companion+n;
                     Add("Work",Notables.Title(who));
@@ -109,29 +111,39 @@ namespace Briarwatch
             return best;
         }
 
-        void Equipment(int n,Action<string,string> add)
+        // Slot 0 is melee and slot 1 is ranged.
+        // "Fire" is also the word on the spell button, so the kind of damage has its own.
+        static string Harm(Wound w)=>w==Wound.Fire?"Burning":w==Wound.Frost?"Freezing":w.ToString();
+        void Describe(int slot,int n,Action<string,string> add)
         {
-            if(n<4)
+            if(slot==0)
             {
                 var tool=battle.Arsenal.weapons[n];
-                add("Damage",tool.wound.ToString());
+                add("Damage",Harm(tool.wound));
                 add("Light and heavy blow",tool.light+Bar3+tool.heavy);
                 add("Reach",tool.length.ToString("0.0#")+" metres");
                 add("Time for a blow",tool.recovery.ToString("0.0#")+" seconds");
                 add("Shield",tool.shield?"Yes":"No");
-                add("Note",(Weapon)n switch {Weapon.Pike=>"Stops horses when braced. Couch it at a gallop.",Weapon.Maul=>"Knocks people down, and takes prisoners alive.",Weapon.Axe=>"Slower than a sabre and stronger.",_=>"Quick, with room for a shield."});
+                add("Family",Weaponry.Families[Marches.Track((Weapon)n)]);
             }
-            else if(n<7)
+            else
             {
-                var kind=(Launcher)(n-4);
-                add("Damage",(kind switch {Launcher.Crossbow=>70,Launcher.Javelin=>60,_=>48}).ToString());
-                add("Shots in a bundle",(kind switch {Launcher.Crossbow=>12,Launcher.Javelin=>8,_=>18}).ToString());
-                add("Time for a shot",(kind switch {Launcher.Crossbow=>1.75f,Launcher.Javelin=>.82f,_=>.68f}).ToString("0.0#")+" seconds");
-                add("Note",kind switch {Launcher.Bow=>"Loses force in the rain.",Launcher.Crossbow=>"Slow, strong, and rain does not matter.",_=>"Short range. Comes with its first bundle."});
+                var kind=Weaponry.Of((Launcher)n);
+                add("Damage",Harm(kind.wound)+Bar3+kind.damage);
+                add("Shots in a bundle",kind.bundle.ToString());
+                add("Time for a shot",kind.reload.ToString("0.0#")+" seconds");
+                add("Carried",kind.thrown?"The first bundle is included.":"It needs a bundle of ammunition.");
+                add("Family",Weaponry.Families[kind.track]);
             }
-            else if(n<11)
+            add("Price",Weaponry.Price(slot,n)+" crowns");
+            add("Note",Weaponry.Note(slot,n));
+        }
+
+        void Protection(int n,Action<string,string> add)
+        {
+            if(n<4)
             {
-                var worn=new Loadout{mail=(Mail)(n-7)};
+                var worn=new Loadout{mail=(Mail)n};
                 string Against(Wound hit)=>Armory.Protection(worn,Zone.Torso,hit).ToString();
                 add("Against cuts",Against(Wound.Cut));
                 add("Against points",Against(Wound.Pierce));
@@ -141,7 +153,7 @@ namespace Briarwatch
             }
             else
             {
-                int part=(n-11)/3,index=(n-11)%3;
+                int part=(n-4)/3,index=(n-4)%3;
                 add("Protects",new[]{"The head","The arms, for blows to the body","The legs"}[part]);
                 add("Takes off",Armory.Guard(part+4,index,Grade.Plain).ToString());
                 add("Price",Marches.PiecePrice(index)+" crowns");
@@ -156,7 +168,7 @@ namespace Briarwatch
             for(int i=0;i<chapters.Length;i++)
             {
                 int n=i;
-                Slim(Button(r,chapters[i],Top,-468+i*156,-86,150,()=>Almanac(n),i==chapter),42);
+                Slim(Button(r,chapters[i],Top,-479+i*137,-86,132,()=>Almanac(n),i==chapter),42);
             }
             var names=Entries(chapter);
             // Long chapters use two columns.

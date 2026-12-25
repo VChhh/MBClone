@@ -25,7 +25,9 @@ namespace Briarwatch
         public float Stagger { get; private set; }
         public float Speed { get; private set; }
         public Vector3 Position => transform.position;
-        public Vector3 Chest => Position + Vector3.up * (Mounted ? 1.95f : 1.1f);
+        public Vector3 Chest => Position + Vector3.up * (Mounted ? 1.95f : Crouched ? .72f : 1.1f);
+        // Height of the body, for anything that may hit it.
+        public float Stature => Mounted ? 2.78f : Crouched ? 1.3f : 1.95f;
         public float Reach => Tool.length + (Mounted ? .7f : Job == Role.Captain ? 0 : -.52f);
         public Loadout Gear { get; private set; }
         public WeaponData Tool { get; private set; }
@@ -44,7 +46,9 @@ namespace Briarwatch
         public bool ShieldUp => Gear.field.Count(Carry.Shield)>0 && Tool.shield && Shield>0 && !Bow;
         public int MagicPower=>Gear.MagicPower(Job);
         public int Shots {get;set;}
-        public bool CanShoot=>Shots>0 || Gear.field.Offensive;
+        // A warbow is too tall for the saddle.
+        public bool Loaded=>Shots>0 && !(Mounted && Gear.ranged==Launcher.Warbow);
+        public bool CanShoot=>Loaded || Gear.field.Offensive;
         public bool HasLauncher=>Gear.field.Count(Carry.Launcher)>0;
         public int MeleeSlot {get;private set;}
         public Weapon Primary {get;private set;}
@@ -73,6 +77,9 @@ namespace Briarwatch
             transform.position+=Vector3.up*height;
         }
 
+        // In first person the captain's own head is out of the way.
+        public bool Veiled;
+
         // The captain can take a place on the wall and walk along it.
         public void Station(Vector3 spot, float height)
         {
@@ -95,8 +102,70 @@ namespace Briarwatch
             body.enabled=true;
         }
 
+        // Low behind a barricade most shots pass over. Walking is slow, and blows find the head.
+        public bool Crouched { get; private set; }
+        public void Crouch(bool low)
+        {
+            if (low && (Mounted || Climbing || Perched || Aloft)) low=false;
+            if (low==Crouched) return;
+            Crouched=low;
+            Size();
+        }
+        void Size()
+        {
+            body.height = Mounted ? 2.75f : Crouched ? 1.25f : 1.85f;
+            body.center = Vector3.up * (body.height * .5f);
+            body.radius = Mounted ? .6f : .37f;
+        }
+
+        // Off the ground: a jump, a fall or a spell. Only the captain leaves the ground.
+        public bool Aloft { get; private set; }
+        public bool Floating { get; private set; }
+        // Wanted speed up or down while floating.
+        public float Climb;
+        public const float Ceiling=9;
+        const float Weight=13;
+        float lift, footing;
+        bool gliding;
+        public bool CanJump => Present && !Climbing && !Perched && !Aloft && Stagger<=0 && DodgeTime<=1.2f;
+        public bool Jump()
+        {
+            if (!CanJump) return false;
+            Crouch(false);
+            lift=Mounted ? 5.4f : 4.9f;
+            Aloft=true;
+            return true;
+        }
+        public void Float(bool on)
+        {
+            if (on)
+            {
+                Crouch(false);
+                Floating=Aloft=true;gliding=false;
+                lift=3.5f;Climb=0;
+            }
+            else if (Floating) { Floating=false; gliding=true; }
+        }
+        void Rise(Vector3 next, float dt)
+        {
+            var from=Position;
+            footing=next.y;
+            if (Floating) lift=Mathf.MoveTowards(lift,Climb,dt*18);
+            else lift=Mathf.Max(lift-Weight*dt,gliding ? -3.4f : -22);
+            float y=from.y+lift*dt;
+            if (Floating) y=Mathf.Min(y,Mathf.Max(from.y,footing+Ceiling));
+            bool landed=y<=footing+.04f;
+            if (landed) y=footing+.04f;
+            var touch=body.Move(new Vector3(next.x-from.x,y-from.y,next.z-from.z));
+            if ((touch & CollisionFlags.Above)!=0) lift=Mathf.Min(0,lift);
+            Aloft=!landed && ((touch & CollisionFlags.Below)==0 || lift>0);
+            if (Aloft) return;
+            lift=0;gliding=Floating=false;
+        }
+
         public void StartClimb(Vector3 foot, Vector3 landing)
         {
+            Crouch(false);
             climbFoot=foot; climbLanding=landing;
             climb=.001f;
             velocity=Vector3.zero;
@@ -119,8 +188,8 @@ namespace Briarwatch
             if (climb<=0) body.enabled=true;
         }
 
-        public bool Braced => Gear.weapon == Weapon.Pike && !Mounted && (Blocking || WindingUp);
-        public bool Couched => Gear.weapon == Weapon.Pike && Mounted && Speed>7 && !Bow;
+        public bool Braced => Gear.weapon.Has(Trait.Braces) && !Mounted && (Blocking || WindingUp);
+        public bool Couched => Gear.weapon.Has(Trait.Couches) && Mounted && Speed>7 && !Bow;
 
         public void Equip(Loadout kit, Armory armory, House house, string livery=null)
         {
@@ -179,7 +248,7 @@ namespace Briarwatch
         public void Stun(float seconds, bool knockDown=false)
         {
             Stagger=Mathf.Max(Stagger,seconds);
-            if (knockDown) Fallen=seconds;
+            if (knockDown) { Fallen=seconds; Float(false); }
             Blocking=Preparing=impactPending=lunging=false;
             Swing=0;
             Charge=Lunge=0;
@@ -191,6 +260,26 @@ namespace Briarwatch
             Preparing=impactPending=false;
             Swing=Charge=0;
             Cooldown=.12f;
+        }
+
+        // Clothes on fire. The flames bite once a second.
+        Fighter burner;
+        float burning, bite;
+        int heat;
+        public bool Burning => burning>0 && Alive;
+        public void Ignite(Fighter by,int harm)
+        {
+            burner=by;heat=harm;burning=3.05f;
+            if (bite<=0) bite=1;
+        }
+        public int Smoulder(float dt,out Fighter from)
+        {
+            from=burner;
+            if (burning<=0) return 0;
+            burning-=dt;bite-=dt;
+            if (bite>0) return 0;
+            bite=burning>0?1:0;
+            return heat;
         }
 
         public void Heal(int amount)
@@ -274,9 +363,8 @@ namespace Briarwatch
         public void Mount(bool riding)
         {
             Mounted = riding;
-            body.height = riding ? 2.75f : 1.85f;
-            body.center = Vector3.up * (body.height * .5f);
-            body.radius = riding ? .6f : .37f;
+            if (riding) Crouched = false;
+            Size();
             velocity = Vector3.zero;
         }
 
@@ -302,10 +390,12 @@ namespace Briarwatch
             if (DodgeTime>1.2f) desired=velocity;
             if (Stagger > 0) desired = Vector3.zero;
             if (Mounted) desired *= field.SpeedFactor(Position,desired);
-            velocity = Vector3.MoveTowards(velocity, desired, dt * (Mounted ? 10 : 38));
+            // There is little to push against in the air.
+            velocity = Vector3.MoveTowards(velocity, desired, dt * (Floating ? 20 : Aloft ? 6 : Mounted ? 10 : 38));
             Vector3 next = field.Clamp(Position + velocity * dt);
             Vector3 before = Position;
-            body.Move(next - before - Vector3.up * .055f);
+            if (Aloft || Job == Role.Captain && before.y-next.y > .35f) Rise(next,dt);
+            else body.Move(next - before - Vector3.up * .055f);
             Speed = Vector3.ProjectOnPlane(Position - before, Vector3.up).magnitude / Mathf.Max(.001f, dt);
         }
 
@@ -315,7 +405,7 @@ namespace Briarwatch
             Heavy = heavy;
             Preparing=false;
             Charge=Mathf.Clamp01(charge);
-            Cut=Gear.weapon == Weapon.Pike ? Line.Thrust : line;
+            Cut=Gear.weapon.Has(Trait.Thrusts) ? Line.Thrust : line;
             Backhand = !heavy && comboWindow > 0;
             duration = (heavy ? Tool.recovery+.49f : Job == Role.Captain ? Tool.recovery : Tool.recovery+.65f)
                 / (1 + Gear.skill*.02f + (Haste>0 ? .2f : 0) + (Gear.Has(Perk.QuickHands) ? .08f : 0));
@@ -342,6 +432,11 @@ namespace Briarwatch
             if (!Alive)
             {
                 Fall = Mathf.Min(1, Fall + dt * 2.5f);
+                if (Aloft)
+                {
+                    transform.position=new Vector3(Position.x,Mathf.MoveTowards(Position.y,footing,dt*9),Position.z);
+                    Aloft=Position.y>footing;
+                }
                 return false;
             }
             Cooldown = Mathf.Max(0, Cooldown - dt);
@@ -359,14 +454,15 @@ namespace Briarwatch
                 && Vector3.Dot(delta.normalized, transform.forward) > (Mounted ? -.05f : .36f);
         }
 
-        public int Hit(int damage, Vector3 source, Wound wound=Wound.Cut, Zone zone=Zone.Torso, Line? incoming=null)
+        public int Hit(int damage, Vector3 source, Wound wound=Wound.Cut, Zone zone=Zone.Torso, Line? incoming=null, Trait trait=Trait.None)
         {
             if (!Present || damage <= 0 || DodgeTime>1.26f) return 0;
             bool frontal = Vector3.Dot(transform.forward,(source-Position).normalized)>.15f;
             bool match = incoming.HasValue && GuardLine==incoming.Value;
             if (Blocking && frontal && wound is not (Wound.Fire or Wound.Frost))
             {
-                if (ShieldUp)
+                if ((trait & Trait.Wraps)!=0) damage=Mathf.CeilToInt(damage*.6f);
+                else if (ShieldUp)
                 {
                     Shield=Mathf.Max(0,Shield-Mathf.Max(5,damage/2)/(Gear.Has(Perk.Bulwark) ? 2 : 1));
                     damage=match ? 0 : damage/4;
@@ -375,7 +471,9 @@ namespace Briarwatch
                 if (damage==0) return 0;
             }
             float multiplier = zone==Zone.Head ? 1.5f : zone==Zone.Legs ? .72f : 1;
-            damage=Mathf.Max(1,Mathf.RoundToInt(damage*multiplier)-Armory.Protection(Gear,zone,wound));
+            int armor=Armory.Protection(Gear,zone,wound);
+            if ((trait & Trait.Crushes)!=0) armor/=2;
+            damage=Mathf.Max(1,Mathf.RoundToInt(damage*multiplier)-armor);
             int taken = Mathf.Min(Health, damage);
             Health -= taken;
             Flash = .16f;
@@ -387,6 +485,7 @@ namespace Briarwatch
             {
                 if (Climbing) { climb=0; transform.position=climbFoot; }
                 body.enabled = false;
+                Floating = false;
                 impactPending = false;
                 Blocking = false;
                 Swing = 0;

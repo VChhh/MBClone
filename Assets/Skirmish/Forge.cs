@@ -14,12 +14,12 @@ namespace Briarwatch
         // Special parts take one more load each.
         public static int IronNeeded(Weapon kind,int blade)=>IronNeeded(kind)+(blade>0?1:0);
         public static int WoodNeeded(Weapon kind,int grip)=>WoodNeeded(kind)+(grip>0?1:0);
-        public static int IronNeeded(Weapon kind)=>kind is Weapon.Sword or Weapon.Maul?2:1;
-        public static int WoodNeeded(Weapon kind)=>kind is Weapon.Pike or Weapon.Axe?2:1;
+        public static int IronNeeded(Weapon kind)=>Weaponry.Of(kind).iron;
+        public static int WoodNeeded(Weapon kind)=>Weaponry.Of(kind).wood;
         public int Fee=>IronNeeded(Commission)*23+WoodNeeded(Commission)*17+(Workmanship==Grade.Fine?55:35);
         public void Forge(Weapon kind,bool deliver,int blade=0,int grip=0)
         {
-            if((uint)kind>3 || (uint)blade>2 || (uint)grip>2 || !AtGuild()) return;
+            if((uint)kind>=Weaponry.FirstMagicBlade || (uint)blade>2 || (uint)grip>2 || !AtGuild()) return;
             if(deliver) blade=grip=0;
             if(deliver && (Filled || kind!=Commission)){message="There is no open order for that weapon.";return;}
             if(lastForged==day){message="The forge is cooling until tomorrow.";return;}

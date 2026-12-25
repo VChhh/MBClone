@@ -11,7 +11,10 @@ namespace Briarwatch
             public Fighter Owner;
             public Transform Root;
             public Vector3 Velocity;
-            public bool Magic, Stone;
+            public bool Magic, Stone, Returning;
+            public Launcher? Kind;
+            // Enemies a chakram has already passed through.
+            public List<Fighter> Cut;
             public Art Art;
             public int Damage, Track;
             public Vector3 Origin;
@@ -30,7 +33,7 @@ namespace Briarwatch
 
         // Query the same hittable volume for aiming and travel, including newly spawned
         // characters whose physics controllers have not advanced a fixed step yet.
-        bool Trace(Fighter owner, Ray ray, float length, float radius, out Fighter victim, out Vector3 point)
+        bool Trace(Fighter owner, Ray ray, float length, float radius, out Fighter victim, out Vector3 point, List<Fighter> skip=null)
         {
             victim = null;
             float nearest = length;
@@ -47,7 +50,8 @@ namespace Briarwatch
             foreach (var unit in battle.Units)
             {
                 if (!unit.Present || unit==owner || (unit.Team == owner.Team && !battle.Plan.friendlyFire)) continue;
-                float height = unit.Mounted ? 2.78f : 1.95f;
+                if (skip!=null && skip.Contains(unit)) continue;
+                float height = unit.Stature;
                 float width = unit.Mounted ? 1.05f : .78f;
                 var bounds = new Bounds(unit.Position + Vector3.up*(height*.5f), new Vector3(width,height,width));
                 // A shot moving away from someone never hits them, even if it starts within their bounds.
@@ -69,41 +73,44 @@ namespace Briarwatch
             Trace(unit,ray,65,.18f,out var target,out var point);
             if (!target) return point;
             float y=point.y-target.Position.y;
-            if (y > (target.Mounted?2.34f:1.58f)) return target.Chest+Vector3.up*.59f;
-            if (y < (target.Mounted?1.36f:.66f)) return target.Position+Vector3.up*(target.Mounted?1:.44f);
+            var zone=Struck(target,y);
+            if (zone==Zone.Head) return target.Chest+Vector3.up*(target.Crouched?.42f:.59f);
+            if (zone is Zone.Legs or Zone.Mount) return target.Position+Vector3.up*(target.Mounted?1:target.Crouched?.3f:.44f);
             return target.Chest;
         }
+
+        // Which part of the body a shot meets, by its height above the feet.
+        static Zone Struck(Fighter target,float y)=>target.Mounted?y>2.34f?Zone.Head:y<1.36f?Zone.Mount:Zone.Torso:
+            target.Crouched?y>1.02f?Zone.Head:y<.42f?Zone.Legs:Zone.Torso:y>1.58f?Zone.Head:y<.66f?Zone.Legs:Zone.Torso;
 
         public void Launch(Fighter owner, Vector3 target, bool magic, Art art=Art.Ember)
         {
             Vector3 start = owner.Chest + Vector3.up * .26f;
             Vector3 delta = target - start;
-            float speed=magic ? art==Art.Starbolt?68:22 : owner.Gear.ranged switch {
-                Launcher.Crossbow=>49, Launcher.Javelin=>23, _=>35
-            };
+            var kind=owner.Gear.ranged;
+            var missile=Weaponry.Of(kind);
+            // Sparks and a spinning chakram do not drop on their way.
+            bool level=magic || kind is Launcher.Wand or Launcher.Chakram;
+            float speed=magic ? art==Art.Starbolt?68:22 : missile.speed;
             float flight=Mathf.Max(.025f,delta.magnitude/speed);
             var shot = new Shot {
                 Root = Node(null, magic ? "Ember" : "Arrow", start),
-                Velocity = delta / flight + Vector3.up * (magic ? 0 : 4.9f * flight),
-                Magic = magic, Owner = owner, Art=art, Origin=start, Track=Marches.Track(owner.Gear.ranged),
-                Damage=Mathf.RoundToInt(Item.Scale(owner.Gear.rangedGrade)*(!magic && owner.Gear.Has(Perk.SteadyAim)?1.1f:1)*(owner==battle.Player ? owner.Gear.ranged switch {Launcher.Crossbow=>70,Launcher.Javelin=>60,_=>48} :
-                    owner.Gear.ranged switch {Launcher.Crossbow=>19,Launcher.Javelin=>16,_=>12}))
+                Velocity = delta / flight + Vector3.up * (level ? 0 : 4.9f * flight),
+                Magic = magic, Owner = owner, Art=art, Origin=start, Track=missile.track, Kind=magic?null:kind,
+                Damage=Mathf.RoundToInt(Item.Scale(owner.Gear.rangedGrade)*(!magic && owner.Gear.Has(Perk.SteadyAim)?1.1f:1)*(owner==battle.Player ? missile.damage : missile.troop))
             };
+            if (shot.Kind==Launcher.Chakram) shot.Cut=new();
             // Wet bowstrings lose force. Crossbows and javelins do not mind.
-            if (battle.Plan.weather==Weather.Rain && owner.Gear.ranged==Launcher.Bow) shot.Damage=Mathf.RoundToInt(shot.Damage*.8f);
+            if (battle.Plan.weather==Weather.Rain && kind is Launcher.Bow or Launcher.Warbow) shot.Damage=Mathf.RoundToInt(shot.Damage*.8f);
             if (magic)
             {
                 models.Part(shot.Root, art==Art.Rime?"+66DFFF":art==Art.Starbolt?"+C473FA":"+FF6B1B", Vector3.zero, Vector3.one*.53f,'g');
                 models.Part(shot.Root, "+FFF28C", Vector3.zero, new(.27f,.68f,.27f),'r',90);
             }
-            else
-            {
-                models.Part(shot.Root, Hide, Vector3.zero, new(.048f,.048f,.88f));
-                models.Part(shot.Root, Bone, new(0,0,-.34f), new(.08f,.12f,.24f));
-            }
+            else Workshop.Flying(models,shot.Root,kind);
             var trail = shot.Root.gameObject.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = models.Paint(magic ? art==Art.Rime?"+66DFFF":art==Art.Starbolt?"+EAACFF":"+FFB431" : "+FFF1B4");
-            trail.startWidth = magic ? .22f : .035f;
+            trail.sharedMaterial = models.Paint(magic ? art==Art.Rime?"+66DFFF":art==Art.Starbolt?"+EAACFF":"+FFB431" : kind==Launcher.Frostbow?"+8FE3FF":kind==Launcher.Wand?"+C59BFF":kind==Launcher.Firepot?"+FFB431":"+FFF1B4");
+            trail.startWidth = magic ? .22f : kind>=Launcher.Firepot ? .09f : .035f;
             trail.endWidth = 0;
             trail.time = .12f;
             active.Add(shot);
@@ -134,6 +141,47 @@ namespace Briarwatch
             active.Add(shot);
         }
 
+        // Lightning between two fighters, shown for a moment.
+        public void Arc(Vector3 from, Vector3 to)
+        {
+            var bolt = Node(null, "Lightning", from);
+            var last = from;
+            for (int i = 1; i <= 5; i++)
+            {
+                var next = Vector3.Lerp(from,to,i/5f) + (i<5 ? new Vector3(i%2-.5f,i%3*.3f-.3f,.5f-i%2)*.5f : Vector3.zero);
+                var piece = models.Part(bolt, "+D9CCFF", (last+next)*.5f-from, new(.06f,.06f,(next-last).magnitude));
+                piece.rotation = Quaternion.LookRotation(next-last);
+                last = next;
+            }
+            effects.Add((bolt,.31f));
+        }
+
+        // A chakram flies home and can be thrown again.
+        bool Home(Shot shot,float dt)
+        {
+            var way = shot.Owner.Chest-shot.Root.position;
+            float step = 30*dt;
+            shot.Life -= dt;
+            shot.Root.Rotate(0,900*dt,0,Space.World);
+            if (shot.Owner.Present && way.magnitude>step+.4f && shot.Life>0) { shot.Root.position += way.normalized*step; return false; }
+            if (shot.Owner.Present) shot.Owner.Shots++;
+            return true;
+        }
+
+        void Shatter(Shot shot,Vector3 impact)
+        {
+            const float radius=2.7f;
+            bool walled = battle.Field.GateHP>0, inside = battle.Field.Inside(impact);
+            foreach (var unit in battle.Units)
+                if (unit.Present && (unit.Chest-impact).sqrMagnitude<=radius*radius && !battle.Field.Blocked(impact,unit.Chest,.01f) &&
+                    (!walled || unit.Perched || battle.Field.Inside(unit.Position)==inside))
+                {
+                    battle.Damage(shot.Owner,unit,shot.Damage+shot.Owner.Gear.skill,Wound.Fire,track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225);
+                    if (unit.Present && (unit.Team!=shot.Owner.Team || battle.Plan.friendlyFire)) unit.Ignite(shot.Owner,shot.Owner==battle.Player?6:3);
+                }
+            Burst(impact,radius);
+        }
+
         public void Tick(float dt)
         {
             for (int i = effects.Count - 1; i >= 0; i--)
@@ -154,13 +202,22 @@ namespace Briarwatch
             for (int i = active.Count - 1; i >= 0; i--)
             {
                 var shot = active[i];
+                if (shot.Returning)
+                {
+                    if (!Home(shot,dt)) continue;
+                    Object.Destroy(shot.Root.gameObject);
+                    active.RemoveAt(i);
+                    continue;
+                }
                 Vector3 from = shot.Root.position;
                 Vector3 step = shot.Velocity * dt;
-                if (!shot.Magic) shot.Velocity += Physics.gravity * dt;
+                if (!shot.Magic && shot.Kind is not (Launcher.Wand or Launcher.Chakram)) shot.Velocity += Physics.gravity * dt;
                 bool collided = Trace(shot.Owner, new Ray(from,step), step.magnitude,
-                    shot.Magic || shot.Stone ? .28f : .12f, out var victim, out var impact);
+                    shot.Magic || shot.Stone ? .28f : .12f, out var victim, out var impact, shot.Cut);
                 shot.Root.SetPositionAndRotation(from + step, Quaternion.LookRotation(shot.Velocity));
+                if (shot.Cut!=null) shot.Root.rotation = Quaternion.Euler(0,shot.Life*900,0);
                 shot.Life -= dt;
+                if (shot.Cut!=null && !collided && (shot.Root.position-shot.Origin).sqrMagnitude>676) shot.Life = 0;
                 if (!collided && shot.Life > 0) continue;
                 if (shot.Stone)
                 {
@@ -177,6 +234,8 @@ namespace Briarwatch
                 {
                     float radius=shot.Art==Art.Starbolt ? 1.25f : 3.9f;
                     int force=shot.Art==Art.Rime ? 24 : shot.Art==Art.Starbolt ? 105 : battle.Plan.weather==Weather.Rain ? 44 : 55;
+                    // A runestaff in the hand strengthens the spell.
+                    if (shot.Owner.Gear.weapon.Has(Trait.Channels)) force=force*6/5;
                     foreach(var unit in battle.Units)
                         if(unit.Present && (unit.Chest-impact).sqrMagnitude<=radius*radius &&
                             !battle.Field.Blocked(impact,unit.Chest,.01f))
@@ -184,15 +243,25 @@ namespace Briarwatch
                                 shot.Art==Art.Rime ? Wound.Frost : Wound.Fire);
                     Burst(impact,radius,shot.Art==Art.Rime?"+72D5E6":shot.Art==Art.Starbolt?"+CA8BFF":"+FF7837");
                 }
+                else if (shot.Kind==Launcher.Firepot) Shatter(shot,impact);
                 else if (victim)
                 {
-                    float y=impact.y-victim.Position.y;
-                    Zone zone=y>(victim.Mounted?2.34f:1.58f)?Zone.Head:
-                        victim.Mounted && y<1.36f?Zone.Mount:y<.66f?Zone.Legs:Zone.Torso;
-                    battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,Wound.Pierce,zone,
-                        track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225);
+                    battle.Damage(shot.Owner,victim,shot.Damage+shot.Owner.Gear.skill,shot.Kind.HasValue?Weaponry.Of(shot.Kind.Value).wound:Wound.Pierce,
+                        Struck(victim,impact.y-victim.Position.y),track:shot.Track,distant:(impact-shot.Origin).sqrMagnitude>=225,
+                        trait:shot.Kind==Launcher.Hatchet?Trait.Splits:Trait.None);
+                    if (shot.Cut!=null)
+                    {
+                        shot.Cut.Add(victim);
+                        if (shot.Cut.Count<3 && shot.Life>0) continue;
+                    }
                 }
-                else if (shot.Owner==battle.Player && collided && shot.Track>=0) battle.Spent(impact);
+                else if (shot.Owner==battle.Player && collided && shot.Track>=0 && shot.Kind is not (Launcher.Sling or Launcher.Chakram or Launcher.Wand)) battle.Spent(impact);
+                if (shot.Cut!=null)
+                {
+                    shot.Returning=true;shot.Life=3;
+                    if (collided) shot.Root.position=impact;
+                    continue;
+                }
                 Object.Destroy(shot.Root.gameObject);
                 active.RemoveAt(i);
             }

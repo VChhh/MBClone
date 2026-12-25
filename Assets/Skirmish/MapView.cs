@@ -257,6 +257,8 @@ namespace Briarwatch
             }
             Action Do(Action act)=>()=>Change(act);
             Action Go(Operation op)=>()=>Fight(op);
+            // Wagons in a ring and stakes between them, before the enemy is here.
+            Action Fortify(Operation op)=>()=>{w.entrench=true;Fight(op);w.entrench=false;};
             // Leave the fight to the company. The outlook compares both sides without the captain.
             (string,Action,bool) Send(Operation op,int foes)=>("Send the company   /   "+w.Outlook(foes),Do(()=>w.Send(op)),false);
             string country=w.LandHere;
@@ -266,7 +268,7 @@ namespace Briarwatch
             if(w.ambush>0)
             {
                 Wrap(side,-124,w.duty>=0?$"{w.ambush} of them hold {Marches.Marks[w.duty].name}.":w.hunted?$"{w.ambush} raiders stand at bay.":$"{w.ambush} raiders attack your wagons on the road.",18,Cream,340,56);
-                Row(-190,("Fight",Go(Operation.Ambush),true));
+                Row(-190,("Fight",Go(Operation.Ambush),true),("Fight from a camp   /   1 timber",Fortify(Operation.Ambush),false));
                 Row(-246,Send(Operation.Ambush,w.ambush));
                 if(w.hunted) Row(-302,("Let them go",Do(w.LetGo),false));
                 else
@@ -294,7 +296,7 @@ namespace Briarwatch
                 foreach(int _ in w.HostOf(w.foe)) others++;
                 Wrap(side,-124,who+(walls?$"is before the walls with {men} men.":$"bars the road with {men} men.")+(others>1?$" {others-1} more banners ride with them.":""),18,Cream,340,70);
                 if(walls) Row(-190,("Hold the walls",Go(Operation.Meet),true),("Sally out",Go(Operation.Sally),false));
-                else {Row(-190,("Fight",Go(Operation.Meet),true));Row(-246,Send(Operation.Meet,men));}
+                else {Row(-190,("Fight",Go(Operation.Meet),true),("Fight from a camp   /   1 timber",Fortify(Operation.Meet),false));Row(-246,Send(Operation.Meet,men));}
                 Row(-302,("Pay "+w.Toll+" crowns",Do(w.PayToll),false));
                 if(!w.cornered) Row(-358,($"Slip away   /   {w.SlipChance}%",Do(w.Slip),false));
                 return;
@@ -361,6 +363,7 @@ namespace Briarwatch
             ("The map","Click a settlement, a banner or open ground to march there. Roads are quick; woods, hills, marshes and rivers are slow. Large companies and full wagons are slower still.\n\nYou only see what is near. Faded banners are old news. Ask in a tavern to learn more."),
             ("The company","Soldiers cost wages and food every day. Without food or pay, morale falls and they leave. Each kind of food beyond the first lifts their spirits.\n\nWounded soldiers keep their rank and draw pay. Check the Company page for their return day.\n\nRenown, Leadership, fiefs and rank let you hire more soldiers."),
             ("In battle","A kick or a shield bash opens a raised guard, and leaves you open for a moment. Raise your shield first to bash.\n\nSplit a division to give half of it its own orders. Split the detachment to send it back.\n\nYou can break off a losing battle and keep your survivors, unless an enemy is close."),
+            ("On the field","You can jump, and crouch to be a smaller target. Crouching behind stakes protects you best. Any horse that has lost its rider will carry you.\n\nFloat lifts the captain over walls and enemies while the mana lasts. Arrows still reach you up there.\n\nWith a load of timber you can fight from a camp. Soldiers behind the stakes take a third of the damage, and galloping horses are hurt.\n\nHand over command when you want to fight without giving orders."),
             ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
             ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page, and skills open perks there. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
             ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you."),
@@ -376,7 +379,7 @@ namespace Briarwatch
             for(int i=0;i<topics.Length;i++)
             {
                 int n=i;
-                Slim(Button(r,topics[i].title,Top,-350,-108-i*46,250,()=>HelpPage(n),i==topic),42);
+                Slim(Button(r,topics[i].title,Top,-350,-108-i*42,250,()=>HelpPage(n),i==topic),38);
             }
             var box=Box(r,Top,130,-290,660,400,"1A3540");
             Write(box,-36,topics[topic].title,24,Accent);

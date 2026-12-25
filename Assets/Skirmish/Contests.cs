@@ -33,7 +33,7 @@ namespace Briarwatch
                 var prize=event_ switch {
                     Lists.Mounted=>new Item(3,1+day%2,Grade.Master),
                     Lists.Teams=>new Item(4+day%3,2,Grade.Master),
-                    _=>new Item((day+here)%3,(day*3+here)%3,Grade.Master)
+                    _=>new Item((day+here)%3,(day*3+here)%((day+here)%3==2?3:7),Grade.Master)
                 };
                 message=$"Champion of {Site.name}!   +75 crowns, +6 renown, {Stow(prize)}{bet}";
                 Favor(here,8);Tell("You won the tournament in "+Site.name+".");

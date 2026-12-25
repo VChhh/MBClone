@@ -151,7 +151,7 @@ namespace Briarwatch
             else
             {
                 if(cargo[item]<1){message="None in inventory.";return;}
-                cargo[item]--;crowns+=Offered(price);
+                cargo[item]--;crowns+=Offered(price);Exercise(5,Offered(price)/3);
                 glut[here*Goods+item]=Mathf.Min(16,glut[here*Goods+item]+1);
                 message="Sold "+(TradeGood)item+".";
             }
@@ -242,10 +242,14 @@ namespace Briarwatch
 
         public void Equip(int slot,int index)
         {
-            if((uint)slot>2 || (uint)index>=(slot==1?3:4))return;
+            if((uint)slot>2 || (uint)index>=Item.Kinds(slot))return;
             if(pack.Count>=PackSize && ReturnsToPack(gear,slot,true)){message="Make room in your pack first.";return;}
             int flag=1<<index;
-            if((purchased[slot]&flag)==0 && !Pay(25+index*15))return;
+            if((purchased[slot]&flag)==0)
+            {
+                if(slot<2 && Weaponry.Magic(slot,index) && (afield || Site.type!=SiteType.Town)){message="Magic weapons are sold in towns.";return;}
+                if(!Pay(slot<2?Weaponry.Price(slot,index):25+index*15))return;
+            }
             purchased[slot]|=flag;
             ReturnGear(gear,slot,true);
             Wear(gear,new Item(slot,index,Grade.Plain));
@@ -262,7 +266,7 @@ namespace Briarwatch
         {
             if(talents<=0){message="Gain a level to earn a talent.";return;}
             talents--;Learn(Lesson.Talent);
-            switch(stat){case 0: gear.power++;break;case 1:gear.skill++;break;case 2:gear.focus++;break;case 3:gear.riding++;break;default:craft[stat-4]++;break;}
+            Raise(stat);
             message="Talent learned.";
         }
 
@@ -282,6 +286,7 @@ namespace Briarwatch
             if(op==Operation.Guard && !Shielded){message="Defend a settlement of your own side.";return false;}
             if(op==Operation.Raid && (Shielded || Site.type!=SiteType.Village)){message="Only another house's village can be raided.";return false;}
             if(op==Operation.Bout && !Tournament){message="No tournament is being held here today.";return false;}
+            if(!Stake(plan,op)) return false;
             bool meeting=op is Operation.Meet or Operation.Sally, small=op is Operation.Lair or Operation.Rescue;
             // A lord who attacks a friendly keep or town has to storm its walls.
             plan.goal=op==Operation.Bout?Goal.Duel:op==Operation.Guard || op==Operation.Meet && Shielded?
@@ -344,6 +349,9 @@ namespace Briarwatch
             if(op==Operation.Bout){Medal(won,Mathf.Min(3,kills));return;}
             morale=Mathf.Clamp(morale+(won?Perked(Perk.Inspiring)?17:12:-15),0,100);
             int patients=Casualties(losses,op);
+            int mended=Skill(6),led=Skill(4);
+            Exercise(6,patients*12);
+            if(!sent) Exercise(4,(won?20:8)+Size);
             int beaten=foe,fame=0;
             if(won)
             {
@@ -402,6 +410,8 @@ namespace Briarwatch
                 if(duty>=0) Cleared();
             }
             if(fell && won) message+="   /   You were carried from the field";
+            if(Skill(4)>led) message+="   /   Leadership improved";
+            if(Skill(6)>mended) message+="   /   Surgery improved";
             if(patients>0 && wounded.Count>0) message+=$"   /   Wounded {patients}";
             string outcome=message;
             Advance();
@@ -473,8 +483,8 @@ namespace Briarwatch
             var state=record.world;
             if(state==null || state.version!=1 || state.places==null || !state.Grow() || state.troops==null ||
                state.gear==null || state.here<0 || state.here>=Marches.Sites || !(state.cargo?.Length>=3) ||
-               state.purchased?.Length!=3 || state.peaceUntil?.Length!=3 || state.troops.Total>49 || state.level<1 || state.day<1 || (uint)state.gear.weapon>3 ||
-               (uint)state.gear.mail>3 || (uint)state.gear.ranged>2 || (uint)state.art>4 ||
+               state.purchased?.Length!=3 || state.peaceUntil?.Length!=3 || state.troops.Total>49 || state.level<1 || state.day<1 || (uint)state.gear.weapon>=Weaponry.Melee ||
+               (uint)state.gear.mail>3 || (uint)state.gear.ranged>=Weaponry.Ranged || (uint)state.art>=Arts.Count ||
                Array.Exists(state.places,p=>p==null || (uint)p.owner>3) || state.courier>=Marches.Sites || !state.Sound())
                 throw new InvalidDataException("Invalid campaign file.");
             return state;

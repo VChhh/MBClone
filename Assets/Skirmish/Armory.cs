@@ -6,10 +6,11 @@ namespace Briarwatch
     public enum Line { Right, Left, High, Thrust }
     public enum Wound { Cut, Pierce, Blunt, Fire, Frost }
     public enum Zone { Torso, Head, Legs, Mount }
-    public enum Weapon { Sword, Pike, Maul, Axe }
-    public enum Launcher { Bow, Crossbow, Javelin }
+    // Saved as numbers, so new kinds only go at the end. Weaponry.cs describes them.
+    public enum Weapon { Sword, Pike, Maul, Axe, Spear, Greatsword, Halberd, Dagger, Rapier, Mace, Flail, Soulscythe, Runestaff, Emberblade, Frostaxe, Stormhammer }
+    public enum Launcher { Bow, Crossbow, Javelin, Warbow, Repeater, Sling, Hatchet, Knife, Firepot, Chakram, Frostbow, Wand }
     public enum Mail { Leather, Chain, Plate, Rune }
-    public enum Art { Ember, Rime, Mend, Rally, Starbolt }
+    public enum Art { Ember, Rime, Mend, Rally, Starbolt, Float }
     public enum Order { Charge, Follow, Hold, Advance, Withdraw, Retreat }
     public enum Rank { Line, Column, Wedge, Square, Shieldwall }
     // The last two are detachments made in battle. No soldier belongs to them by trade.
@@ -93,7 +94,19 @@ namespace Briarwatch
             new("Sabre",Wound.Cut,38,68,2.75f,.53f,true),
             new("Pike",Wound.Pierce,41,72,3.65f,.83f,false),
             new("Maul",Wound.Blunt,48,82,2.4f,.84f,false),
-            new("Axe",Wound.Cut,43,74,2.48f,.67f,true)
+            new("Axe",Wound.Cut,43,74,2.48f,.67f,true),
+            new("Spear",Wound.Pierce,34,58,3.15f,.64f,true),
+            new("Greatsword",Wound.Cut,50,92,3.1f,.88f,false),
+            new("Halberd",Wound.Cut,47,84,3.35f,.92f,false),
+            new("Dagger",Wound.Pierce,25,46,2.05f,.34f,true),
+            new("Rapier",Wound.Pierce,33,54,2.85f,.45f,false),
+            new("Mace",Wound.Blunt,40,72,2.35f,.68f,true),
+            new("Flail",Wound.Blunt,42,78,2.6f,.8f,true),
+            new("Soulscythe",Wound.Cut,46,84,3.1f,.9f,false),
+            new("Runestaff",Wound.Blunt,34,60,3,.66f,false),
+            new("Emberblade",Wound.Cut,42,74,2.8f,.58f,true),
+            new("Frostaxe",Wound.Cut,44,78,2.5f,.68f,true),
+            new("Stormhammer",Wound.Blunt,50,88,2.5f,.88f,false)
         };
 
         static readonly int[,] guards={{3,6,10},{0,1,3},{2,4,7}};
@@ -129,13 +142,15 @@ namespace Briarwatch
             bool low = from.LowStrike || to.Mounted && !from.Mounted && from.Cut != Line.High;
             float y = (from.Mounted ? 1.96f : 1.16f) + (from.Cut == Line.High ? .55f : low ? -.69f : 0);
             if (from.Mounted && !to.Mounted) y -= .65f;
+            if (from.Crouched) y -= .38f;
+            if (to.Crouched && from.Cut == Line.High) y -= .5f;
             if (to.Mounted && y - local.y < 1.42f) zone = Zone.Mount;
-            else if (y-local.y > (to.Mounted ? 2.37f : 1.52f)) zone = Zone.Head;
-            else if (y-local.y < .72f) zone = Zone.Legs;
+            else if (y-local.y > (to.Mounted ? 2.37f : to.Crouched ? 1.02f : 1.52f)) zone = Zone.Head;
+            else if (y-local.y < (to.Crouched ? .45f : .72f)) zone = Zone.Legs;
 
             float halfWidth = to.Mounted ? .62f : .43f;
-            var target = new Bounds(new Vector3(local.x,local.y + (to.Mounted ? 1.4f : 1),local.z),
-                new Vector3(halfWidth*2, to.Mounted ? 2.8f : 2,halfWidth*2));
+            var target = new Bounds(new Vector3(local.x,local.y + (to.Mounted ? 1.4f : to.Crouched ? .68f : 1),local.z),
+                new Vector3(halfWidth*2, to.Mounted ? 2.8f : to.Crouched ? 1.36f : 2,halfWidth*2));
             var pivot = new Vector3(.12f,y,0);
             float arc = vertical ? 7 : from.Mounted ? 90 : 63;
             for (int i=0; i<=12; i++)

@@ -9,6 +9,8 @@ One line per entry. How to add one: [../README.md](../README.md).
 - [Shared hit bounds](shared-hit-bounds.md): projectiles use hand-built bounds; keep them in step with fighter size
 - [Obstacle navigation](obstacle-navigation.md): add obstacles through Battlefield.Prepare; the siege gate must be the last wall
 - [Siege balance](siege-balance.md): what made sieges one-sided, and how to measure changes
+- [Holding soldiers](holding-soldiers.md): why Hold and the fortified camp first made battles worse, and the rules that fixed it
+- [Battle film](battle-film.md): how to record a video of a campaign battle, and why it can fail after a balance change
 - [Campaign allegiance](campaign-allegiance.md): the player may leave Tide; use `Marches.side` and `Change`, and give new save fields defaults
 - [Open map](open-map.md): the company may be in open country; use `Sites`, and add new per-settlement arrays to `Grow()`
 - [Interface text](interface-text.md): every new phrase needs a line in `Resources/Languages/zh.txt`, or tests fail

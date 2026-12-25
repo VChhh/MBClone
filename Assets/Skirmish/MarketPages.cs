@@ -80,7 +80,7 @@ namespace Briarwatch
             if(page+1<pages) Button(r,"Next",Top,358,-606,258,()=>PriceBook(item,page+1));
         }
 
-        int forgeBlade, forgeGrip;
+        int forgeBlade, forgeGrip, forgeKind;
         void ForgePage(bool street=false)
         {
             var w=World;
@@ -89,14 +89,16 @@ namespace Briarwatch
             var r=MarketPanel("Forge","TOWN FORGE",Back);
             Write(r,-138,$"Day {w.day}    /    Iron   {w.cargo[1]}    /    Timber   {w.cargo[3]}    /    {w.Workmanship}    /    Weapons made {w.forged}",18);
             Write(r,-178,w.lastForged==w.day?"The forge is cooling until tomorrow.":"Make one weapon a day. After four pieces you can make fine weapons.",16,Quiet);
-            for(int i=0;i<4;i++)
+            // Magic weapons come from mages, so the smith makes only the others.
+            for(int i=0;i<Weaponry.FirstMagicBlade;i++)
             {
-                var kind=(Weapon)i;
-                var p=Box(r,Top,-400+267*i,-284,250,154,"19353F");
-                Write(p,-28,kind.ToString(),21,Accent);
-                Write(p,-66,$"{Marches.IronNeeded(kind,forgeBlade)} iron and {Marches.WoodNeeded(kind,forgeGrip)} timber",16);
-                Slim(Button(p,"Make for pack",Top,0,-117,222,()=>AtCounter(()=>w.Forge(kind,false,forgeBlade,forgeGrip),Refresh)),48);
+                int n=i;
+                Slim(Button(r,((Weapon)i).ToString(),Top,(i%6-2.5f+(i>5?.5f:0))*177,-224-i/6*48,170,()=>{forgeKind=n;Refresh();},forgeKind==i),42);
             }
+            var kind=(Weapon)forgeKind;
+            var make=Box(r,Top,0,-336,1052,72,"19353F");
+            Label(make,Middle,-300,0,430,60,16,Cream).text=$"{kind}   /   {Marches.IronNeeded(kind,forgeBlade)} iron and {Marches.WoodNeeded(kind,forgeGrip)} timber\n"+Weaponry.Note(0,forgeKind);
+            Slim(Button(make,"Make for pack",Middle,343,0,298,()=>AtCounter(()=>w.Forge(kind,false,forgeBlade,forgeGrip),Refresh)),50);
             var order=Box(r,Top,0,-446,1052,132,"19353F");
             Label(order,Middle,-170,24,690,44,21,Accent).text=$"Town order    /    {w.Commission}    /    +{w.Fee} crowns";
             Label(order,Middle,-170,-24,690,48,16,Cream).text=$"+20 XP    /    +4 standing    /    New order on day {w.OrderPeriod*4+1}";

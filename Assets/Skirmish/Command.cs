@@ -128,10 +128,12 @@ namespace Briarwatch
 
         public void Issue(Group group,Order instruction,Vector3 point,Group target=Group.All)
         {
+            TakeBack();
             foreach(var o in troopOrders)
             {
                 if(group!=Group.All && o!=Orders(group)) continue;
                 o.Order=instruction;
+                o.Watch=false;
                 o.Priority=instruction==Order.Charge?target:Group.All;
                 o.Point=Field.Clamp(point);
                 o.Forward=chase.Heading*Vector3.forward;
@@ -157,6 +159,8 @@ namespace Briarwatch
             if(c.Tactics) Tactical=!Tactical;
             if(c.GroupNext) {Selected=NextGroup(Selected); Announce(Selected.ToString());}
             if(c.Split) Split(Selected);
+            if(c.Lead) HandOver();
+            if(c.Face) Face(Selected);
             if(c.Order) Issue(Group.All,Regroup?Order.Charge:Order.Follow,Player.Position);
             if(c.Command>=0 || c.Focus)
             {
@@ -187,6 +191,7 @@ namespace Briarwatch
                 Announce(c.FireOrder ? hold?"Hold fire":"Fire at will" : c.RideOrder ?
                     walk?"Dismount":"Remount" : $"{Selected}   /   {d.Shape}   /   {d.Interval:0.0} m");
             }
+            Counsel(dt);
             Direct(dt);
         }
 
@@ -264,13 +269,21 @@ namespace Briarwatch
             bool ordered=false;
             bool behindWall=enemy && Field.Blocked(u.Chest,enemy.Chest);
             bool guardGate=Field.GateHP>0 && !storming && behindWall;
-            bool shouldShoot=(u.Shots>0 || u.Job==Role.Mage && u.Gear.field.Offensive) &&
+            bool shouldShoot=(u.Loaded || u.Job==Role.Mage && u.Gear.field.Offensive) &&
                 distance>3.1f && !holdFire && !behindWall;
             if(u.Swing<=0)
             {
-                u.Bow=shouldShoot && u.Shots>0;
+                u.Bow=shouldShoot && u.Loaded;
                 if(!shouldShoot && enemy && u.CanAttack)ChooseBlade(u,enemy);
             }
+            // A division that holds a place defends it together, and then goes back. A shieldwall never opens.
+            if(!engage && allied && enemy && order.Order==Order.Hold && order.Shape!=Rank.Shieldwall && !u.Bow && !behindWall)
+            {
+                float ground=u.Mounted?16:9;
+                engage=distance<ground && Vector3.ProjectOnPlane(enemy.Position-order.Point,Vector3.up).sqrMagnitude<ground*ground;
+            }
+            // Nobody leaves the stakes for an enemy on the other side.
+            if(engage && allied && Plan.camp && order.Order==Order.Hold && Field.Sheltered(enemy.Position,u.Position)) engage=false;
             if(led && order.Order!=Order.Charge && !engage)
             {
                 destination=order.Order==Order.Follow ? Player.Position : order.Point;
@@ -330,8 +343,9 @@ namespace Briarwatch
                 else {ai.Defend=.44f;u.GuardLine=enemy.Cut;}
             }
             u.Blocking=ai.Defend>0 && !u.Bow && !u.WindingUp && u.Stagger<=0;
-            if(enemy && enemy.Mounted && u.Gear.weapon==Weapon.Pike && distance<5 && distance>2.35f)
+            if(enemy && enemy.Mounted && u.Gear.weapon.Has(Trait.Braces) && distance<5 && distance>2.35f)
                 u.Blocking=true;
+            if(allied && order.Watch && ordered && !engage && !move && !shouldShoot) face=order.Forward;
             bool wall=allied && order.Shape==Rank.Shieldwall && !u.Mounted &&
                 order.Order is Order.Hold or Order.Advance or Order.Withdraw or Order.Follow;
             if(wall && !engage)
@@ -352,10 +366,10 @@ namespace Briarwatch
                 u.Shots--;
                 projectiles.Launch(u,enemy.Chest+enemy.Motion*(distance/40),false);
                 cues.Play("Bow",u.Position,.35f);
-                u.Shoot(u.Gear.ranged switch {Launcher.Crossbow=>3.15f,Launcher.Javelin=>2.65f,_=>2.35f});
+                u.Shoot(Weaponry.Of(u.Gear.ranged).rest);
             }
             else if(skilled && KickGuard(u,enemy,distance)) {}
-            else if(u.InArc(enemy))
+            else if(u.InArc(enemy) && Mathf.Abs(enemy.Position.y-u.Position.y)<2.4f)
             {
                 var side=(Line)((ai.StrikeIndex++ + u.Slot)%4);
                 u.LowStrike=enemy.Mounted;
@@ -369,7 +383,7 @@ namespace Briarwatch
             if(u.MeleeSlot==0 && u.NextBlade()==0)return;
             bool charge=u.Mounted || enemy.Mounted;
             int slot=0;
-            int Score(Weapon weapon)=>charge?(weapon==Weapon.Pike?2:0):
+            int Score(Weapon weapon)=>charge?(weapon.Has(u.Mounted?Trait.Couches:Trait.Braces)?2:0):
                 u.Shield>0 && u.Gear.field.Count(Carry.Shield)>0 && Arsenal.weapons[(int)weapon].shield?1:0;
             int best=Score(u.Primary);
             for(int i=1;i<FieldKit.Slots;i++)
@@ -419,7 +433,7 @@ namespace Briarwatch
             u.Shots--;
             projectiles.Launch(u,enemy.Chest+enemy.Motion*(toward.magnitude/40),false);
             cues.Play("Bow",u.Position,.35f);
-            u.Shoot(2.35f);
+            u.Shoot(u.Gear.ranged<=Launcher.Javelin?2.35f:Weaponry.Of(u.Gear.ranged).rest);
         }
 
         // Reuse the bins for this bounded arena. A cell is wider than a separation

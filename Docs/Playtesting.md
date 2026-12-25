@@ -2,13 +2,13 @@
 
 ## Verification record
 
-Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after closing the gaps listed in the [reference comparison](ReferenceComparison.md). Of 165 tests, 160 passed and the five optional ones were skipped. The optional ones, the four preview tests and SiegeProbe with and without `-second`, passed in separate runs. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after adding the new weapons, movement, orders, camp and skills by use. Of 188 tests, 181 passed and the seven optional ones were skipped. The optional ones, five sets of pictures, the film, and SiegeProbe with and without `-second`, passed in separate runs. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
 
 The automated checks use temporary save slots and a process-specific preferences profile.
 
 Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering.
 
-`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24, with the siege tower, the ballista and enemies armed by house:
+`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24, with the new weapons:
 
 | Battle | Your side vs enemy | Gate broken | Result | Your side left |
 | --- | --- | --- | --- | --- |
@@ -18,14 +18,14 @@ Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on 
 | Hold | 8 vs 13 | 48 s | Lost in 67 s | The captain only |
 | Hold | 19 vs 18 | 46 s | Won in 71 s | 3 |
 | Hold | 19 vs 28 | 38 s | Lost in 58 s | The captain only |
-| Hold | 37 vs 50 | 38 s | Lost in 59 s | 2 |
+| Hold | 37 vs 50 | 38 s | Lost in 61 s | The captain only |
 
 Adding `-second` runs sieges without engines, and open battles against the enemy commander:
 
 | Battle | Your side vs enemy | Result | Your side left |
 | --- | --- | --- | --- |
 | Siege, no engines | 21 vs 18 | Unfinished after 240 s, eight enemies left | The captain only |
-| Siege, no engines | 38 vs 18 | Won in 158 s | 13 |
+| Siege, no engines | 38 vs 18 | Won in 156 s | 17 |
 | Open field | 21 vs 21 | Won in 38 s | 5 |
 | Open field, many enemy archers | 21 vs 21 | Unfinished after 240 s, five enemies left | The captain only |
 | Open field, many enemy riders | 21 vs 21 | Unfinished after 240 s, three enemies left | The captain only |
@@ -53,6 +53,17 @@ The same comparison between `58bdb48` and the code that closed the gaps, seven v
 | Hold, 37 vs 50 | 3 of 7 | 2 of 7 |
 
 Sieges are harder because of the ballista. Without it, the same siege was won 10 times in 10, half of them with a tower. With it, 7 times in 10. Open battles may be slightly harder since enemies carry the arms of their house, but that difference could be chance. The results come from an idle captain who is healed at every step, so an active one should change most of them.
+
+The new weapons and movement did not change these counts: the open field and the three walled battles gave exactly the same wins as `a080716`.
+
+**Fortified camp.** Seven variations of each line-up in the open and in a camp, with an idle captain who is healed. The margin is the average number of soldiers left on your side minus the enemy's.
+
+| Battle | In the open | In a camp | In a camp, lieutenant commands |
+| --- | --- | --- | --- |
+| 17 vs 17 | 6 of 7, +5.6 | 6 of 7, +5.7 | 5 of 7, +4.6 |
+| 26 vs 29 | 1 of 7, -6.0 | 1 of 7, -4.4 | 1 of 7, -2.0 |
+
+A camp helps a little when you are outnumbered, and hardly at all in an even fight. An active captain has not been measured.
 
 Simulated campaigns gave the same picture as before: 93 to 112 settlements changed hands in 300 days and no house was eliminated in eight wars. A captain who wins every fight reached 30, 60 and 100 renown around days 18, 29 and 42. A trader turned 400 crowns into 760 and 1,110 in 60 days.
 
@@ -131,6 +142,14 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | KicksAndBashesOpenAGuard, DivisionsSplitAndRejoin | Kicks and bashes stun a guard. Detachments follow their own orders and return. |
 | TheNewPagesCanBeShownInAnotherLanguage | Walks through every page added with these features, checks the Chinese, and saves and reads the campaign after each step. |
 | NewPagePreviews, SiegePreviews | Optional graphics tests. The same walk in English, large text and Chinese, and sieges of a town and a keep. |
+| EveryMeleeWeaponCutsTheDummy, EveryRangedWeaponReachesTheDummy, UnusualWeaponsHaveTheirEffects, TheTablesCoverEveryWeapon, TheArmsPageSellsEveryWeapon | Every melee and ranged weapon can be used, and the unusual ones do what the Arms page says. Weapons are bought there, and magic ones only in towns. |
+| TheCaptainJumpsAndCrouches, CrouchingMakesASmallerTarget, FirstPersonLooksThroughTheCaptainsEyes | Jumping, crouching under an arrow and behind stakes, and the view through the captain's eyes. |
+| AnyFreeHorseCanBeRidden, FloatingCostsManaUntilItRunsOut, FloatingCrossesWallsAndASecondCastEndsIt, OnlyTheCaptainMayFloat | The horse of a fallen rider can be ridden. Float uses mana all the time, crosses walls and ends when the mana is gone. |
+| SoldiersFaceWhereTheCaptainLooks, CommandCanBeHandedOverAndTakenBack, ADivisionThatHoldsDefendsItsGround | Facing, handing over command and taking it back, and holding a place. |
+| ACampInTheOpenHasStakesAndGaps, StakesShelterTheDefendersAndHurtHorses | The camp costs timber, its stakes protect the defenders and hurt horses. |
+| FightingAndCastingTrainTheCaptain, SkillsGrowWithUseUpToALimit, EffortIsSavedAndOldSavesStartAtZero, SavedKeysDoNotCollideWithNewControls | Skills grow with use, with a limit for each battle. Old key settings still load. |
+| ArsenalPreviews | Optional graphics test. All weapons, the Arms page, the captain's new movements, first person, orders and a camp. |
+| CampaignFilm | Optional. Records a 40 second film, `Logs/Previews/campaign-battle.mp4`, of an ambush on the campaign map and the battle that follows. Needs `-battlePreviews`. |
 | SiegeProbe | Optional balance report. Pass `-siegeProbe`, with or without `-second`, and look for `##` lines in the log. |
 | PreviewFrontier | Optional graphics test. Captures the open map, help, stories, lords, new town and village menus, weapon practice, promotion trees, field equipment, spell requirements, directed charges and a battle without its captain. |
 | Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, maps, weather, close combat, siege, Chinese text, the largest text size and lower quality. Restores the previous quality tier. |
@@ -176,4 +195,8 @@ $run.ExitCode
 25. Select foot troops, form a shield wall and advance under fire. Aim at archers and order a charge. Open the map to check the gold outlines, then order a charge into empty ground.
 26. Train a Levy into a Longbow and then a Tidecaller. In Field equipment compare the recruit and elite, assign a different spell to each and verify the rank shown in battle.
 27. Carry a sword, bow, ammunition and shield. Replace the shield with a spare pike and switch weapons repeatedly. Try to prepare Starbolt at power 2, train Focus and check it unlocks at power 3. Verify Tab cycles only the two selected spells.
-28. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+28. Buy a few of the new weapons, a magic one included, and fight with each. Note which ones feel useless or too strong.
+29. Jump, crouch, ride a dead enemy's horse and play a whole battle in first person.
+30. Cast Float, cross a wall, shoot from the air, and let the mana run out. Note whether ten seconds feels right.
+31. Turn a division with K, hand over command with L, and fight an ambush from a camp. Try the new touch and gamepad controls on a real device.
+32. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

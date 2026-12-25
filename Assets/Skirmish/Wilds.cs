@@ -48,7 +48,7 @@ namespace Briarwatch
             bool open=explored[mark]!=2;
             Reveal(mark);
             void Done(string text){explored[mark]=2;message=text;}
-            void Treasure(string text){var rng=new System.Random(day*31+mark);Done(text+" "+Stow(new Item(rng.Next(3),rng.Next(3),Grade.Fine))+".");}
+            void Treasure(string text){var rng=new System.Random(day*31+mark);int slot=rng.Next(3);Done(text+" "+Stow(new Item(slot,slot<2?Weaponry.Find(rng,slot):rng.Next(3),Grade.Fine))+".");}
             bool Give(int item,int n)
             {
                 if(cargo[item]<n){message=$"That needs {n} {Good(item)}. You hold {cargo[item]}.";return false;}

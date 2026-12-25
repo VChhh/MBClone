@@ -12,7 +12,7 @@ namespace Briarwatch
         public FieldKit field;
         public Weapon weapon;
         public Launcher missile;
-        public bool Valid=>field.Valid && (uint)weapon<4 && (uint)missile<3;
+        public bool Valid=>field.Valid && (uint)weapon<Weaponry.Melee && (uint)missile<Weaponry.Ranged;
     }
 
     [Serializable]

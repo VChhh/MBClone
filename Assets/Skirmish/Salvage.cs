@@ -36,8 +36,8 @@ namespace Briarwatch
                 }
             else
             {
-                models.Part(drop.Root,Hide,Vector3.zero,new(.07f,.07f,drop.Arm==Weapon.Pike?2.2f:.9f));
-                models.Part(drop.Root,drop.Grade>=Grade.Fine?Gold:Steel,new(0,0,.6f),drop.Arm==Weapon.Sword?new(.1f,.04f,.8f):new(.34f,.1f,.3f));
+                models.Part(drop.Root,Hide,Vector3.zero,new(.07f,.07f,Weaponry.Of(drop.Arm).track==1?1.9f:.9f));
+                models.Part(drop.Root,drop.Grade>=Grade.Fine?Gold:Steel,new(0,0,.6f),Weaponry.Of(drop.Arm).track==0?new(.1f,.04f,.8f):new(.34f,.1f,.3f));
             }
             drops.Add(drop);
         }
@@ -76,7 +76,7 @@ namespace Briarwatch
         }
 
         bool NearestIsWeapon=>weaponNear!=null &&
-            (!CanRide || !Horse.Root.gameObject.activeSelf || (weaponNear.At-Player.Position).sqrMagnitude<(Horse.Root.position-Player.Position).sqrMagnitude);
+            (Nearest==null || (weaponNear.At-Player.Position).sqrMagnitude<(Nearest.Root.position-Player.Position).sqrMagnitude);
 
         // The use key prefers siege works, then a weapon on the ground, then the horse.
         string Reachable()=>SiegeReach() ?? (NearestIsWeapon?"Take the "+Arsenal.weapons[(int)weaponNear.Arm].name.ToLowerInvariant():null);

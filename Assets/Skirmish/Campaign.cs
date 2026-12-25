@@ -325,8 +325,7 @@ namespace Briarwatch
         void Captain(RectTransform r)
         {
             var k=World.gear;
-            Label(r,Top,-132,-30,850,44,17,Accent).text=$"{World.captain}     /     {World.xp} of {World.level*70} XP     /     {World.talents} talents     /     Purchase once to own";
-            Slim(Button(r,"Weapon practice",Top,408,-29,254,PracticePage),42);
+            Label(r,Top,0,-30,1080,44,17,Accent).text=$"{World.captain}     /     {World.xp} of {World.level*70} XP     /     {World.talents} talents     /     Purchase once to own";
             void Item(int slot,int index,string name,int selected)
             {
                 bool owned=(World.purchased[slot]&(1<<index))!=0;
@@ -334,20 +333,29 @@ namespace Briarwatch
             }
             void Put(int row,int column,string name,Action act,bool on=false)=>
                 Slim(Button(r,name,Top,-408+column*272,-82-56*row,254,()=>Change(act),on),50);
-            for(int i=0;i<4;i++)
+            for(int i=0;i<4;i++) Item(2,i,((Mail)i).ToString(),k.mailGrade==Grade.Plain?(int)k.mail:-1);
+            void Page(int row,int column,string name,Action open,bool on=false)=>
+                Slim(Button(r,name,Top,-408+column*272,-82-56*row,254,open,on),50);
+            Page(0,0,"Melee weapons",()=>ArmsPage(0));
+            Page(0,1,"Ranged weapons",()=>ArmsPage(1));
+            Page(0,2,"Armor pieces",PiecePage);
+            Page(0,3,"Field equipment",()=>KitPage(true));
+            Page(1,0,World.PerksWaiting>0?"Perks   /   "+World.PerksWaiting+" to choose":"Perks",PerkPage,World.PerksWaiting>0);
+            Page(1,1,"Weapon practice",PracticePage);
+            Put(1,2,"Crest   "+(k.crest+1),()=>k.crest=(k.crest+1)%3);
+            Put(1,3,"Banner color",()=>World.banner=(World.banner+1)%Marches.Banners.Length);
+            // A talent raises a skill at once. The bar shows how close practice is to raising it.
+            for(int i=0;i<8;i++)
             {
-                Item(0,i,((Weapon)i).ToString(),k.weaponGrade==Grade.Plain && k.blade==0 && k.grip==0?(int)k.weapon:-1);
-                if(i<3)Item(1,i,((Launcher)i).ToString(),k.rangedGrade==Grade.Plain?(int)k.ranged:-1);
-                Item(2,i,((Mail)i).ToString(),k.mailGrade==Grade.Plain?(int)k.mail:-1);
-                int stat=i;
-                Put(4,i,new[]{"Power","Weapon skill","Focus","Riding"}[i]+"   "+World.Skill(i)+"  +",()=>World.Train(stat));
-                Put(5,i,Marches.Crafts[i]+"   "+World.craft[i]+"  +",()=>World.Train(stat+4));
+                int stat=i,value=World.Skill(i);
+                float x=-408+i%4*272,y=-262-i/4*62;
+                Slim(Button(r,Marches.Skills[i]+"   "+value+"  +",Top,x,y,254,()=>Change(()=>World.Train(stat))),44);
+                var bar=Bar(r,0,0,254,6,"52C8B2");
+                var track=(RectTransform)bar.transform.parent;
+                track.anchorMin=track.anchorMax=Top;track.anchoredPosition=new(x,y-27);
+                bar.rectTransform.localScale=new(value>=Marches.MostByUse?0:(float)World.effort[i]/Marches.Effort(value),1,1);
             }
-            Put(1,3,"Crest   "+(k.crest+1),()=>k.crest=(k.crest+1)%3);
-            Slim(Button(r,"Armor pieces",Top,-408,-250,254,PiecePage),50);
-            Slim(Button(r,World.PerksWaiting>0?"Perks   /   "+World.PerksWaiting+" to choose":"Perks",Top,-136,-250,254,PerkPage,World.PerksWaiting>0),50);
-            Put(3,3,"Banner color",()=>World.banner=(World.banner+1)%Marches.Banners.Length);
-            Slim(Button(r,"Field equipment",Top,136,-250,254,()=>KitPage(true)),50);
+            Write(r,-372,"Skills also grow with use: fight, cast, ride, lead, trade, tend the wounded and travel.",15,Quiet);
             Write(r,-404,$"Wearing   {World.Wearing(0)}   /   {World.Wearing(1)}   /   {World.Wearing(2)}   /   {World.Wearing(3)}",15,Quiet);
         }
 

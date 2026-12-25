@@ -79,11 +79,12 @@ namespace Briarwatch
                 Button(r,"Item "+(i+1)+"   /   "+label,Top,-405+270*i,-244,255,()=>Again(n),selected==i);
             }
 
-            void Choice(int col,int row,string text,Action action,bool current)
+            // A row of the grid, with room for the given number of columns.
+            void Choice(int col,int row,int columns,string text,Action action,bool current)
             {
-                float x=-405+270*col,y=-325-57*row;
-                if(action!=null)Slim(Button(r,text,Top,x,y,255,action,current),48);
-                else Label(r,Top,x,y,250,44,16,current?Accent:Quiet).text=text;
+                float wide=1090f/columns,x=-545+wide*(col+.5f),y=-306-42*row;
+                if(action!=null)Slim(Button(r,text,Top,x,y,wide-6,action,current),38);
+                else Label(r,Top,x,y,wide-8,36,16,current?Accent:Quiet).text=text;
             }
             if(selected<4)
             {
@@ -91,74 +92,76 @@ namespace Briarwatch
                     World.ReturnsToPack(gear,selected==0?0:1,subject==0);
                 if(selected==0)
                 {
-                    for(int i=0;i<4;i++)
+                    if(campaign)Write(r,-306,full?"Make room in your pack first.":"Use the Captain page to purchase more equipment types.",16,Quiet);
+                    for(int i=0;i<Weaponry.Melee;i++)
                     {
                         int n=i;
                         bool worn=(int)gear.weapon==i;
                         bool ready=!full && !worn && CanIssue(0,n);
-                        Choice(n,0,((Weapon)n).ToString(),ready?()=>Replace(0,n):null,worn);
+                        Choice(i%8,1+i/8,8,((Weapon)n).ToString(),ready?()=>Replace(0,n):null,worn);
                     }
-                    if(campaign)Write(r,-382,full?"Make room in your pack first.":"Use the Captain page to purchase more equipment types.",16,Quiet);
+                    Write(r,-456,Weaponry.Note(0,(int)gear.weapon),16,Quiet);
                 }
                 else
                 {
-                    for(int i=0;i<8;i++)
+                    for(int i=0;i<4+Weaponry.Melee;i++)
                     {
                         var item=(Carry)i;
                         bool on=kit[selected]==item;
                         bool allowed=item is Carry.Empty or Carry.Ammunition || kit.Count(item)==0 || on;
                         if(item>=Carry.Sword)
                             allowed&=FieldKit.Melee(item)!=gear.weapon && CanIssue(0,(int)FieldKit.Melee(item));
-                        Choice(i%4,i/4,ItemName(item),allowed?()=>{kit[selected]=item;Save();}:null,on);
+                        Choice(i<4?i:(i-4)%8,i<4?0:1+(i-4)/8,i<4?5:8,ItemName(item),allowed?()=>{kit[selected]=item;Save();}:null,on);
                     }
                 }
                 if(selected>0 && kit[selected]==Carry.Launcher)
                 {
-                    for(int i=0;i<3;i++)
+                    for(int i=0;i<Weaponry.Ranged;i++)
                     {
                         int n=i;
-                        if((int)gear.ranged==i || !CanIssue(1,n) || full)continue;
-                        Slim(Button(r,"Ranged   /   "+(Launcher)n,Top,-345+i*240,-440,225,()=>Replace(1,n)),42);
+                        bool worn=(int)gear.ranged==i;
+                        Choice(i%6,3+i/6,6,((Launcher)n).ToString(),!worn && CanIssue(1,n) && !full?()=>Replace(1,n):null,worn);
                     }
                 }
                 int shots=kit.Capacity(gear.ranged,gear.calling);
-                if(campaign && section!=null)Label(r,Top,390,-607,295,42,16,Accent).text="Magic power "+power;
-                Label(r,Top,383,-440,302,46,16,shots==0 && kit.Count(Carry.Launcher)>0?Accent:Quiet).text=
+                if(campaign && section!=null)Label(r,Top,440,-607,205,42,16,Accent).text="Magic power "+power;
+                if(selected>0)Label(r,Top,436,-306,204,40,15,shots==0 && kit.Count(Carry.Launcher)>0?Accent:Quiet).text=
                     shots==0 && kit.Count(Carry.Launcher)>0?"Add ammunition to shoot.":"Ammunition   /   "+shots;
             }
             else
             {
-                for(int i=0;i<5;i++)
+                for(int i=0;i<Arts.Count;i++)
                 {
                     var spell=(Art)i;
                     bool first=selected==4;
                     bool on=(first?kit.opening:kit.reserve)==spell;
-                    bool available=Arts.Allowed(spell,power);
-                    float x=(i-2)*215;
+                    bool available=Arts.Suits(spell,role,power);
+                    float x=(i-2.5f)*181;
                     if(available)
-                        Button(r,spell.ToString(),Top,x,-330,202,()=>
+                        Button(r,spell.ToString(),Top,x,-330,172,()=>
                         {
                             if(kit.Prepare(selected-4,spell,power))Save();
                         },on);
                     else
                     {
-                        var locked=Box(r,Top,x,-330,202,56,"152F39");
+                        var locked=Box(r,Top,x,-330,172,56,"152F39");
                         Write(locked,-28,spell+"   /   Locked",16,Quiet);
                     }
-                    Label(r,Top,x,-386,194,38,15,available?Quiet:Accent).text="Requires power "+Arts.Required(spell)+"   /   "+Arts.Cost(spell)*(gear.Has(Perk.Thrift)?4:5)/5+" MP";
+                    Label(r,Top,x,-386,174,46,15,available?Quiet:Accent).text=spell==Art.Float && role!=Role.Captain?"Only for the captain":
+                        "Requires power "+Arts.Required(spell)+"\n"+Arts.Cost(spell)*(gear.Has(Perk.Thrift)?4:5)/5+" MP"+(spell==Art.Float?" and more every second":"");
                 }
                 Write(r,-437,(section!=null && campaign?"Magic power "+power+"   /   ":"")+"Selecting the other equipped spell swaps the two slots.",17,Accent);
             }
-            Box(r,Top,0,-479,1080,2,"31535C");
-            Button(r,"Spell 1   /   "+kit.opening,Top,-357,-532,334,()=>Again(4),selected==4);
-            Button(r,"Spell 2   /   "+kit.reserve,Top,0,-532,334,()=>Again(5),selected==5);
-            if(subject!=0)Button(r,"Casting   /   "+(kit.casting?"On":"Off"),Top,357,-532,334,
+            Box(r,Top,0,-500,1080,2,"31535C");
+            Button(r,"Spell 1   /   "+kit.opening,Top,-357,-540,334,()=>Again(4),selected==4);
+            Button(r,"Spell 2   /   "+kit.reserve,Top,0,-540,334,()=>Again(5),selected==5);
+            if(subject!=0)Button(r,"Casting   /   "+(kit.casting?"On":"Off"),Top,357,-540,334,
                 ()=>{kit.casting=!kit.casting;Save();},kit.casting);
-            else Label(r,Top,357,-532,336,56,17,Quiet).text=battle.Controls.Name("Art")+"   /   Next spell";
+            else Label(r,Top,357,-540,336,56,17,Quiet).text=battle.Controls.Name("Art")+"   /   Next spell";
             Write(r,-609,campaign && battle.SaveProblem!=null?battle.SaveProblem:
                 selected>=4 && subject==0?"Focus increases magic power. Only equipped spells can be cast.":
                 selected>=4 && section!=null && campaign?"Switch rank above to equip veterans and elites. Higher ranks gain magic power.":
-                subject==0?"Repeat the melee control to draw another blade. Shields require a sword or axe.":
+                subject==0?"Repeat the melee control to draw another blade. Shields need a one-handed weapon.":
                 campaign && section!=null && selected<4?"Hold fire also stops spellcasting.":
                 "Soldiers use their own ammunition. Hold fire also stops spellcasting.",16,Quiet,62);
         }

@@ -338,7 +338,7 @@ namespace Briarwatch.Tests
         [UnityTest]
         public IEnumerator ResourcesAndOrdersReachTheField()
         {
-            Assert.AreEqual(4,Resources.Load<Armory>("BriarwatchArmory").weapons.Length);
+            Assert.AreEqual(Weaponry.Melee,Resources.Load<Armory>("BriarwatchArmory").weapons.Length);
             foreach(string cue in new[]{"Shield","Snap","Focus"})
                 Assert.Greater(Resources.Load<AudioClip>("Sounds/"+cue).length,.03f);
             game.Plan.deploy=true;

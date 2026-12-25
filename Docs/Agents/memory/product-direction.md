@@ -22,6 +22,8 @@ On 2026-12-24 the user requested branching promotions, four carried items and tw
 
 On 2026-12-24 the user asked for all the gaps in [ReferenceComparison.md](../../ReferenceComparison.md) to be closed, and decided how a campaign starts: character creation offers House Tide or an independent captain. A Tide start plays as before. An independent captain takes paid contracts from any house, and the Tide story opens if they swear to Tide.
 
+On 2026-12-24 the user asked for more weapon types and said they need not be limited to *Mount & Blade*: other medieval and magic weapons are welcome. They also asked for a spell that lets the captain float anywhere while it constantly uses mana, so that it cannot be permanent. Keep the drain.
+
 **Codex's order of work**
 
 1. Directional combat, armor, mounts and a duel.

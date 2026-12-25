@@ -39,7 +39,7 @@ namespace Briarwatch
 
         public void SelectArt(Art spell)
         {
-            if((uint)spell>4 || CastTime>0)return;
+            if((uint)spell>=Arts.Count || CastTime>0)return;
             if(State==Phase.Ready)
             {
                 if(!Arts.Allowed(spell,Plan.captain.MagicPower(Role.Captain)))return;
@@ -58,9 +58,9 @@ namespace Briarwatch
         {
             var c=Controls;
             if(!Player.Preparing) ReadyPower=0;
-            Gather();
-            Handy=Reachable();
-            if(c.Mount && UseNearby()) {}
+            if(Player.Aloft) Handy=null;
+            else {Gather();Handy=Reachable();}
+            if(c.Mount && !Player.Aloft && UseNearby()) {}
             else if(c.Mount && !Dummy && Plan.goal==Goal.Duel && Plan.lists!=Lists.Mounted) Announce("Duel on foot");
             else if(c.Mount) ToggleMount();
             if(c.CycleArt && CastTime<=0) {SelectArt(Player.Gear.field.Other(Spell)); Announce(Spell.ToString());}
@@ -93,14 +93,20 @@ namespace Briarwatch
             var move=Vector2.ClampMagnitude(c.Move,1);
             var facing=chase.Heading*Vector3.forward;
             var v=chase.Heading*new Vector3(move.x,0,move.y);
-            if(c.Dodge) Player.Dodge(v.sqrMagnitude>.01f?v:-facing);
+            if(c.Dodge && !Player.Aloft) {Player.Crouch(false);Player.Dodge(v.sqrMagnitude>.01f?v:-facing);}
+            if(!Player.Floating)
+            {
+                if(c.Jump && CastTime<=0) Player.Jump();
+                if(c.Crouch) Player.Crouch(!Player.Crouched);
+            }
             if(Player.Mounted)
             {
                 rideSpeed=Mathf.MoveTowards(rideSpeed,move.y*(c.Sprint?13:8)*Player.Ride.Pace*(Player.Gear.Has(Perk.Fleet)?1.08f:1),dt*(8+Player.Gear.riding));
                 v=Player.transform.forward*rideSpeed;
                 facing=Quaternion.Euler(0,move.x*65,0)*facing;
             }
-            else v*=CastTime>0 ? 1 : c.Aim || Player.Preparing ? 2.55f : c.Sprint ? 7.9f : 5.1f;
+            else if(Player.Floating) v*=c.Sprint ? 9 : 6.5f;
+            else v*=CastTime>0 ? 1 : Player.Crouched ? 2.4f : c.Aim || Player.Preparing ? 2.55f : c.Sprint ? 7.9f : 5.1f;
             Player.Move(v,facing,dt,Field);
             chase.Frame(Player,false,zoom,dt);
 
@@ -128,23 +134,26 @@ namespace Briarwatch
             }
             if((c.Kick || c.Heavy && c.Aim && !Player.Bow) && Shove(Player)) return;
             if(!Player.CanAttack) return;
-            if(c.Fire)
+            if(c.Fire && Spell==Art.Float && Player.Floating) Alight("You sink to the ground");
+            else if(c.Fire)
             {
                 if(!Player.Gear.field.Has(Spell) || !Arts.Allowed(Spell,Player.MagicPower))return;
                 int cost=SpellCost(Spell);
                 if(SpellDelay>0 || Mana<cost) {Announce("Recovering");return;}
                 if(Spell==Art.Starbolt) { CastTime=1.15f; cues.Charge(); }
+                else if(Spell==Art.Float) TakeOff();
                 else Cast(Player,Spell,projectiles.AimPoint(Player,chase.Aim));
             }
             else if(c.Attack && Player.Bow)
             {
                 if(Ammo<=0){Announce("Out of ammunition");return;}
+                if(!Player.Loaded){Announce("The warbow is too tall for the saddle");return;}
                 Ammo--;
                 cues.Play("Bow");
                 var aim=projectiles.AimPoint(Player,chase.Aim);
                 if(Player.Mounted && !Player.Gear.Has(Perk.HorseArcher)) aim+=chase.Heading*Vector3.right*(Mathf.Sin(Elapsed*19)*Player.Speed*.066f/(1+Player.Gear.riding));
                 projectiles.Launch(Player,aim,false);
-                Player.Shoot(Player.Gear.ranged switch {Launcher.Javelin=>.82f,Launcher.Crossbow=>1.75f,_=>.68f});
+                Player.Shoot(Weaponry.Of(Player.Gear.ranged).reload);
             }
             else if(!Player.Bow && (c.Attack || c.Heavy))
             {
@@ -166,6 +175,7 @@ namespace Briarwatch
             if(caster==Player)
             {
                 Mana-=SpellCost(art);
+                Exert(2,SpellCost(art)/2f);
                 cues.Stop(); cues.Report();
                 SpellDelay=art==Art.Starbolt ? 5 : 3;
             }
@@ -191,7 +201,7 @@ namespace Briarwatch
             Fighter closest=null;
             float best=float.PositiveInfinity;
             Zone zone=Zone.Torso;
-            bool sweep=unit==Player && (unit.Mounted || unit.Heavy);
+            bool sweep=unit==Player && (unit.Mounted || unit.Heavy) || unit.Gear.weapon.Has(Trait.Sweeps);
             if(Field.GateHP>0 && unit.Team==Stormers &&
                 !Field.Inside(unit.Position) && (unit.Position-Field.Door).sqrMagnitude<15 && unit.transform.forward.z>.25f)
             {
@@ -215,11 +225,14 @@ namespace Briarwatch
         void Melee(Fighter unit,Fighter target,Zone where)
         {
             var type=unit.Cut==Line.Thrust ? Wound.Pierce : unit.Tool.wound;
-            Damage(unit,target,Armory.Force(unit,target),type,where,unit.Cut,(int)unit.Gear.weapon);
+            var pattern=Weaponry.Of(unit.Gear.weapon);
+            int before=target.Health;
+            Damage(unit,target,Mathf.RoundToInt(Armory.Force(unit,target)*Opening(unit,target)),type,where,unit.Cut,pattern.track,trait:pattern.trait);
+            Aftereffect(unit,target,before-target.Health);
         }
 
         public void Damage(Fighter attacker,Fighter target,int amount,Wound kind=Wound.Cut,
-            Zone zone=Zone.Torso,Line? incoming=null,int track=-1,bool distant=false)
+            Zone zone=Zone.Torso,Line? incoming=null,int track=-1,bool distant=false,Trait trait=Trait.None)
         {
             if(!Playing || InTown || !target.Present || attacker==target ||
                 (target.Team==attacker.Team && !Plan.friendlyFire)) return;
@@ -230,7 +243,7 @@ namespace Briarwatch
                 {
                     target.Mount(false);
                     target.Stun(1.1f,true);
-                    if(target==Player){ rideSpeed=0; Announce("Rowan fell"); }
+                    if(target==Player){ rideSpeed=0; Announce(target.Ride==Horse?"Rowan fell":"Your horse fell"); }
                 }
                 projectiles.Burst(target.Position+Vector3.up,.8f);
                 return;
@@ -238,13 +251,14 @@ namespace Briarwatch
             bool practising=OnExpedition && attacker==Player && target.Team==Company.Raider && (uint)track<Marches.WeaponCount;
             if(practising) amount+=World.Proficiency(track);
             if(target==Player) amount=Mathf.Max(1,Mathf.RoundToInt(amount*Plan.harm));
+            if(Plan.camp) amount=Mathf.Max(1,Mathf.CeilToInt(amount*Behind(attacker,target)));
             // Battlements cover the archers who stand on them.
             if(target.Perched) amount=Mathf.CeilToInt(amount*.3f);
             // Shooting down from the wall adds force.
             else if(attacker.Perched && kind==Wound.Pierce) amount=Mathf.RoundToInt(amount*1.6f);
             int shield=target.Shield;
-            int taken=target.Hit(amount,attacker.Position,kind,zone,incoming);
-            if(attacker.Gear.Has(Perk.ShieldBreaker)) target.Shield=Mathf.Max(0,target.Shield*2-shield);
+            int taken=target.Hit(amount,attacker.Position,kind,zone,incoming,trait);
+            if((trait&Trait.Splits)!=0 || attacker.Gear.Has(Perk.ShieldBreaker)) target.Shield=Mathf.Max(0,target.Shield*2-shield);
             cues.Impact(target.Position,taken<=0 || shield>target.Shield,!target.Alive);
             if(shield>0 && target.Shield==0 && (target==Player || attacker==Player)) Announce("Shield broken");
             if(taken<=0)
@@ -263,6 +277,7 @@ namespace Briarwatch
             {
                 HitMarker=.22f;
                 DamageDealt+=taken;
+                if(practising) Exert(track<4?0:1,taken/3f);
                 if(practising && World.Practise(track,taken,distant))
                     Announce(Marches.WeaponName(track)+"   /   Rank "+World.Proficiency(track));
                 if(!target.Alive && target.Team!=Player.Team)
@@ -274,6 +289,7 @@ namespace Briarwatch
             if(!target.Alive)
             {
                 if(target.Team!=attacker.Team) Credit(attacker);
+                Unhorse(target);
                 LeaveBehind(target);
                 if(target.Title!=null) Mourn(target);
                 if(target.Team==Company.Guard) LostGuard++;
@@ -287,8 +303,10 @@ namespace Briarwatch
             projectiles.Burst(target.Chest,.6f);
         }
 
-        void RideContact(Fighter rider,float dt)
+        public void RideContact(Fighter rider,float dt)
         {
+            Impale(rider);
+            if(!rider.Mounted) return;
             rider.Ride.Follow(rider,dt);
             if(rider.Speed>2.5f && rider.Ride.Strode) cues.Play("Hoof",rider.Position,.45f);
             if(rider.Speed<6 || rider.CollisionDelay>0) return;
@@ -307,7 +325,7 @@ namespace Briarwatch
                 }
                 else
                 {
-                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?(int)Weapon.Pike:-1);
+                    Damage(rider,victim,Mathf.RoundToInt(rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?Weaponry.Of(rider.Gear.weapon).track:-1);
                     victim.Stun(.62f,true);
                 }
                 break;
@@ -364,12 +382,15 @@ namespace Briarwatch
 
     public static class Arts
     {
+        public const int Count=6;
+        // Only the captain knows how to float.
+        public static bool Suits(Art art,Role role,int power)=>Allowed(art,power) && (art!=Art.Float || role==Role.Captain);
         public static int Required(Art art)=>art switch {
-            Art.Ember or Art.Rally=>1,Art.Rime or Art.Mend=>2,Art.Starbolt=>3,_=>int.MaxValue
+            Art.Ember or Art.Rally=>1,Art.Rime or Art.Mend or Art.Float=>2,Art.Starbolt=>3,_=>int.MaxValue
         };
-        public static bool Allowed(Art art,int power)=>(uint)art<=4 && Required(art)<=power;
+        public static bool Allowed(Art art,int power)=>(uint)art<Count && Required(art)<=power;
         public static int Cost(Art art) => art switch {
-            Art.Ember=>35,Art.Rime=>25,Art.Mend=>40,Art.Rally=>30,_=>50
+            Art.Ember=>35,Art.Rime=>25,Art.Mend=>40,Art.Rally=>30,Art.Float=>12,_=>50
         };
     }
 }

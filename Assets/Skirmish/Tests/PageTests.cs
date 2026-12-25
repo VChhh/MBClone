@@ -121,6 +121,11 @@ namespace Briarwatch.Tests
             w.gear.power=w.gear.skill=3;w.gear.riding=6;w.craft[0]=6;w.talents=2;
             Press("Captain");
             yield return Shot("captain");
+            Press("Melee weapons");Press("Emberblade");
+            yield return Shot("arms");
+            Press("Ranged weapons");Press("Firepot");
+            yield return Shot("arms-ranged");
+            Press("Back");Press("Captain");
             Press("Perks");
             yield return Shot("perks");
             Press("Stout");Press("Lancer");Press("Banneret");
@@ -152,15 +157,15 @@ namespace Briarwatch.Tests
             yield return Shot("guide");
             Press("Encyclopedia");
             w.lords[3].seen=w.day;w.lords[3].count=22;w.lords[3].sx=100;
-            foreach(string chapter in new[]{"Settlements","Lords","Houses","Soldiers","Goods","Equipment","Companions"})
+            foreach(string chapter in new[]{"Settlements","Lords","Houses","Soldiers","Goods","Weapons","Armor","Companions"})
             {
                 Press(chapter);
                 yield return null;
-                var names=GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Select(b=>b.name).Skip(7).Where(n=>n!="Back").ToArray();
+                var names=GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Select(b=>b.name).Skip(8).Where(n=>n!="Back").ToArray();
                 Assert.Greater(names.Length,2,chapter);
                 foreach(string name in names)
                 {
-                    GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Skip(7).First(b=>b.name==name).onClick.Invoke();
+                    GameObject.Find("Encyclopedia").GetComponentsInChildren<UnityEngine.UI.Button>().Skip(8).First(b=>b.name==name).onClick.Invoke();
                     yield return null;
                 }
                 yield return Shot("book-"+chapter.ToLowerInvariant());
@@ -242,6 +247,14 @@ namespace Briarwatch.Tests
                 yield return Tour(_=>missing.UnionWith(Words.Missing));
                 foreach(string notice in new[]{"Guard broken","Too few to split","Both detachments are in use","Select a division to split","Vanguard   /   Rejoined","Reserve   /   7 split off","That perk is out of reach."}) Words.Say(notice);
                 foreach(Perk p in System.Enum.GetValues(typeof(Perk))){Words.Say(Marches.PerkName(p));Words.Say(Marches.PerkEffect(p));}
+                for(int slot=0;slot<2;slot++) for(int i=0;i<Weaponry.Kinds(slot);i++)
+                {
+                    Words.Say(slot==0?((Weapon)i).ToString():((Launcher)i).ToString());Words.Say(Weaponry.Note(slot,i));
+                }
+                foreach(string s in Weaponry.Families.Concat(new[]{"Floating","Crouching","You sink to the ground","Out of mana. You sink to the ground","Your horse fell","E    Mount this horse",
+                    "Space   Rise       C   Sink       Q   Land","9 MP a second","Foot   /   Face that way","Your sergeants lead the company","Wyla leads the company","You have the command",
+                    "Nobody is left to lead","Close ranks","Handed over","Your lieutenant commands","K  Face this way      L  Hand over command","K  Face this way      L  Take command back",
+                    "The warbow is too tall for the saddle","Stakes need a load of timber.","Magic weapons are sold in towns.","Riding improved   /   4","Surgery improved","Burning","Freezing"})) Words.Say(s);
                 foreach(string s in Parts.BladeUse.Concat(Parts.GripUse)) Words.Say(s);
                 missing.UnionWith(Words.Missing);
                 File.WriteAllLines(Path.Combine(Application.temporaryCachePath,"briar-missing-pages.txt"),missing);

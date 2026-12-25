@@ -82,6 +82,8 @@ namespace Briarwatch
         // Enemies who do not fit on the field at first.
         [NonSerialized] public Roster relief;
         [NonSerialized] public bool arena;
+        // The allied side starts behind its own wagons and stakes.
+        [NonSerialized] public bool camp;
         [NonSerialized] public Lists lists;
         [NonSerialized] public float harm=1, gate=1;
         [NonSerialized] public Engines engines=Engines.All;

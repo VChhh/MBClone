@@ -24,7 +24,7 @@ namespace Briarwatch
                 int luck=rng.Next(100)+(rich?18:0)+level*2;
                 var grade=luck>=104?Grade.Master:luck>=70?Grade.Fine:luck>=32?Grade.Plain:Grade.Worn;
                 bool special=slot==0 && rng.Next(3)==0;
-                haul.Add(new Item(slot,rng.Next(Item.Kinds(slot)),grade,special?rng.Next(3):0,special?rng.Next(3):0));
+                haul.Add(new Item(slot,slot<2?Weaponry.Find(rng,slot):rng.Next(Item.Kinds(slot)),grade,special?rng.Next(3):0,special?rng.Next(3):0));
             }
             shares=n;
             return $"Choose {shares} of {haul.Count} pieces of loot";

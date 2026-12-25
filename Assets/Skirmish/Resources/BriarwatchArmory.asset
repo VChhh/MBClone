@@ -41,3 +41,87 @@ MonoBehaviour:
     length: 2.48
     recovery: 0.67
     shield: 1
+  - name: Spear
+    wound: 1
+    light: 34
+    heavy: 58
+    length: 3.15
+    recovery: 0.64
+    shield: 1
+  - name: Greatsword
+    wound: 0
+    light: 50
+    heavy: 92
+    length: 3.1
+    recovery: 0.88
+    shield: 0
+  - name: Halberd
+    wound: 0
+    light: 47
+    heavy: 84
+    length: 3.35
+    recovery: 0.92
+    shield: 0
+  - name: Dagger
+    wound: 1
+    light: 25
+    heavy: 46
+    length: 2.05
+    recovery: 0.34
+    shield: 1
+  - name: Rapier
+    wound: 1
+    light: 33
+    heavy: 54
+    length: 2.85
+    recovery: 0.45
+    shield: 0
+  - name: Mace
+    wound: 2
+    light: 40
+    heavy: 72
+    length: 2.35
+    recovery: 0.68
+    shield: 1
+  - name: Flail
+    wound: 2
+    light: 42
+    heavy: 78
+    length: 2.6
+    recovery: 0.8
+    shield: 1
+  - name: Soulscythe
+    wound: 0
+    light: 46
+    heavy: 84
+    length: 3.1
+    recovery: 0.9
+    shield: 0
+  - name: Runestaff
+    wound: 2
+    light: 34
+    heavy: 60
+    length: 3
+    recovery: 0.66
+    shield: 0
+  - name: Emberblade
+    wound: 0
+    light: 42
+    heavy: 74
+    length: 2.8
+    recovery: 0.58
+    shield: 1
+  - name: Frostaxe
+    wound: 0
+    light: 44
+    heavy: 78
+    length: 2.5
+    recovery: 0.68
+    shield: 1
+  - name: Stormhammer
+    wound: 2
+    light: 50
+    heavy: 88
+    length: 2.5
+    recovery: 0.88
+    shield: 0

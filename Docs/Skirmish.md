@@ -46,6 +46,8 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 | [Aftermath](../Assets/Skirmish/Aftermath.cs), [Copies](../Assets/Skirmish/Copies.cs), [Contests](../Assets/Skirmish/Contests.cs) | The battle report and loot; saved copies; tournaments and bets. |
 | [Almanac](../Assets/Skirmish/Almanac.cs) | The encyclopedia. It reads the rules and the current campaign. |
 | [Rounds](../Assets/Skirmish/Rounds.cs), [Detachments](../Assets/Skirmish/Detachments.cs), [Shove](../Assets/Skirmish/Shove.cs) | Breaking off and reinforcements; splitting divisions; kicks and shield bashes. |
+| [Weaponry](../Assets/Skirmish/Weaponry.cs), [Workshop](../Assets/Skirmish/Workshop.cs), [ArmsPage](../Assets/Skirmish/ArmsPage.cs) | What sets each weapon apart, their models, and the page that sells them. |
+| [Movement](../Assets/Skirmish/Movement.cs), [Deputy](../Assets/Skirmish/Deputy.cs), [Laager](../Assets/Skirmish/Laager.cs) | Free horses and floating; facing, handing over command and skills that grow with use; the fortified camp. |
 | [HouseArms](../Assets/Skirmish/HouseArms.cs), [Engines](../Assets/Skirmish/Engines.cs) | What enemy soldiers carry; the siege tower and the ballista. |
 | [Fallen](../Assets/Skirmish/Fallen.cs) | Lords on the field, and battles that go on without the captain. |
 | [Focus](../Assets/Skirmish/Focus.cs) | Selection in menus with a gamepad or the arrow keys. |
@@ -71,37 +73,76 @@ The first build scene is [Briarwatch](../Assets/Scenes/Briarwatch.unity). The Te
 
 ### Combat
 
-| Weapon | Light | Heavy | Reach (m) | Damage type | Shield |
-| --- | --- | --- | --- | --- | --- |
-| Sword (named Sabre in battle) | 38 | 68 | 2.75 | Cut | Yes |
-| Pike | 41 | 72 | 3.65 | Pierce | No |
-| Maul | 48 | 82 | 2.4 | Blunt | No |
-| Axe | 43 | 74 | 2.48 | Cut | Yes |
+| Weapon | Light | Heavy | Reach (m) | Time for a blow (s) | Damage type | Shield | Price | What it does |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sword (named Sabre in battle) | 38 | 68 | 2.75 | 0.53 | Cut | Yes | 25 | Quick, with room for a shield. |
+| Pike | 41 | 72 | 3.65 | 0.83 | Pierce | No | 40 | Stops horses when braced. Couch it at a gallop. |
+| Maul | 48 | 82 | 2.4 | 0.84 | Blunt | No | 55 | Knocks people down, and takes prisoners alive. |
+| Axe | 43 | 74 | 2.48 | 0.67 | Cut | Yes | 70 | Slower than a sabre and stronger. |
+| Spear | 34 | 58 | 3.15 | 0.64 | Pierce | Yes | 60 | Keeps a shield up behind a long point. Stops horses when braced. |
+| Greatsword | 50 | 92 | 3.1 | 0.88 | Cut | No | 110 | Every swing reaches all enemies in front of you. |
+| Halberd | 47 | 84 | 3.35 | 0.92 | Cut | No | 105 | Cuts and thrusts from behind the first rank. Stops horses when braced. |
+| Dagger | 25 | 46 | 2.05 | 0.34 | Pierce | Yes | 35 | Very quick and short. Double damage from behind. |
+| Rapier | 33 | 54 | 2.85 | 0.45 | Pierce | No | 95 | Half as much damage again to an enemy who reels. |
+| Mace | 40 | 72 | 2.35 | 0.68 | Blunt | Yes | 75 | Ignores half of the armor. Takes prisoners alive. |
+| Flail | 42 | 78 | 2.6 | 0.8 | Blunt | Yes | 90 | The chain swings around a raised guard. |
+| Soulscythe | 46 | 84 | 3.1 | 0.9 | Cut | No | 240 | Magic. Sweeps, and returns a fifth of the damage as health. |
+| Runestaff | 34 | 60 | 3 | 0.66 | Blunt | No | 190 | Magic. Spells hit 20% harder and mana returns faster while you hold it. |
+| Emberblade | 42 | 74 | 2.8 | 0.58 | Cut | Yes | 230 | Magic. The enemy burns for three seconds. |
+| Frostaxe | 44 | 78 | 2.5 | 0.68 | Cut | Yes | 210 | Magic. The enemy is slowed for four seconds. |
+| Stormhammer | 50 | 88 | 2.5 | 0.88 | Blunt | No | 260 | Magic. Lightning leaps from the enemy you hit to the next one. |
+
+The last five are magic. Only towns sell them, and one piece of loot in seven is magic.
+
+| Weapon | Damage | Shots in a bundle | Time for a shot (s) | Damage type | Price | What it does |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bow | 48 | 18 | .68 | Pierce | 25 | Loses force in the rain. |
+| Crossbow | 70 | 12 | 1.75 | Pierce | 40 | Slow, strong, and rain does not matter. |
+| Javelin | 60 | 8 | .82 | Pierce | 55 | Short range. Comes with its first bundle. |
+| Warbow | 62 | 14 | 1.05 | Pierce | 85 | Strong and flat. It cannot be used on horseback. Loses force in the rain. |
+| Repeater | 30 | 24 | .4 | Pierce | 120 | Looses bolt after bolt. Each one is weak. |
+| Sling | 36 | 26 | .6 | Blunt | 30 | Stones are easy to find. Takes prisoners alive. |
+| Hatchet | 66 | 6 | .95 | Cut | 70 | Heavy and short. Splits shields. |
+| Knife | 30 | 16 | .36 | Pierce | 45 | Fast to throw, for close work. |
+| Firepot | 52 | 4 | 1.5 | Fire | 110 | Bursts into flame where it lands. |
+| Chakram | 44 | 3 | 1.1 | Cut | 210 | Magic. Cuts through three enemies and flies back to your hand. |
+| Frostbow | 42 | 14 | .85 | Frost | 220 | Magic. Slows whoever it hits, and guards do not stop it. |
+| Wand | 38 | 20 | .62 | Fire | 230 | Magic. The sparks fly straight, and guards do not stop them. |
+
+The last three are magic. Thrown weapons, slings and wands come with their first bundle. Bows and crossbows need an ammunition slot. The Hunter class carries six more shots. Shots have travel time and drop, except those of the wand and the chakram.
 
 * **Damage** rises when closing on the target and with a charged strike, up to 38% more at full charge. A quick return cut adds 6. Soldiers deal 40% of the captain's base weapon damage.
-* **Strikes and guards** have four directions: right, left, high and thrust. The pike always thrusts. A matching guard stops all damage. A mismatched shield still absorbs three quarters. Assisted guard matches the incoming direction for you.
-* **Weapon practice** on the Captain page measures actual enemy health lost to each of the four melee and three ranged weapons in campaign battles. A shot covering 15 metres or more earns another half of that damage rounded down. Hits against shields that do no damage, hits on horses, spells, siege engines, tramples, quick battles and training targets give no points. A couched strike counts for the pike. Ranks at 200, 600, 1,200, 2,000 and 3,000 points add one damage each, before hit zones and armor. General weapon skill is unchanged.
+* **Strikes and guards** have four directions: right, left, high and thrust. The pike and the spear always thrust. A matching guard stops all damage. A mismatched shield still absorbs three quarters. Assisted guard matches the incoming direction for you.
+* **Weapon practice** on the Captain page measures actual enemy health lost to each of seven families of weapons in campaign battles: blades, polearms, hammers, axes, bows, crossbows and wands, and thrown weapons. A shot covering 15 metres or more earns another half of that damage rounded down. Hits against shields that do no damage, hits on horses, spells, siege engines, tramples, quick battles and training targets give no points. A couched strike counts for polearms. Ranks at 200, 600, 1,200, 2,000 and 3,000 points add one damage each, before hit zones and armor. General weapon skill is unchanged.
 * **Shields** start at 90 and wear down with every blocked hit.
 * **Hit zones:** head hits deal 1.5 times the damage and leg hits 0.72 times. Armor then subtracts a fixed amount.
 * **Health:** captain 180, cavalry 105, infantry 80, mage 60, archer 55, practice target 100, horse 110 (courser 85, destrier 170). A horse that falls cannot be ridden again in that battle.
 * **Quality:** worn gear works at 0.9 times normal, fine at 1.1 and master at 1.22. This applies to weapon damage and horse health. Armor stops 2 less, 2 more or 4 more damage instead.
 * **Horses:** a courser is 20% faster than a cob, and a destrier 7% slower.
-* **Ranged:** bow 48 damage with 18 shots, crossbow 70 with 12, javelin 60 with 8. The Hunter class carries six more. Shots have travel time and drop.
+* **Special weapons:** the flail does 60% of its damage through a matching guard. A hatchet does double damage to shields. The emberblade burns for 8 damage a second for three seconds. The stormhammer's lightning does 40% of the blow to a second enemy within 5 m. The runestaff adds 3 mana a second. Soldiers with a sweeping weapon also hit everyone in the arc.
 * **Kick and shield bash:** X, or both triggers on a gamepad. A kick reaches 1.95 m, does 5 damage and stuns for 0.95 s if it meets a raised guard, otherwise 0.35 s. With a shield raised it becomes a bash: 1.75 m, 7 damage, 0.75 s. The captain is stunned for 60% of that time. Enemy soldiers above Recruit skill do it too, each at most every eight seconds, and leave the captain at least six seconds between two. You are open for a moment afterwards.
 * **Weapon parts:** a long blade reaches 0.25 m further, with 4% less damage and 6% slower blows. A broad blade does 10% more damage, 10% slower. A quick grip is 8% faster with 4% less damage. A weighted grip adds 12% to heavy blows and is 4% slower. One in three looted melee weapons may have special parts.
 * **Armor pieces:** the captain and companions also wear something on the head (leather cap 3, steel helm 6, great helm 10), hands (wraps 0, gloves 1, gauntlets 3) and legs (soft shoes 2, hide boots 4, steel greaves 7). Each takes that much off a hit there. Hands count towards the body. Quality changes the number by one per step. New kinds cost 15, 40 or 65 crowns.
-* **Riding:** fast horses knock enemies down. A pike above 7 m/s is couched for a much stronger hit. A braced pike stops a charge.
+* **Riding:** fast horses knock enemies down. A pike above 7 m/s is couched for a much stronger hit. A braced pike, spear or halberd stops a charge.
+
+### Movement
+
+* **Jump:** Space, 0.9 m high on foot and 1.1 m on a horse.
+* **Crouch:** C, on foot. You are 1.3 m tall instead of 1.95 m and walk at 2.4 m/s instead of 5.1. Shots at the height of a standing head pass over you, but archers aim lower at a crouching target. Behind the stakes of a camp, crouching halves the damage again. In close combat it is dangerous, because side blows land on the head.
+* **Free horses:** the horse of a fallen rider, friend or enemy, stays on the field. Press E beside any of them to ride it.
+* **First person:** P switches between the view over the shoulder and the view through the captain's eyes. Options has the same switch, and the choice is kept.
+* **Float:** see *Magic*.
 
 ### Field equipment
 
 [FieldKit](../Assets/Skirmish/FieldKit.cs), [KitPage](../Assets/Skirmish/KitPage.cs) and [Promotions](../Assets/Skirmish/Promotions.cs) connect Company, Captain and Custom battle to the deployed soldiers.
 
-* **Four item slots.** The first holds the equipped melee weapon and its quality. The remaining three accept an issued spare melee weapon, the equipped launcher, a shield, ammunition or an empty slot. A fighter can bring one launcher and one shield. Extra bundles stack. Spare melee weapons use plain quality. Only swords and axes can raise a shield. Armor, a mount and the 12-piece loot pack are separate.
-* **Individual ammunition.** Bows and crossbows need at least one ammunition slot. Each bundle adds 18 arrows, 12 bolts or eight javelins. A javelin weapon includes the first eight. A Hunter gets six extra shots once when supplied. Troops spend one shot per launch and close for melee once empty. A dry wall archer descends. The player can retrieve missed shots up to the initial capacity.
+* **Four item slots.** The first holds the equipped melee weapon and its quality. The remaining three accept an issued spare melee weapon, the equipped launcher, a shield, ammunition or an empty slot. A fighter can bring one launcher and one shield. Extra bundles stack. Spare melee weapons use plain quality. Only the weapons marked in the table can be used with a shield. Armor, a mount and the 12-piece loot pack are separate.
+* **Individual ammunition.** Bows and crossbows need at least one ammunition slot. Each bundle adds the number of shots in the table above. Thrown weapons, slings and wands include the first bundle. A Hunter gets six extra shots once when supplied. Troops spend one shot per launch and close for melee once empty. A dry wall archer descends. The player can retrieve missed shots up to the initial capacity.
 * **Switching.** Repeat the melee input to cycle blades, use the ranged input to draw the launcher, or use Weapon on touch to cycle through both. The primary weapon retains its grade. Picking up a melee weapon exchanges the primary for the current battle. Drawing a different weapon preserves shield damage and ammunition.
 * **Issue.** The captain and each hired companion have personal equipment. Regular soldiers of the same division and rank share a template. A veteran or elite inherits the division's basic issue until that rank gets its own. Setting equipment does not require a drilled formation. A change of rank or role takes effect on the next deployment. In a campaign you can issue the division's standard types and those the captain bought. Changing a graded personal weapon returns it to the pack if space is available.
-* **Enemy soldiers** carry the arms of their house. Tide has more crossbows, and its elite archers more ammunition. Thorn has axes, javelins and riders who throw them. Ash has mauls and stronger spells, and its elites of every kind can cast. Trained infantry of the other houses bring a pike as a second weapon. The same battle always meets the same enemy. On Gentle they keep basic arms.
-* **Soldier decisions.** Soldiers favor a carried pike against horses or while mounted and a shield-compatible weapon on foot. Hold fire stops shots and spells. Select a spell to enable automatic casting, or toggle Casting separately. Default automatic casting is on for mages, off for other troops. The captain casts manually.
+* **Enemy soldiers** carry the arms of their house. Tide has more crossbows, and its elite archers more ammunition. Thorn has axes, javelins and riders who throw them. Ash has mauls and stronger spells, and its elites of every kind can cast. Trained infantry of the other houses bring a pike as a second weapon. Some veterans carry spears, flails, maces, hatchets or fire pots, and a few elites have halberds, greatswords, warbows, emberblades or wands. Elite mages hold a runestaff. The same battle always meets the same enemy. On Gentle they keep basic arms.
+* **Soldier decisions.** Soldiers favor a weapon that braces against horses or while mounted and a shield-compatible weapon on foot. Hold fire stops shots and spells. Select a spell to enable automatic casting, or toggle Casting separately. Default automatic casting is on for mages, off for other troops. The captain casts manually.
 
 ### Magic
 
@@ -110,7 +151,7 @@ Each fighter has two different equipped spells. Tab switches between them. Selec
 | Magic power required | Spells |
 | --- | --- |
 | 1 | Ember, Rally |
-| 2 | Rime, Mend |
+| 2 | Rime, Mend, Float (captain only) |
 | 3 | Starbolt |
 
 **Magic power** equals base aptitude plus Focus. The captain starts at 2, or 3 as a custom Seer. Mages start at 2 and other soldiers at 1. The captain can raise Focus with talents, the Scholar background and campaign bonuses including Vey. Promoted troops gain one Focus per rank, doubled for House Ash. Sela and Vey gain one Focus on each level. Orin and Bram gain one at even levels.
@@ -125,9 +166,12 @@ Mana regenerates at six per second from a maximum of 100. Spells share a three-s
 | Rime | 25 | 24 frost damage within 3.9 m, and slows for four seconds |
 | Mend | 40 | Heals allies within 9 m by 32 |
 | Rally | 30 | Hastens allies within 9 m for seven seconds and restores their courage |
+| Float | 12, then 9 a second | The captain flies until the mana is gone |
 | Starbolt | 50 | 105 damage within 1.25 m. Takes 1.15 s to prepare, five seconds to recover, and breaks if you guard, dodge or are hit |
 
 The base damage of spells cast by AI fighters is halved.
+
+**Float** costs 12 mana to begin and 9 a second in the air, half as much again when you move fast. Mana does not return meanwhile, so a full supply lasts about ten seconds. Space rises and C sinks, up to 9 m above the ground. You move at 6.5 m/s, or 9 with Sprint, over walls, water and enemies. You can shoot and cast other spells in the air, which use the same mana. The spell ends when you cast it again, run out of mana or are hit hard. You then sink without harm. Arrows and spells reach you in the air; melee weapons only below 2.4 m. Soldiers cannot learn it.
 
 ### Field and weather
 
@@ -142,9 +186,16 @@ The base damage of spells cast by AI fighters is halved.
 * **Directed charge** uses the same Charge input on keyboard, controller and touch. Aim at an enemy within sight to mark their division for your selected troops. The orders map outlines that division in gold. Blocked targets cannot be marked. Soldiers still defend themselves within 2.5 metres. A new movement order, loss of the target division or the captain falling clears the priority. Charge at open ground to resume normal targeting.
 * **Shieldwall** locks spacing at 1.1 metres. Dismounted soldiers move in formation at up to 2.5 m/s before terrain modifiers and separation. Shield bearers raise their shields outside melee range while following, holding, advancing or falling back. Charge releases them to attack.
 
+* **Facing:** K turns the selected troops to where you look. They keep their place and watch that way until the next order. A charging division stops and holds.
+* **Handing over command:** L lets a companion, or a sergeant if none is there, lead the company. The lieutenant shoots from a distance while that pays, walks up in line, charges, and closes ranks once when beaten back. Any order you give takes the command back, and so does L.
+* **Holding a place:** troops on Hold attack enemies who come within 9 m of them and of their place, 16 m for riders, and then return. A shieldwall and archers who still have ammunition stay put.
 * **Splitting a division:** N, or the left shoulder and Select on a gamepad, gives half of the selected division its own orders as the Vanguard or the Reserve. Splitting a detachment sends it back. There can be two at a time.
 * **Breaking off:** the pause screen of a campaign battle offers it unless an enemy is within 12 m, or you are defending a wall or a banner, or fighting a duel. You keep your survivors and return to the choice you had on the map, for 6 morale. The enemy keeps its losses. You fight again with the health you had left, at least 20%, until the next day.
 * **Reinforcements:** an enemy army of more than 52 sends the rest once the first line is down to a third.
+
+### Fortified camp
+
+When raiders or a lord meet you in the open, **Fight from a camp** costs one load of timber. When a garrison attacks your siege camp, you have one for free. Three rows of stakes stand in front with two gaps between them, and wagons cover the sides. Nobody can walk through, but shots and long weapons pass over. Allies behind the stakes take 35% of the damage that comes from the other side. An enemy horse that gallops onto the stakes loses 45 health and throws its rider if it dies. The company starts on Hold and does not leave the stakes for an enemy on the other side.
 
 ### Enemy commander
 
@@ -228,13 +279,14 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Trade:** nine goods, worth 12 (grain), 23 (iron), 34 (silk), 17 (timber), 20 (salt), 40 (wine), 14 (fish), 19 (meat) and 16 (cheese) before local changes. Every two loads sold in one place lower its price by 1 for a while. A place sells its own goods a third cheaper, and at least 5. Wagons hold 24, plus 1 per two soldiers and 4 per trade skill.
 * **Price book** on the Market page records all nine local buy prices on arrival, trade and departure. Sales bring two crowns less. It lists visited markets by price with the observation date and a travel estimate. You can order a march from the book outside a settlement visit. Distant quotes can go stale.
 * **Guild bank** in friendly towns shares one account. Deposit or withdraw up to 100 crowns per action. Each 700 crown-days pays one crown, with interest limited to the first 1,000 on deposit and a vault cap of 10,000. With an empty vault, borrow 200 once and repay 220 within 14 days. Repayments accept a partial purse. Overdue balances take up to 10 a day after wages. Deposits are closed until the loan clears.
-* **Forge** in a friendly town makes one weapon per day. A sword or maul costs two iron and one timber. A pike or axe costs one iron and two timber. Each special part costs one more iron or timber. The first four pieces are plain, then fine. Keep the weapon or fill a town order directly for 20 XP, 4 local standing and the base cost of the goods plus 35 crowns for plain work or 55 for fine. Each town posts one order per four-day period starting on day one. Confirm twice in Pack to smelt a spare melee weapon into one iron. Master gear stays exclusive to loot and tournaments.
+* **Forge** in a friendly town makes one weapon per day. Materials depend on the weapon: a sword costs two iron and one timber, a pike one and two, a greatsword three and one. Magic weapons cannot be made. Each special part costs one more iron or timber. The first four pieces are plain, then fine. Keep the weapon or fill a town order directly for 20 XP, 4 local standing and the base cost of the goods plus 35 crowns for plain work or 55 for fine. Each town posts one order per four-day period starting on day one. Confirm twice in Pack to smelt a spare melee weapon into one iron. Master gear stays exclusive to loot and tournaments.
 * **Warehouse** in Market holds 12 loads per workshop. Choose Make goods to process one load daily. A smithy uses timber as fuel to produce iron, a weavery uses salt in dyeing silk, and a winery uses timber for barrels of wine. Goods replace cash income on production days. Production stops during hostilities and when materials run out. Empty the warehouse before selling the workshop.
 * **Ambushes:** apart from the bands on the map, raiders attack on 38% of days on the road with an escort, and 14% when you carry more than 12 loads. Fight, pay 25 crowns plus 5 per raider, or lose half the goods.
 * **Workshops and caravans:** a workshop costs 260 crowns in a friendly town, one in each, and earns 6 plus prosperity a day, with 4 more for the town's best trade. It sells for 130. Up to two caravans, at 220 crowns, trade between two friendly places you choose, and pay on arrival, more for far and wealthy ones. A companion can lead one, which keeps most raiders away. Each has a 14% chance of being lost on every step near an enemy lord.
 * **Tournaments:** three rounds in a town. The event changes every second day: three duels on foot, four against four, or three riders with lances, for which the town lends a pike. Each win pays 25 crowns and the champion gets a master piece. You can bet 25, 50 or 100 crowns on yourself, paid 4 to 1 below 30 renown, 3 to 1 below 80, then 2 to 1. Entering takes a day, with four days between entries.
 * **Crime:** stealing from a market may earn a 40 crown bounty, and raiding a village always earns 120. At 100 that house treats you as an enemy until you pay. Your own house does not attack you, but its markets, inns and volunteers close and your fiefs there pay nothing. Being caught at home also costs 3 renown and 3 favor with each of its lords. You cannot steal from places you rule.
 * **Mercenaries:** 48 crowns for a veteran. A town has three and other places one, with one more every four days.
+* **Skills grow with use,** up to 10. The next point needs 120 effort more than the last one did. One third of melee damage counts for power and of ranged damage for weapon skill, half of the mana you spend for focus, every 7 m on horseback for riding, 8 for a battle or 20 for a victory plus one per soldier for leadership, a third of what you sell for trade, 12 for each wounded soldier for surgery, and one per 12 map units marched for scouting. The four combat skills gain at most 150 in one battle, and only in campaign battles. Talents still raise any skill at once. The Captain page shows the progress.
 * **Skills:** power, weapon skill, focus and riding for combat. Leadership adds daily morale, trade improves prices, surgery saves one soldier per battle, and scouting helps with slipping away and stealing.
 * **Perks:** each of the eight skills opens one of two perks at 3 points and one of another two at 6. A choice is permanent. The Perks page on the Captain page lists all 32 and their effects.
 * **Your own garrisons:** where you rule or hold a fief, soldiers of the company can stay behind as part of the garrison, for half pay. If the place falls, survivors return.
@@ -252,7 +304,7 @@ Each house has its own names for recruits, veterans and elites, and favors one k
 * **Prisoners:** ransom them, or recruit one a day for 6 crowns and 3 morale, plus one per leadership.
 * **Formation:** set on the Company page. Each companion can lead one division. Troops can use their standard kit and any equipment type the captain has bought.
 * **Each day** costs wages and food. The company eats grain, fish, meat and cheese, from the largest store first. Each kind beyond the first adds 1 morale a day. Running short of food or pay loses soldiers. Rest and battles take a day.
-* **First steps:** a guide on the map suggests nine things to do, in order, and can be hidden. **Help** explains the campaign in nine topics and opens the encyclopedia, which describes settlements, lords, houses, soldiers, goods, equipment and companions.
+* **First steps:** a guide on the map suggests nine things to do, in order, and can be hidden. **Help** explains the campaign in ten topics and opens the encyclopedia, which describes settlements, lords, houses, soldiers, goods, equipment and companions.
 * **Winning** gives crowns, renown, experience, training points and loot. Choose one to four pieces from about twice as many; the rest is sold for a fifth of its value. The pack holds 12 pieces. **Battle report** on the result screen lists who fought, fell and struck down enemies, and who is dead or wounded. **Losing**, or giving up a battle, costs 40 crowns and returns the company to a friendly settlement. If the captain falls, except when hunting raiders, they are also held for three days and lose a third of their crowns and one fine or master piece. Every third company casualty survives, plus one per level of Surgery and one with Sela. Wounded troops keep their rank, draw wages, eat and count towards the company limit. They return three days after the battle began, including the battle day. Only fit troops deploy, train or count towards forcing surrender. A small detachment can lose only soldiers it brought.
 * **Saves:** custom battle settings are in `Briarwatch-setup.json`. Campaigns have three slots, `Briarwatch-1.json` to `Briarwatch-3.json`, in Unity's persistent data folder, each with a `.bak` of the previous save. Saves from the map of nine settlements still load and gain the new villages. The game saves after every campaign action and before each battle. **Saved copies** on the page of save slots keeps six more by hand, one from before the last battle and one from every fifth day, as `Briarwatch-<slot>-<copy>.json`.
 

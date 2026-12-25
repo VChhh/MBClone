@@ -19,10 +19,10 @@ namespace Briarwatch
         public Item(int slot,int index,Grade grade,int blade=0,int grip=0){this.slot=slot;this.index=index;this.grade=grade;this.blade=blade;this.grip=grip;}
         public const int Slots=7;
         public static readonly string[,] Pieces={{"Leather cap","Steel helm","Great helm"},{"Hand wraps","Leather gloves","Steel gauntlets"},{"Soft shoes","Hide boots","Steel greaves"}};
-        public static int Kinds(int slot)=>slot is 0 or 2?4:3;
+        public static int Kinds(int slot)=>slot<2?Weaponry.Kinds(slot):slot==2?4:3;
         public string Name=>grade+" "+(slot switch {>=4=>Pieces[slot-4,index],0=>Parts.Prefix(blade,grip)+(Weapon)index,1=>((Launcher)index).ToString(),
             2=>(Mail)index+" armor",_=>((Breed)index).ToString()});
-        public int Value=>(int)((slot>=4?10+index*9:18+index*9)*(grade switch {Grade.Worn=>.5f,Grade.Plain=>1,Grade.Fine=>2.2f,_=>4.5f}))*(slot==3?2:1)+(blade>0?8:0)+(grip>0?6:0);
+        public int Value=>(int)((slot<2?Weaponry.Worth(slot,index):slot>=4?10+index*9:18+index*9)*(grade switch {Grade.Worn=>.5f,Grade.Plain=>1,Grade.Fine=>2.2f,_=>4.5f}))*(slot==3?2:1)+(blade>0?8:0)+(grip>0?6:0);
         public bool Valid=>blade is >=0 and <3 && grip is >=0 and <3 && (slot==0 || blade==0 && grip==0) && slot is >=0 and <Slots && index>=0 && index<Kinds(slot) && grade is >=Grade.Worn and <=Grade.Master;
         public static float Scale(Grade g)=>g switch {Grade.Worn=>.9f,Grade.Fine=>1.1f,Grade.Master=>1.22f,_=>1};
     }
@@ -110,7 +110,7 @@ namespace Briarwatch
         // Changing a field issue can only draw from types bought by the captain.
         public bool IssueWeapon(int hero,int slot,int type)
         {
-            if((uint)slot>1 || (uint)type>=(slot==0?4:3) || (purchased[slot]&(1<<type))==0)return false;
+            if((uint)slot>1 || (uint)type>=Weaponry.Kinds(slot) || (purchased[slot]&(1<<type))==0)return false;
             if(hero!= -1 && ((uint)hero>=4 || !Has(hero)))return false;
             var target=hero<0?gear:heroes[hero].gear;
             if(Worn(target,slot).index==type)return false;
@@ -145,7 +145,7 @@ namespace Briarwatch
             if(!Welcome){message="Nobody here will trade with you.";return;}
             var item=pack[index];
             pack.RemoveAt(index);
-            crowns+=Resale(item);message=$"Sold {item.Name} for {Resale(item)}.";
+            crowns+=Resale(item);Exercise(5,Resale(item)/3);message=$"Sold {item.Name} for {Resale(item)}.";
         }
         public int Resale(Item item)=>(item.Value+craft[1]*2)*(Perked(Perk.Assessor)?5:4)/4;
         public void BuyHorse(int breed)

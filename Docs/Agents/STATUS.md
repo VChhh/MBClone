@@ -14,13 +14,24 @@ The [handover](HANDOVER.md) records the previous release. This page covers the l
 
 ## Current state
 
-**Playable in the Unity Editor.** Everything is committed on the local branch `briarwatch-v2`. The changes listed under *Newest changes* are Claude's and came after `58bdb48`. Nothing has been pushed or built.
+**Playable in the Unity Editor.** All work is committed on the local branch `briarwatch-v2`. The changes under *Newest changes* are Claude's, in the commit after `a080716`. Nothing has been pushed or built.
 
 The user chose to keep the same captain for each campaign. Single-player and magic remain the focus. Art and builds are deferred.
 
 The [reference comparison](../ReferenceComparison.md) traces the changes to the three reference games and lists what still differs.
 
-**Newest changes:** all 19 gaps listed there are closed.
+**Newest changes**, in the commit after `a080716`:
+
+- **Weapons:** 16 melee and 12 ranged weapons, eight of them magic, each with its own trait. They are sold on the new Arms page, opened from Captain. Veterans and elites of every house carry some of them.
+- **Movement:** ride any horse without a rider, jump, crouch, and first-person view.
+- **Float:** a spell for the captain that uses mana for as long as it lasts, about ten seconds from full.
+- **Orders:** face a direction, and hand command to a companion or sergeant. Soldiers on Hold now defend their ground.
+- **Fortified camp:** fight from behind stakes when attacked in the open, for one load of timber.
+- **Skills** grow with use, up to 10.
+- **Film:** the optional test `CampaignFilm` records an ambush and its battle. See [memory/battle-film.md](memory/battle-film.md).
+- **Keys:** Space now jumps, and rallying the company moved from Space to T.
+
+**Before that, in `a080716`:** the 19 gaps from the first review were closed.
 
 - **Start:** character creation offers House Tide or an independent captain, who can take paid contracts from any house.
 - **Battles:** enemy soldiers carry the arms of their house. Kicks and shield bashes, breaking off with your survivors, reinforcements, and divisions that can be split.
@@ -40,7 +51,7 @@ The [reference comparison](../ReferenceComparison.md) traces the changes to the 
 - **Formation orders** now include a shield wall and directed charges. Aim at an enemy when issuing Charge to mark that division for the selected troops.
 
 - **Modes:** story campaign with three save slots, custom battle up to 50 vs 50, quick battle, duel, practice and a ten-step tutorial.
-- **Combat:** directional strikes and guards, charged strikes and feints, shields that wear out, armor, hit zones, four melee and three ranged weapons in four qualities, five spells, and three breeds of horse.
+- **Combat:** directional strikes and guards, charged strikes and feints, shields that wear out, armor, hit zones, weapons in four qualities, spells, and three breeds of horse.
 - **Troops:** infantry, archers, cavalry and mages in three ranks, with different names and strengths for each house. Group orders, formations, morale, and routes around obstacles. Enemy armies have a commander who flanks, regroups and withdraws.
 - **Maps and objectives:** pass, quarry, orchard, ford and hamlet, at four times of day, in clear weather, rain, snow or fog; rout, control, defend, siege, hold (a keep, from its walls) and duel.
 - **Campaign:** nine lords who travel, fight and take land; allegiance, fiefs, marriage and an own banner; loot, capture and prisoners; crime, taverns, smiths and tournaments; the Tide story, contracts, and companions who fight and level up.
@@ -59,10 +70,10 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 | Check | Result | Source |
 | --- | --- | --- |
-| Play Mode suite | 165 tests: 160 passed, 0 failed, 5 optional ones skipped. Run in two halves, one in this checkout and one in a copy. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
-| Optional tests | `Preview`, `PreviewFrontier`, `NewPagePreviews`, `SiegePreviews` and `SiegeProbe` with and without `-second` passed | Verified by Claude on 2026-12-24. The last three ran before a final change to the touch buttons and the orders map |
-| Battle balance | Compared with `58bdb48` over 49 battles on each side. Sieges are harder because of the ballista. Open battles may be slightly harder. See [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
-| Screen review | The new screens in English, in large text, and in Simplified Chinese, and both kinds of siege | Claude, on 2026-12-24, from screenshots |
+| Play Mode suite | 188 tests: 181 passed, 0 failed, seven optional ones skipped. Run in two halves, one in this checkout and one in a copy. Unity 6000.3.2f1. | Verified by Claude on 2026-12-24, on the current code |
+| Optional tests | `Preview`, `PreviewFrontier`, `NewPagePreviews`, `SiegePreviews`, `ArsenalPreviews`, `CampaignFilm`, and `SiegeProbe` with and without `-second` passed | Verified by Claude on 2026-12-24. They ran before a last small change to the rule for crouching behind stakes and one help text |
+| Battle balance | Open field, siege and keep defence gave the same wins as `a080716` over 49 battles, measured before the change to Hold. A fortified camp is a little better than the open field when outnumbered. See [Playtesting.md](../Playtesting.md) | Measured by Claude on 2026-12-24 |
+| Screen review | The Arms and Captain pages in English, large text and Simplified Chinese, all weapons, the new movements, the camp, and stills from the film | Claude, on 2026-12-24, from screenshots |
 | Campaign balance | Simulated only: see *Balance* below | Measured by Claude, 2026-12-24, with temporary probes that are not in the project |
 | Windows x64 build, in `Builds/Briarwatch/` | **Out of date.** Built before the current changes. Do not rebuild until the user asks | |
 | Sounds and music | Generated and loaded. Nobody has listened to them | |
@@ -75,7 +86,8 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 - Open battles may be slightly harder since enemies carry the arms of their house: 9 wins in 28 instead of 13, with an idle captain. This could be chance.
 - At the largest text size, buttons with a name and a price wrap onto two lines in the Market.
-- Saves written by the new code hold goods, perks and parties that older code does not know. Going back to `58bdb48` with such a save has not been tried.
+- Saves written by the new code hold weapons and skill progress that older code does not know. Going back to `a080716` with such a save has not been tried.
+- In first person, allies who stand close can fill the view.
 - House Ash often leads around day 100 in simulated wars, with about 8 of 15 settlements. It evens out later.
 
 ### Balance
@@ -96,7 +108,7 @@ Suggestions, not yet agreed with the user:
 
 1. Play through the manual checks in [Playtesting.md](../Playtesting.md) and tune the balance. This is now the most useful step.
 2. Decide from play whether the ballista should shoot less often, and whether open battles are too hard.
-3. Compare with the reference games again, if the user wants more.
+3. Close the remaining 14 gaps under *Gaps still open* in the [reference comparison](../ReferenceComparison.md), once the user has chosen. Claude suggests the first four.
 4. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
 5. Build the player, when the user asks.
 6. Real art, animation and sound. The user said the art can wait.
