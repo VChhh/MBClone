@@ -19,7 +19,7 @@ namespace Briarwatch
         public bool league;
         void Fear()
         {
-            bool feared=Lands>=9 || Holds==3;
+            bool feared=Lands>=14 || Holds==3;
             if(feared && !league) Tell("The other houses have made peace with each other. They are afraid of you.");
             if(!feared && league) Tell("The alliance against you has fallen apart.");
             league=feared;
@@ -56,7 +56,7 @@ namespace Briarwatch
         float Company()
         {
             float sum=Might(troops);
-            for(int i=0;i<4;i++) if(Fit(i)) sum+=2.5f+heroes[i].level*.4f;
+            for(int i=0;i<Friends;i++) if(Fit(i)) sum+=2.5f+heroes[i].level*.4f;
             return sum*(.8f+morale*.003f)*.9f;
         }
         // How the company's chances look against a number of enemies.

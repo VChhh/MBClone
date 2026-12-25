@@ -66,6 +66,7 @@ namespace Briarwatch
             if(kept) return;
             if(posted[site].Total>0){Tell($"Your garrison of {posted[site].Total} in {p.name} is lost.");posted[site]=new Roster(0,0);}
             fief[site]=false;grant[site]=-1;rising[site]=0;
+            loyal[site]=Foreign(site)?40:75;
             if(governor[site]>=0){heroes[governor[site]].rest=2;governor[site]=-1;}
         }
 
@@ -88,9 +89,9 @@ namespace Briarwatch
         {
             if(!Rules(site)){message="Only a ruler or the holder of a fief can appoint a governor.";return;}
             int next=governor[site]+1;
-            while(next<4 && !(Has(next) && !Abroad(next) && Array.IndexOf(governor,next)<0)) next++;
-            governor[site]=next<4?next:-1;
-            message=next<4?Notables.Name(Notables.Companion+next)+" now governs "+places[site].name+".":"Nobody governs "+places[site].name+".";
+            while(next<Friends && !(Has(next) && !Abroad(next) && Array.IndexOf(governor,next)<0)) next++;
+            governor[site]=next<Friends?next:-1;
+            message=next<Friends?Notables.Pal(next)+" now governs "+places[site].name+".":"Nobody governs "+places[site].name+".";
         }
 
         public void Grant(int site,int lord)
@@ -123,6 +124,7 @@ namespace Briarwatch
             if(day<hostDay){message=$"Everyone is still full. Wait until day {hostDay}.";return;}
             if(cargo[(int)TradeGood.Wine]<2){message="A feast needs two loads of wine.";return;}
             if(!Pay(100)) return;
+            Feel(Act.Feast,8);
             cargo[(int)TradeGood.Wine]-=2;hostDay=day+15;renown+=4;morale=Mathf.Min(100,morale+15);
             foreach(var l in lords) if(l.house==side && l.held==0) l.favor+=8;
             Tell("You held a feast in "+Site.name+".");
@@ -133,6 +135,7 @@ namespace Briarwatch
         public void Attend()
         {
             if(!Feasting) return;
+            Feel(Act.Feast,5);
             feasted=feastEnds;renown++;morale=Mathf.Min(100,morale+8);
             var host=Site.owner;
             foreach(var l in lords) if(l.house==host && l.held==0) l.favor+=5;
@@ -169,6 +172,7 @@ namespace Briarwatch
             }
             if(Ruler && day%6==0) Loyalty();
             Trading();
+            Unrest();
         }
 
         // Lords without land grow restless under a ruler. The unhappiest leave, with any land they hold.
@@ -193,15 +197,15 @@ namespace Briarwatch
         static readonly int[] worth={12,23,34,17,20,40,14,19,16};
         public static readonly int Goods=worth.Length;
         public static bool Exports(int site,SiteType type,int item)=>item<3?(int)type==(item+1)%3:
-            item==3?site is 2 or 6:item==4?site is 0 or 4:item==5?site is 5 or 7:
-            item==6?site is 3 or 9:item==7?site is 6 or 11:site is 1 or 10;
+            item==3?site is 2 or 6 or 22:item==4?site is 0 or 4 or 17:item==5?site is 5 or 7 or 21:
+            item==6?site is 3 or 9 or 15:item==7?site is 6 or 11 or 20:site is 1 or 10 or 23;
         public int Load { get { int n=0; foreach(int c in cargo) n+=c; return n; } }
-        public int Wagons=>24+Size/2+craft[1]*4+(Perked(Perk.PackTrain)?12:0);
+        public int Wagons=>24+Size/2+craft[1]*4+4*Helps(Office.Quartermaster)+(Perked(Perk.PackTrain)?12:0);
 
         public int Takings(int site)
         {
             if(shops[site]==0 || Hostile(places[site].owner) || Producing(site)) return 0;
-            bool suited=(Shop)shops[site]==(site switch {0=>Shop.Weavery,4=>Shop.Smithy,_=>Shop.Winery});
+            bool suited=(Shop)shops[site]==(site switch {0 or 18=>Shop.Weavery,4 or 15=>Shop.Smithy,_=>Shop.Winery});
             return 6+places[site].prosperity+(suited?4:0);
         }
         public const int ShopCost=260, ConvoyCost=220;
@@ -216,9 +220,9 @@ namespace Briarwatch
         }
         int NextTown(int from)
         {
-            for(int k=1;k<=2;k++)
+            for(int k=1;k<towns.Length;k++)
             {
-                int to=capitals[(Array.IndexOf(capitals,from)+k+3)%3];
+                int to=towns[(Array.IndexOf(towns,from)+k)%towns.Length];
                 if(to!=from && !Hostile(places[to].owner)) return to;
             }
             return -1;
@@ -257,9 +261,9 @@ namespace Briarwatch
             if((uint)convoy>=convoys.Count) return;
             var c=convoys[convoy];
             int next=c.lead;
-            while(next<4 && !Fit(next)) next++;
-            c.lead=next<4?next+1:0;
-            message=c.lead>0?Notables.Name(Notables.Companion+next)+" rode off to lead the caravan.":"The caravan travels with hired guards.";
+            while(next<Friends && !Fit(next)) next++;
+            c.lead=next<Friends?next+1:0;
+            message=c.lead>0?Notables.Pal(next)+" rode off to lead the caravan.":"The caravan travels with hired guards.";
         }
         public void Disband(int convoy)
         {
@@ -298,7 +302,8 @@ namespace Briarwatch
             if(enlistDay!=day){enlistDay=day;enlisted=0;}
             if(enlisted>craft[0]){message="No more of them are willing today.";return;}
             if(!Pay(6)) return;
-            captives--;enlisted++;troops[0]++;morale=Mathf.Max(0,morale-3);
+            Blend(side);
+            captives--;enlisted++;troops[0]++;Blend(Rival(here));morale=Mathf.Max(0,morale-3);
             message="A prisoner took your colors. The others are not pleased.   -3 morale";
         }
 
@@ -310,7 +315,7 @@ namespace Briarwatch
             if(glut?.Length!=Sites*Goods) glut=new int[Sites*Goods];
             for(int i=0;i<Sites;i++)
             {
-                if(grant[i]>=lords.Length || governor[i]>3 || (uint)shops[i]>3) return false;
+                if(grant[i]>=lords.Length || governor[i]>=Friends || (uint)shops[i]>3) return false;
                 if(governor[i]>=0 && !Has(governor[i])) governor[i]=-1;
             }
             convoys??=new();

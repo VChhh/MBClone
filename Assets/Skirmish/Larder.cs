@@ -28,7 +28,7 @@ namespace Briarwatch
         const int OldGoods=6;
         static void Widen(ref int[] a)
         {
-            if(a==null || a.Length!=9*OldGoods && a.Length!=Sites*OldGoods) return;
+            if(a==null || a.Length!=9*OldGoods && a.Length!=15*OldGoods && a.Length!=Sites*OldGoods) return;
             int sites=a.Length/OldGoods;
             var wide=new int[sites*Goods];
             for(int s=0;s<sites;s++) for(int i=0;i<OldGoods;i++) wide[s*Goods+i]=a[s*OldGoods+i];

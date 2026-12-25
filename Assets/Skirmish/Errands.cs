@@ -21,7 +21,7 @@ namespace Briarwatch
         string Good(int item)=>((TradeGood)item).ToString().ToLowerInvariant();
         int Seat(int giver)=>giver>=LordBase?lords[giver-LordBase].at:giver;
         // Where the player has to go next for this contract.
-        public int Lead(Contract c)=>c.done || c.kind is Errand.Supply or Errand.Arms?Seat(c.giver):c.kind is Errand.Letter or Errand.Rival?lords[c.target].at:c.target;
+        public int Lead(Contract c)=>c.done || c.kind is Errand.Supply or Errand.Arms?Seat(c.giver):c.kind is Errand.Letter or Errand.Rival or Errand.Debt?lords[c.target].at:c.target;
 
         public string Describe(Contract c)
         {
@@ -35,6 +35,10 @@ namespace Briarwatch
                 Errand.Rescue=>$"{from}: free a prisoner from {places[c.target].name} by day {c.due}",
                 Errand.Letter=>$"{from}: take a letter to {lords[c.target].name}, last seen near {places[lords[c.target].at].name}, by day {c.due}",
                 Errand.Rival=>$"{from}: defeat {lords[c.target].name}, last seen near {places[lords[c.target].at].name}, by day {c.due}",
+                Errand.Train=>$"{from}: train the villagers. {Lessons-c.item} more days there by day {c.due}",
+                Errand.Scout=>$"{from}: count the men in {places[c.target].name} by day {c.due}. Ride within sight of it",
+                Errand.Fugitive=>$"{from}: arrest a fugitive in {places[c.target].name} by day {c.due}",
+                Errand.Debt=>$"{from}: collect a debt from {lords[c.target].name}, last seen near {places[lords[c.target].at].name}, by day {c.due}",
                 _=>$"{from}: win a battle at {places[c.target].name} by day {c.due}"
             };
         }
@@ -48,6 +52,10 @@ namespace Briarwatch
             Errand.Rescue=>$"Prisoner in {places[c.target].name} for {c.reward}",
             Errand.Letter=>$"Letter to {lords[c.target].name} for {c.reward}",
             Errand.Rival=>$"Defeat {lords[c.target].name} for {c.reward}",
+            Errand.Train=>$"Three days of training villagers for {c.reward}",
+            Errand.Scout=>$"A look at {places[c.target].name} for {c.reward}",
+            Errand.Fugitive=>$"A fugitive in {places[c.target].name} for {c.reward}",
+            Errand.Debt=>$"A debt of {lords[c.target].name} for {c.reward}",
             _=>$"Battle at {places[c.target].name} for {c.reward}"
         };
 
@@ -58,11 +66,11 @@ namespace Briarwatch
             int turn=day/4+id;
             var c=new Contract{giver=LordBase+id,due=day+12,item=0,amount=1};
             int other=-1;
-            if(turn%3==1) for(int k=1;k<lords.Length && other<0;k++){int i=(id+k)%lords.Length;if(lords[i].house==l.house && lords[i].held==0) other=i;}
-            if(turn%3==2) for(int k=1;k<lords.Length && other<0;k++){int i=(id+turn+k)%lords.Length;if(i!=id && AtWar(l.house,lords[i].house) && lords[i].house!=side && lords[i].held==0) other=i;}
+            if(turn%4 is 1 or 3) for(int k=1;k<lords.Length && other<0;k++){int i=(id+k)%lords.Length;if(lords[i].house==l.house && lords[i].held==0) other=i;}
+            if(turn%4==2) for(int k=1;k<lords.Length && other<0;k++){int i=(id+turn+k)%lords.Length;if(i!=id && AtWar(l.house,lords[i].house) && lords[i].house!=side && lords[i].held==0) other=i;}
             if(other<0){c.kind=Errand.Supply;c.item=turn%2==0?0:(int)TradeGood.Wine;c.amount=3;c.reward=c.amount*(worth[c.item]+8);return c;}
-            c.kind=turn%3==1?Errand.Letter:Errand.Rival;c.target=other;
-            c.reward=c.kind==Errand.Letter?55:160+level*10;
+            c.kind=turn%4==1?Errand.Letter:turn%4==3?Errand.Debt:Errand.Rival;c.target=other;
+            c.reward=c.kind==Errand.Letter?55:c.kind==Errand.Debt?90+level*5:160+level*10;
             return c;
         }
 
@@ -147,7 +155,7 @@ namespace Briarwatch
             if(!Besieging || making!=0 || (engines&e)!=0){message=making!=0?"The carpenters are busy.":"That is not needed.";return;}
             int timber=e==Engines.Ram?2:e==Engines.Tower?4:3,wood=(int)TradeGood.Timber;
             if(cargo[wood]<timber){message=$"That needs {timber} loads of timber. You hold {cargo[wood]}.";return;}
-            cargo[wood]-=timber;making=(int)e;makingLeft=timber;
+            cargo[wood]-=timber;making=(int)e;makingLeft=Mathf.Max(1,timber-(Helps(Office.Engineer)+1)/2);
             message=$"The carpenters started on the {EngineName(e)}. It takes {makingLeft} days.";
         }
         // Allies who have been here for days have built something already.
@@ -156,7 +164,8 @@ namespace Briarwatch
         // A mangonel in the camp wears down the oldest stretch of the wall, day after day.
         public int battered;
         public int WallWear=>Besieging?battered:0;
-        int Nerve=>WallWear>=100?3:5;
+        // An unhappy town does not starve for its ruler.
+        int Nerve=>(WallWear>=100?3:5)-(loyal[here]<35?1:0);
         public bool WouldYield=>Besieging && campDays>=2 && (Site.troops<=3 || Site.troops*Nerve<=ReadyCount);
         public void Demand()
         {
@@ -175,13 +184,14 @@ namespace Briarwatch
             Slight(Site.owner,8);
             if(Hired)
             {
-                Change(here,Employer,8);crowns+=150;
+                Change(here,Employer,8);crowns+=150;tally.conquered++;
                 foreach(var l in lords) if(l.house==Employer) l.favor+=3;
                 Tell("You took "+Site.name+" for House "+Employer+".");
                 return;
             }
             Change(here,side,5);
             if(side==House.Free || renown>=15*(Fiefs+1)) fief[here]=true;
+            Seized();tally.conquered++;
             Tell((side==House.Free?"You":"House "+side)+" took "+Site.name+".");
         }
         void Blockade()
@@ -191,7 +201,7 @@ namespace Briarwatch
             campDays++;
             if((engines&Engines.Mangonel)!=0 && battered<100)
             {
-                battered=Mathf.Min(100,battered+(Built(here,Works.Walls)?18:28));
+                battered=Mathf.Min(100,battered+(Built(here,Works.Walls)?18:28)+3*Helps(Office.Engineer));
                 if(battered==100) message="The old wall has come down. The way in is open.";
             }
             if(campDays>=2) Site.troops=Mathf.Max(2,Site.troops-Mathf.Max(1,Site.troops/9));
@@ -203,7 +213,7 @@ namespace Briarwatch
         {
             contracts??=new();
             contracts.RemoveAll(c=>c==null || !Enum.IsDefined(typeof(Errand),c.kind) || c.giver<0 || c.giver>=Sites && (c.giver<LordBase || c.giver>=LordBase+lords.Length) ||
-                (uint)c.target>=Sites || (uint)c.item>=Goods || c.amount<1);
+                c.target<0 || c.target>=(c.kind is Errand.Letter or Errand.Rival or Errand.Debt?lords.Length:Sites) || (uint)c.item>=Goods || c.amount<1);
             if(camp>=Sites) camp=-1;
             engines&=Engines.All;making&=7;ambush=Mathf.Clamp(ambush,0,60);
             return true;

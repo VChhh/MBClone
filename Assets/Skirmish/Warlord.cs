@@ -13,6 +13,7 @@ namespace Briarwatch
         readonly int[] foeGroups=new int[5];
         float stanceTime, warTimer;
         int foeStart;
+        readonly Rank[] shapes=new Rank[5];
         bool regrouped;
         Vector3 stand;
         public bool Commanded=>Plan.goal!=Goal.Duel && Plan.difficulty!=Temper.Recruit && foeStart>=8 && !beheaded && !InHall;
@@ -90,11 +91,12 @@ namespace Briarwatch
                 case Stance.Regroup: if(stanceTime>6) Take(friends>foes*2.5f?Stance.Withdraw:Stance.Press); break;
             }
             var right=Vector3.Cross(Vector3.up,ahead);
+            for(int g=1;g<5;g++) shapes[g]=Array(Company.Raider,(Group)g,Stance);
             for(int g=1;g<5;g++)
             {
                 var d=foeOrders[g];
                 d.Order=Stance==Stance.Press?Order.Charge:Stance==Stance.Withdraw?Order.Retreat:Order.Hold;
-                d.Shape=Stance==Stance.Regroup?Rank.Square:Rank.Line;
+                d.Shape=shapes[g];
                 d.Forward=ahead;
                 d.Point=Field.Clamp((Group)g switch {
                     Group.Riders=>Stance==Stance.Flank?them+right*(17+march*.12f):stand+right*(11+Mathf.Max(0,foes-40)*.25f),
@@ -131,7 +133,7 @@ namespace Briarwatch
             }
         }
 
-        string StanceName=>Stance switch {
+        string StanceName=>Stance is Stance.Line or Stance.Hold && shapes[1]==Rank.Shieldwall?"Shieldwall":Stance==Stance.Hold && shapes[1]==Rank.Square?"Square against horses":Stance switch {
             Stance.Line=>"Advance in line",Stance.Hold=>"Hold and shoot",Stance.Flank=>"Ride around the flank",
             Stance.Regroup=>"Regroup",Stance.Withdraw=>"Withdraw",_=>attackFlanks?"Pin and flank":"Attack"};
 

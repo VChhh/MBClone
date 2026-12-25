@@ -61,9 +61,10 @@ namespace Briarwatch
             foreach(int who in World.PeopleHere())
             {
                 if(who==Notables.Of(World.here)) continue;
-                bool lord=who>=Marches.LordBase;
+                bool lord=Marches.IsLord(who);
                 var room=lord && !keep || keep && !lord?Room.Street:inside;
-                var at=room==Room.Street?Field.Plot("guests")+Vector3.right*(seat++*2.2f):Field.Center+new Vector3(-4.6f+seat++*2.3f,0,1.6f);
+                var at=room==Room.Street?Field.Plot("guests")+Vector3.right*(seat%5*2.2f)+Vector3.back*(seat/5*1.6f):Field.Center+new Vector3(-4.6f+seat%4*2.3f,0,1.6f-seat/4*1.4f);
+                seat++;
                 Place(who,"",at,lord?World.Shade(World.lords[who-Marches.LordBase].house):"6E5A86",place:room);
             }
             Place(-1,"Trader",Field.Plot("trader"),"A8713A",Counter.Market);
@@ -98,7 +99,7 @@ namespace Briarwatch
         {
             if(place==Room.Street) at=Field.OpenGround(at);
             string title=person>=0?World.NameOf(person):desk!=Counter.None?name:"Villager";
-            bool lord=person>=Marches.LordBase;
+            bool lord=Marches.IsLord(person);
             var go=new GameObject(title);
             go.transform.SetPositionAndRotation(at+Vector3.up*.04f,Quaternion.Euler(0,person>=0 || desk!=Counter.None?180:folk.Count*67,0));
             var body=go.AddComponent<Fighter>();

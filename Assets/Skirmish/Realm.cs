@@ -30,7 +30,10 @@ namespace Briarwatch
         public Lord[] lords={
             new("Maren",House.Tide,1,14),new("Osric",House.Tide,2,16),new("Wyla",House.Tide,0,12),
             new("Garran",House.Thorn,5,18),new("Petra",House.Thorn,3,13),new("Voss",House.Thorn,4,15),
-            new("Eldrin",House.Ash,8,18),new("Sabet",House.Ash,6,13),new("Corvane",House.Ash,7,15)
+            new("Eldrin",House.Ash,8,18),new("Sabet",House.Ash,6,13),new("Corvane",House.Ash,7,15),
+            new("Halden",House.Tide,15,15),new("Ysmay",House.Tide,16,14),new("Corrin",House.Tide,17,12),
+            new("Brannoc",House.Thorn,18,15),new("Thessa",House.Thorn,19,16),new("Ruark",House.Thorn,20,12),
+            new("Lioren",House.Ash,21,15),new("Isaura",House.Ash,22,16),new("Mordane",House.Ash,23,12)
         };
         // Truces between Tide-Thorn, Tide-Ash and Thorn-Ash while the player serves neither.
         public int[] pacts={0,0,0};
@@ -44,7 +47,9 @@ namespace Briarwatch
 
         static readonly int[] capitals={0,4,7};
         public static bool Capital(int site)=>Array.IndexOf(capitals,site)>=0;
-        public static House Origin(int site)=>site is <3 or 9 or 10?House.Tide:site is <6 or 11 or 12?House.Thorn:House.Ash;
+        static readonly int[] towns={0,4,7,15,18,21};
+        public static bool Town(int site)=>Array.IndexOf(towns,site)>=0;
+        public static House Origin(int site)=>site is <3 or 9 or 10 or >14 and <18?House.Tide:site is <6 or 11 or 12 or >17 and <21?House.Thorn:House.Ash;
 
         public bool AtWar(House a,House b)
         {
@@ -177,7 +182,7 @@ namespace Briarwatch
                 if(l.follow>0){l.follow--;l.at=here;continue;}
                 if(FightOf(i)!=null) continue;
                 bool home2=places[l.at].owner==l.house;
-                if(home2 && l.men<Banner(day)) l.men+=(places[l.at].type==SiteType.Town?3:2)+Mathf.Min(2,day/80);
+                if(home2 && l.men<Banner(day)) l.men=Mathf.Min(Banner(day),l.men+(places[l.at].type==SiteType.Town?3:2)+Mathf.Min(2,day/80)+Desperate(l.house));
                 // Orders and besieged friends do not wait for a rest day.
                 int need=Obeyed(i);
                 if(need<0 && !(SiegeOf(l.at) is {} ours && ours.attacker==l.house)) need=Relief(i);
@@ -205,6 +210,9 @@ namespace Briarwatch
             }
         }
 
+        // A house that has lost much of its land calls up everyone who can hold a spear.
+        public int Desperate(House h)=>h==House.Free?0:Mathf.Clamp(7-LandsOf(h),0,3);
+
         // The most men a lord keeps under arms. It grows as the war goes on.
         public static int Banner(int day)=>Mathf.Min(80,18+day/5);
 
@@ -224,7 +232,15 @@ namespace Briarwatch
                     if(lead<0 || l.men>lords[lead].men) lead=i;
                 }
                 if(others<2 || !AtWarNow((House)h)) continue;
-                foreach(var l in lords) if(l.house==(House)h && l.held==0 && l.follow==0){l.under=lead+1;l.until=day+9;}
+                // The strongest lord and the three who have the shortest way.
+                var near=Distances(lords[lead].at);
+                var host=new List<int>();
+                for(int i=0;i<lords.Length;i++) if(i!=lead && lords[i].house==(House)h && lords[i].held==0 && lords[i].follow==0) host.Add(i);
+                host.Sort((a,b)=>near[lords[a].at]!=near[lords[b].at]?near[lords[a].at]-near[lords[b].at]:a-b);
+                if(host.Count>3) host.RemoveRange(3,host.Count-3);
+                host.Add(lead);
+                foreach(int i in host){lords[i].under=lead+1;lords[i].until=day+9;}
+                HireSwords(lead);
                 Expect(lead);
                 Tell($"House {(House)h} is gathering its lords around {lords[lead].name}.");
             }
@@ -265,8 +281,8 @@ namespace Briarwatch
             for(int s=0;s<Sites;s++)
             {
                 if(Capital(s) || !AtWar(l.house,places[s].owner)) continue;
-                // Friendly lords leave keeps to the player, so the campaign cannot finish by itself.
-                if(l.house==side && places[s].type==SiteType.Keep) continue;
+                // Friendly lords leave the three old keeps to the player, so the campaign cannot finish by itself.
+                if(l.house==side && Great(s)) continue;
                 int value=Defenders(s)+3*d[s];
                 // Whoever is strong enough for a siege wants the walls, and an army above all.
                 if(places[s].type!=SiteType.Village && army>Defenders(s)*SiegeOdds+2) value-=l.under>0?ArmyPrize:LonePrize;
@@ -286,7 +302,7 @@ namespace Briarwatch
             message=lords[foe].name+" took your crowns and stood aside.";
             foe=-1;quietUntil=day+3;
         }
-        public int SlipChance=>Mathf.Min(90,35+(scout?15:0)+craft[3]*10+(Perked(Perk.NightOwl)?20:0));
+        public int SlipChance=>Mathf.Min(90,35+(scout?15:0)+craft[3]*10+4*Helps(Office.Scout)+(Perked(Perk.NightOwl)?20:0));
         public void Slip()
         {
             if(foe<0 || cornered) return;
@@ -311,7 +327,7 @@ namespace Briarwatch
         public void Released()
         {
             if(prisoner<0) return;
-            var l=lords[prisoner];l.favor+=20;l.held=2;prisoner=-1;renown+=3;Opinion(Nature.Kind,2);Regard(l.house,5);message=l.name+" will remember this.   +20 favor, +3 renown";
+            var l=lords[prisoner];l.favor+=20;l.held=2;prisoner=-1;renown+=3;Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,5);message=l.name+" will remember this.   +20 favor, +3 renown";
         }
 
         // Lords of one's own side who are present lend their men.
@@ -336,6 +352,7 @@ namespace Briarwatch
                 Join(p.men);
                 if(heroes[p.hero].rest<=0) plan.heroes.Add((p.hero,heroes[p.hero]));
             }
+            foreach(var c in companies) if(c.hired==1) Join(c.men);
             // Half the garrison joins when the settlement itself is attacked, and all of one's own soldiers there.
             if(defending && !afield) Join(posted[here]);
             garrison=defending && !afield?Mathf.Min(room,Site.troops/2):relieving?Mathf.Min(room,Site.troops/3):0;
@@ -453,10 +470,13 @@ namespace Briarwatch
         }
 
         // Conversations with lords.
-        public string NameOf(int who)=>who>=RoadBase?FolkName(Folk(who-RoadBase)):who>=MarkBase?Marks[who-MarkBase].name:who>=LordBase?lords[who-LordBase].name:Notables.Name(who);
+        public static bool IsLord(int who)=>who is >=LordBase and <MarkBase;
+        public string NameOf(int who)=>who>=RoadBase?FolkName(Folk(who-RoadBase)):who>=ClaimBase?Claimants[who-ClaimBase].name:who>=CompanyBase?companies[who-CompanyBase].captain:who>=MarkBase?Marks[who-MarkBase].name:who>=LordBase?lords[who-LordBase].name:Notables.Name(who);
         public string TitleOf(int who)
         {
             if(who>=RoadBase) return FolkTitle(Folk(who-RoadBase));
+            if(who>=ClaimBase) return Claimants[who-ClaimBase].title;
+            if(who>=CompanyBase) return CompanyTitle(companies[who-CompanyBase]);
             if(who>=MarkBase) return Marks[who-MarkBase].about;
             if(who<LordBase) return Notables.Title(who);
             var l=lords[who-LordBase];
@@ -479,6 +499,7 @@ namespace Briarwatch
                 });
             var letter=contracts.Find(c=>c.kind==Errand.Letter && !c.done && c.target==id);
             if(letter!=null) s.Add("I carry a letter for you.",()=>{Settle(letter);l.favor+=3;message="At last. "+message;});
+            if(contracts.Find(c=>c.kind==Errand.Debt && !c.done && c.target==id) is {} debt) Dun(id,debt,s);
             // A second gift in the same week would look like a bribe.
             if(cargo[2]>0 && day>=l.gift) s.Add($"A gift of silk.   +{gift} favor",()=>{cargo[2]--;l.favor+=gift;l.gift=day+6;message="That is well made. Thank you.";});
             if(!ally && l.favor>=JoinFavor(id) && leader)

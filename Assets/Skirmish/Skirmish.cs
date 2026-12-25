@@ -72,7 +72,7 @@ namespace Briarwatch
             chase.Frame(Player, true, false, 0);
         }
 
-        Fighter Spawn(Company team, Role role, float x, float z, Loadout kit=null, int tier=0, string dress=null)
+        Fighter Spawn(Company team, Role role, float x, float z, Loadout kit=null, int tier=0, string dress=null, House? folk=null)
         {
             var go = new GameObject(team + " " + role);
             go.transform.SetPositionAndRotation(Field.Point(x,z) + Vector3.up*.04f,
@@ -97,7 +97,9 @@ namespace Briarwatch
                     }
                 }
             }
-            var house=team==Company.Guard?Plan.allied:Plan.opposing;
+            var army=team==Company.Guard?Plan.allied:Plan.opposing;
+            var house=folk??army;
+            if(kit==null && team==Company.Guard && role!=Role.Captain) Coach(gear,Trainer(Plan.formation[CompanySetup.Index(role)],out int coach),coach);
             if(kit!=null) gear=kit.Copy();
             else if(tier>0)
             {
@@ -109,6 +111,13 @@ namespace Briarwatch
                 if(role==Role.Infantry && gear.mail==Mail.Leather) gear.mail=tier==2?Mail.Plate:Mail.Chain;
                 if(role==Role.Cavalry && tier==2) gear.breed=Breed.Destrier;
             }
+            // Soldiers of the company bring the arms of their own people until the captain chooses others.
+            if(folk!=null && !Plan.deploy && kit==null && !Plan.formation[CompanySetup.Index(role)].Equipment(tier).field.chosen)
+            {
+                int same=0;
+                foreach(var u in units) if(u.Team==team && u.Job==role && u.Champion<0) same++;
+                HouseArms.Issue(gear,role,house,tier,same);
+            }
             // At the gentlest skill the enemy keeps to the basic weapons of each role.
             if(team==Company.Raider && kit==null && Plan.difficulty!=Temper.Recruit)
             {
@@ -119,7 +128,8 @@ namespace Briarwatch
                 if(role==Role.Mage && tier>0 && Plan.enemies.mystics>=RiteLeast && !units.Exists(u=>u.Team==team && u.Gear.field.Has(Art.Comet))) gear.field.reserve=Art.Comet;
             }
             unit.Tier=tier;unit.Dress=dress;
-            unit.Setup(team,role,models,gear,Arsenal,house,Livery(house));
+            unit.Setup(team,role,models,gear,Arsenal,house,Livery(army) ?? (house==army?null:BattlePlan.Color(army)));
+            unit.Folk=house;
             if(tier>0) unit.Train(12*tier+(house==House.Tide?5*tier:0));
             unit.Brain=new SoldierBrain(units.Count);
             if (role==Role.Cavalry)

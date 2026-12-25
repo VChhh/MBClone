@@ -13,6 +13,10 @@ namespace Briarwatch
         public Vector3 Point, Forward=Vector3.forward;
         // Watch: the ranks keep looking along Forward until the enemy reaches them.
         public bool HoldFire, OnFoot, Watch;
+        // The division's own captain decides. Any order takes the division back.
+        public bool Led;
+        public Stance Advice;
+        public float AdviceTime;
 
         public Vector3 Offset(int i,int count)
         {
@@ -43,6 +47,11 @@ namespace Briarwatch
         public int StrikeIndex;
         public bool UseReserve;
         public float Charging;
+        // A rider's charge, and how long a shield stays up against arrows. See Cavalry.cs.
+        public Pass Pass;
+        public float PassTime, Pinned, Cover;
+        public Vector3 Beyond;
+        public bool Struck;
         public Vector3 Waypoint;
         public bool Fleeing;
         public string Intent {get; private set;}
@@ -56,7 +65,7 @@ namespace Briarwatch
 
         public void ThinkAbout(Fighter unit,Skirmish game,float dt)
         {
-            Think-=dt; Defend-=dt; Retaliate-=dt; Repath-=dt; Magic-=dt; Kick-=dt;
+            Think-=dt; Defend-=dt; Retaliate-=dt; Repath-=dt; Magic-=dt; Kick-=dt; Cover-=dt;
             // Nobody runs from the last fight in a hall.
             if (unit.Courage<18 && !Fleeing) Fleeing=!game.InHall;
             if (unit.Courage>=50) Fleeing=false;
@@ -83,6 +92,9 @@ namespace Briarwatch
                     else if(other.Division==marked) priority=1;
                 }
                 if(unit.Mounted && other.Job is Role.Archer or Role.Mage) distance*=.56f;
+                // Horses shy from pikes, and nobody on foot catches a rider who only wants to shoot.
+                if(unit.Mounted && !other.Mounted && other.Gear.weapon.Has(Trait.Braces)) distance*=1.7f;
+                if(!unit.Mounted && !unit.CanShoot && Skirmish.Harries(other)) distance*=3;
                 if(separated) distance*=9;
                 if(above) distance+=2500;
                 if(priority<chosen || priority==chosen && distance>=best) continue;

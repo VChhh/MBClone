@@ -141,8 +141,16 @@ namespace Briarwatch
         // Companions who travel with the company. Each has a story of their own.
         void Confide(int id,Speech s)
         {
-            int k=bond[id];
             var h=heroes[id];
+            if(id>=4)
+            {
+                s.Line=Fellows[id].Talk[(day/3+id)%Fellows[id].Talk.Length];
+                Opine(id,s);
+                if(!h.rides) s.Add("Would you ride, if I found you a horse?",()=>message="Give me one from your pack and I will not fall off more than once.");
+                return;
+            }
+            int k=h.mood<Uneasy+10?-1:bond[id];
+            if(k<0) {s.Line="";Opine(id,s);return;}
             if(k==0)
             {
                 s.Line=id switch {
@@ -161,6 +169,7 @@ namespace Briarwatch
                         _=>"A piece of the star fell before the keeps were built. They buried it in the barrow near Lanternby and hoped it would forget. Take me there."
                     };
                 });
+                Opine(id,s);
                 return;
             }
             if(k==1)
@@ -171,6 +180,7 @@ namespace Briarwatch
                     2=>"The Toll Stones. North of Reed Ford. They will want to know whose name they would be marching under.",
                     _=>"The Hollow Barrow, beside Lanternby. I have not decided what I will ask it."
                 };
+                Opine(id,s);
                 return;
             }
             if(k==2)
@@ -185,8 +195,9 @@ namespace Briarwatch
                 {
                     bond[id]=3;h.level++;h.gear.power+=2;h.gear.skill+=2;h.gear.focus+=2;
                     morale=Mathf.Min(100,morale+10);
-                    message=Notables.Name(Notables.Companion+id)+" will follow you anywhere.   +1 level, +10 morale";
+                    message=Notables.Pal(id)+" will follow you anywhere.   +1 level, +10 morale";
                 });
+                Opine(id,s);
                 return;
             }
             int turn=(day/3+id)%4;
@@ -196,6 +207,7 @@ namespace Briarwatch
                 2=>new[]{"They held the line today. It bent, but it held. I nearly said so.","A shield is a door. Teach them when to open it and the rest follows.","You lead from the front. It is stupid and they love it.","Eat, sleep, dig, march. Everything else is decoration."}[turn],
                 _=>new[]{"The stars are where they should be. I check, in case somebody moves them.","Magic is only patience with better lighting.","I dreamed of three bells. In the dream you were the rope.","Rime works better if you think of somebody you dislike. Do not tell the others who I use."}[turn]
             };
+            Opine(id,s);
             if(!h.rides) s.Add("Would you ride, if I found you a horse?",()=>message="Give me one from your pack and I will not fall off more than once.");
         }
 

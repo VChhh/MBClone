@@ -81,8 +81,8 @@ namespace Briarwatch
         {
             var p=Leads(companion);
             if(p==null) return;
-            if(!Beside(p)){message=Notables.Name(Notables.Companion+companion)+" is too far away.";return;}
-            Exchange(p.men,kind,tier,n,Command(p),Notables.Name(Notables.Companion+companion)+"'s party");
+            if(!Beside(p)){message=Notables.Pal(companion)+" is too far away.";return;}
+            Exchange(p.men,kind,tier,n,Command(p),Notables.Pal(companion)+"'s party");
         }
         void Exchange(Roster other,int kind,int tier,int n,int most,string name)
         {
@@ -101,7 +101,7 @@ namespace Briarwatch
         // A companion rides out with some of the company, two parties at most.
         public void Entrust(int companion)
         {
-            if((uint)companion>3 || !Fit(companion)){message="That companion is not free.";return;}
+            if((uint)companion>=Friends || !Fit(companion)){message="That companion is not free.";return;}
             if(parties.Count>=MostParties){message="Two parties are as many as you can keep track of.";return;}
             if(troops.Total<8){message="You need eight soldiers to split the company.";return;}
             if(!Pay(PartyCost)) return;
@@ -113,14 +113,14 @@ namespace Briarwatch
                 Shift(troops,p.men,most,troops.Recruits(most)>0?0:troops.veterans[most]>0?1:2,1);
             }
             parties.Add(p);
-            message=Notables.Name(Notables.Companion+companion)+" now leads four soldiers. Send more along, and give orders.";
+            message=Notables.Pal(companion)+" now leads four soldiers. Send more along, and give orders.";
         }
         public void Direct(int companion,Duty duty,int post)
         {
             var p=Leads(companion);
             if(p==null || (uint)post>=Sites) return;
             p.duty=duty;p.post=post;
-            string name=Notables.Name(Notables.Companion+companion);
+            string name=Notables.Pal(companion);
             message=duty switch {Duty.Escort=>name+" will ride with you.",Duty.Hunt=>$"{name} will hunt raiders near {places[post].name}.",_=>$"{name} will guard {places[post].name}."};
         }
         // The next settlement of one's own side to look after.
@@ -133,10 +133,10 @@ namespace Briarwatch
         {
             var p=Leads(companion);
             if(p==null) return;
-            if(!Beside(p)){p.duty=Duty.Escort;message=Notables.Name(Notables.Companion+companion)+" is on the way back to you.";return;}
+            if(!Beside(p)){p.duty=Duty.Escort;message=Notables.Pal(companion)+" is on the way back to you.";return;}
             int had=p.men.Total,back=Rejoin(p.men);
             parties.Remove(p);
-            message=Notables.Name(Notables.Companion+companion)+" is back with the company."+(had>back?$" There was no room for {had-back} soldiers.":"");
+            message=Notables.Pal(companion)+" is back with the company."+(had>back?$" There was no room for {had-back} soldiers.":"");
         }
 
         // Half pay for a quiet life behind a wall. Parties draw full pay.
@@ -184,7 +184,7 @@ namespace Briarwatch
         // A party meets a lord or a band without the captain.
         void Brawl(Party p,Lord lord,Band band)
         {
-            string name=Notables.Name(Notables.Companion+p.hero),place=places[Closest(p.At)].name;
+            string name=Notables.Pal(p.hero),place=places[Closest(p.At)].name;
             float ours=(Might(p.men)+2.5f+heroes[p.hero].level*.4f)*(.85f+Fortune(600+p.hero+(int)hour,30)*.01f);
             float theirs=(lord?.men ?? band.men)*(lord!=null?1.15f:1);
             float ratio=Mathf.Min(ours,theirs)/Mathf.Max(.1f,Mathf.Max(ours,theirs));
@@ -226,7 +226,7 @@ namespace Briarwatch
             {
                 if(day%3!=p.hero%3 || p.men.Total>=Command(p)) continue;
                 int site=Closest(p.At);
-                if((Map[site]-p.At).sqrMagnitude<30*30 && !Hostile(places[site].owner)) p.men.Add(day%2,1,0,0);
+                if((Map[site]-p.At).sqrMagnitude<30*30 && !Hostile(places[site].owner)){Blend(side);p.men.Add(day%2,1,0,0);Blend(Origin(site));}
             }
         }
 
@@ -236,7 +236,7 @@ namespace Briarwatch
             for(int i=0;i<Sites;i++){posted[i]??=new Roster(0,0);posted[i].Resize(60);}
             parties??=new();
             var seen=new HashSet<int>();
-            parties.RemoveAll(p=>p?.men==null || (uint)p.hero>3 || !Has(p.hero) || !seen.Add(p.hero) || (uint)p.post>=Sites || float.IsNaN(p.x+p.y));
+            parties.RemoveAll(p=>p?.men==null || (uint)p.hero>=Friends || !Has(p.hero) || !seen.Add(p.hero) || (uint)p.post>=Sites || float.IsNaN(p.x+p.y));
             foreach(var p in parties)
             {
                 p.men.Resize(30);
@@ -244,7 +244,7 @@ namespace Briarwatch
                 int seat=Array.IndexOf(governor,p.hero);
                 if(seat>=0) governor[seat]=-1;
             }
-            foreach(var c in convoys) if(c.lead<0 || c.lead>4 || c.lead>0 && (!Has(c.lead-1) || !seen.Add(c.lead-1))) c.lead=0;
+            foreach(var c in convoys) if(c.lead<0 || c.lead>Friends || c.lead>0 && (!Has(c.lead-1) || !seen.Add(c.lead-1))) c.lead=0;
             return parties.Count<=4;
         }
     }
@@ -253,40 +253,71 @@ namespace Briarwatch
     {
         void Report(RectTransform r,float y)=>Label(r,Top,0,y,900,44,17,Accent).text=battle.SaveProblem??World.message;
 
-        // Four companions: where they are and what they are doing.
+        // Everyone who travels along or could: what they are good at, what they think, and what they are doing.
+        int fellow=-1;
         void RetinuePage()
         {
             Overlay=true;
             var w=World;
-            var r=Page("Companions",Middle,0,0,1150,640);
+            if(fellow<0) for(int i=Marches.Friends-1;i>=0;i--) if(w.Has(i)) fellow=i;
+            fellow=Mathf.Clamp(fellow,0,Marches.Friends-1);
+            var r=Page("Companions",Middle,0,0,1150,664);
             Button(r,"Back",Top,-486,-49,130,WorldPage);
             Write(r,-48,"COMPANIONS",28,Accent);
             void Do(Action act){act();battle.SaveWorld();RetinuePage();}
-            for(int i=0;i<4;i++)
+            for(int i=0;i<Marches.Friends;i++)
             {
-                int id=i;
-                var card=Box(r,Top,0,-150-i*112,1100,102,"1C3944");
-                string name=Notables.Name(Notables.Companion+i);
-                var p=w.Leads(i);var c=w.Escorts(i);
-                int seat=Array.IndexOf(w.governor,i);
-                string about=w.VassalOf(i)>=0?"Now a lord of yours.":!w.Has(i)?"Not with you yet. Look around "+w.places[Notables.Home(Notables.Companion+i)].name+".":
-                    p!=null?$"Leads {p.men.Total} of {w.Command(p)} men near {w.places[w.Near(p)].name}":
-                    c!=null?"Leads the caravan to "+w.places[c.to].name:
-                    seat>=0?"Governs "+w.places[seat].name:
-                    w.heroes[i].rest>0?$"Recovering for {w.heroes[i].rest} more days":"With the company";
-                Label(card,Top,-400,-28,270,36,20,Accent).text=name+(w.Has(i)?$"   /   level {w.heroes[i].level}":"");
-                Label(card,Top,-400,-66,270,60,15,Quiet).text=about;
-                void Cell(int k,string text,Action act,bool on=false)=>Slim(Button(card,text,Top,-172+k*206,-51,196,act,on),50);
+                int n=i;
+                Slim(Button(r,Notables.Pal(i)+"   /   "+(w.VassalOf(i)>=0?"Your vassal":w.Has(i)?"Level "+w.heroes[i].level:"Not with you"),Top,-390,-108-i*40,320,()=>{fellow=n;RetinuePage();},i==fellow),36);
+            }
+            int id=fellow;
+            var card=Box(r,Top,170,-328,770,476,"1C3944");
+            var f=Marches.Fellows[id];
+            var h=w.heroes[id];
+            var p=w.Leads(id);var c=w.Escorts(id);
+            int seat=Array.IndexOf(w.governor,id),post=Array.IndexOf(w.office,id+1),head=Array.FindIndex(w.formation,o=>o.leader==id+1);
+            bool here=w.Has(id);
+            Write(card,-30,Notables.Pal(id)+"   /   "+Notables.Title(Notables.Friend(id)),24,Accent);
+            string about=w.VassalOf(id)>=0?"Now a lord of yours.":!here?w.day<h.away?"Rode away. Nobody can say where.":"Not with you. Look around "+w.places[w.Lodging(id)].name+".":
+                p!=null?$"Leads {p.men.Total} of {w.Command(p)} men near {w.places[w.Near(p)].name}":
+                c!=null?"Leads the caravan to "+w.places[c.to].name:
+                seat>=0?"Governs "+w.places[seat].name:
+                h.rest>0?$"Recovering for {h.rest} more days":head>=0?"With the company   /   Leads the "+DivisionName(head).ToLowerInvariant():"With the company";
+            Write(card,-66,about,17);
+            float y=-112;
+            void Line(string label,string text)
+            {
+                Label(card,Top,-270,y,190,34,16,Quiet).text=label;
+                Label(card,Top,100,y,500,34,17,Cream).text=text;
+                y-=36;
+            }
+            Line("Craft",f.Craft+"   /   "+Marches.OfficeUse(f.Craft));
+            Line("In command",Marches.Suits(f.Style,Group.All)+"");
+            if(here)
+            {
+                Line("Mood",Marches.Humor(h.mood));
+                Line("Likes",Marches.ActName(f.Likes));
+                Line("Cannot stand",Marches.ActName(f.Hates));
+                Line("Friend and rival",Notables.Pal(f.Friend)+"   /   "+Notables.Pal(f.Rival));
+            }
+            else if(w.VassalOf(id)<0) Line("Price",w.Asks(id)==0?"Joins a friend for nothing":w.Asks(id)+" crowns");
+            void Cell(int k,int row,string text,Action act,bool on=false)=>Slim(Button(card,text,Top,-249+k*249,-366-row*58,238,act,on),50);
+            if(here)
+            {
+                Cell(0,0,"Office   /   "+(post<0?"none":((Office)post).ToString()),()=>Do(()=>w.Entitle(id)),post>=0);
+                Cell(1,0,"Talk",()=>Talk(Notables.Friend(id)));
+                Cell(2,0,"Equipment",()=>KitPage(true,5+id));
                 if(p!=null)
                 {
-                    Cell(0,p.duty switch {Duty.Escort=>"Rides with you",Duty.Hunt=>"Hunts raiders",_=>"Guards"},()=>Do(()=>w.Direct(id,(Duty)(((int)p.duty+1)%3),p.post)),true);
-                    if(p.duty!=Duty.Escort) Cell(1,w.places[p.post].name,()=>Do(()=>w.Direct(id,p.duty,w.NextPost(p.post))));
-                    if(w.Beside(p)) Cell(2,"Exchange soldiers",()=>ExchangePage(id));
-                    Cell(3,w.Beside(p)?"Back to the company":"Recall",()=>Do(()=>w.Recall(id)));
+                    Cell(0,1,p.duty switch {Duty.Escort=>"Rides with you",Duty.Hunt=>"Hunts raiders",_=>"Guards"},()=>Do(()=>w.Direct(id,(Duty)(((int)p.duty+1)%3),p.post)),true);
+                    if(p.duty!=Duty.Escort) Cell(1,1,w.places[p.post].name,()=>Do(()=>w.Direct(id,p.duty,w.NextPost(p.post))));
+                    else if(w.Beside(p)) Cell(1,1,"Exchange soldiers",()=>ExchangePage(id));
+                    Cell(2,1,w.Beside(p)?"Back to the company":"Recall",()=>Do(()=>w.Recall(id)));
+                    if(p.duty!=Duty.Escort && w.Beside(p)) Slim(Button(card,"Exchange soldiers",Top,249,-312,238,()=>ExchangePage(id)),46);
                 }
-                else if(w.Fit(i)) Cell(0,$"Lead a party   {Marches.PartyCost}",()=>Do(()=>w.Entrust(id)));
+                else if(w.Fit(id)) Cell(0,1,$"Lead a party   {Marches.PartyCost}",()=>Do(()=>w.Entrust(id)));
             }
-            Report(r,-590);
+            Report(r,-616);
         }
 
         // Soldiers by rank, with the company on one side and a garrison (-1) or a companion's party on the other.
@@ -301,7 +332,7 @@ namespace Briarwatch
             var r=Page("Exchange",Middle,0,0,1150,640);
             Button(r,"Back",Top,-486,-49,130,garrison?WorldPage:RetinuePage);
             Write(r,-48,garrison?"GARRISON":"SOLDIERS",28,Accent);
-            Write(r,-92,$"Company {w.Size} of {w.Limit}   /   "+(garrison?$"Your soldiers here {other.Total} of {w.Quarters(w.here)}   /   Defenders {w.Site.troops}":$"{Notables.Name(Notables.Companion+companion)} {other.Total} of {w.Command(p)}"),17,Quiet);
+            Write(r,-92,$"Company {w.Size} of {w.Limit}   /   "+(garrison?$"Your soldiers here {other.Total} of {w.Quarters(w.here)}   /   Defenders {w.Site.troops}":$"{Notables.Pal(companion)} {other.Total} of {w.Command(p)}"),17,Quiet);
             void Move(int kind,int tier,int n)
             {
                 if(garrison) w.Station(kind,tier,n); else w.Assign(companion,kind,tier,n);
@@ -311,7 +342,7 @@ namespace Briarwatch
             {
                 int kind=k,tier=t;
                 var card=Box(r,Top,-376+t*376,-170-k*106,362,98,"1C3944");
-                Write(card,-22,$"{Marches.RankName(w.side,k,t)}   /   {Marches.Count(w.troops,k,t)} with you, {Marches.Count(other,k,t)} there",16);
+                Write(card,-22,$"{Marches.RankName(w.Kin(k),k,t)}   /   {Marches.Count(w.troops,k,t)} with you, {Marches.Count(other,k,t)} there",16);
                 for(int b=0;b<4;b++)
                 {
                     int n=new[]{-5,-1,1,5}[b];
@@ -344,7 +375,7 @@ namespace Briarwatch
                 Write(card,-26,$"Near {w.places[c.at].name}, on the way to {w.places[c.to].name}",17);
                 Slim(Button(card,"From   /   "+w.places[c.from].name,Top,-412,-82,250,()=>Do(()=>w.Route(n,false))),50);
                 Slim(Button(card,"To   /   "+w.places[c.goal].name,Top,-150,-82,250,()=>Do(()=>w.Route(n,true))),50);
-                Slim(Button(card,"Leader   /   "+(c.lead>0?Notables.Name(Notables.Companion+c.lead-1):"none"),Top,125,-82,276,()=>Do(()=>w.Escort(n))),50);
+                Slim(Button(card,"Leader   /   "+(c.lead>0?Notables.Pal(c.lead-1):"none"),Top,125,-82,276,()=>Do(()=>w.Escort(n))),50);
                 Slim(Button(card,$"Sell   /   {Marches.ConvoyCost/2}",Top,400,-82,250,()=>Do(()=>w.Disband(n))),50);
             }
             Report(r,-510);

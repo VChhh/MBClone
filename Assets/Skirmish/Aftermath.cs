@@ -122,7 +122,7 @@ namespace Briarwatch
                 string Ranks(int[] count)
                 {
                     var parts=new List<string>();
-                    for(int i=0;i<12;i++) if(count[i]>0) parts.Add(Marches.RankName(World.side,i/3,i%3)+"   "+count[i]);
+                    for(int i=0;i<12;i++) if(count[i]>0) parts.Add(Marches.RankName(World.Kin(i/3),i/3,i%3)+"   "+count[i]);
                     return string.Join("   /   ",parts);
                 }
                 Line("Dead",Ranks(World.buried));

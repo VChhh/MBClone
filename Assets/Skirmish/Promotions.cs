@@ -26,7 +26,7 @@ namespace Briarwatch
             troops[from]--;
             troops.Add(to,1,tier==0?1:0,tier==1?1:0);
             Learn(Lesson.Train);
-            message="A soldier rose to "+RankName(side,to,tier+1)+".";
+            message="A soldier rose to "+RankName(Kin(to),to,tier+1)+".";
             return true;
         }
     }
@@ -43,7 +43,7 @@ namespace Briarwatch
             Button(r,"Back",Top,-466,-49,150,WorldPage);
             Write(r,-48,"PROMOTION TREE",28,Accent);
             Label(r,Top,392,-49,342,48,16,Cream).text=$"{w.drill} training points   /   {w.crowns} crowns";
-            string Name(int kind,int tier)=>Marches.RankName(w.side,kind,tier);
+            string Name(int kind,int tier)=>Marches.RankName(w.Kin(kind),kind,tier);
             for(int i=0;i<4;i++)
             {
                 int k=i;

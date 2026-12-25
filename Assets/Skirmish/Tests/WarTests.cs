@@ -219,25 +219,25 @@ namespace Briarwatch.Tests
             int site=Enumerable.Range(0,Marches.Sites).First(i=>!Marches.Capital(i));
             w.places[site].owner=House.Free;w.fief[site]=true;
             w.Invest(1,site);
-            Assert.AreEqual(9,w.lords.Length,"That companion never joined");
+            Assert.AreEqual(18,w.lords.Length,"That companion never joined");
             Assert.IsTrue(w.CanInvest(0));
             int crowns=w.crowns;
             w.Invest(0,site);
             Assert.AreEqual(crowns-Marches.InvestCost,w.crowns);
-            Assert.AreEqual(10,w.lords.Length);
-            Assert.AreEqual(9,w.VassalOf(0));
-            Assert.AreEqual(9,w.grant[site]);
+            Assert.AreEqual(19,w.lords.Length);
+            Assert.AreEqual(18,w.VassalOf(0));
+            Assert.AreEqual(18,w.grant[site]);
             Assert.IsFalse(w.fief[site] || w.Has(0));
             w.Companion(0);
             Assert.IsFalse(w.Has(0),"A lord cannot be hired back");
             var copy=Reload(w);
-            Assert.AreEqual(10,copy.lords.Length);
-            Assert.AreEqual((1,House.Free),(copy.lords[9].hero,copy.lords[9].house));
-            int men=copy.lords[9].men;
+            Assert.AreEqual(19,copy.lords.Length);
+            Assert.AreEqual((1,House.Free),(copy.lords[18].hero,copy.lords[18].house));
+            int men=copy.lords[18].men;
             for(int i=0;i<20;i++){Quiet(copy);copy.Rest();}
-            Assert.AreEqual(10,copy.lords.Length);
-            if(copy.lords[9].held==0) Assert.Greater(copy.lords[9].men,men,"The new lord raises an army");
-            Assert.IsNotNull(copy.Converse(Marches.LordBase+9));
+            Assert.AreEqual(19,copy.lords.Length);
+            if(copy.lords[18].held==0) Assert.Greater(copy.lords[18].men,men,"The new lord raises an army");
+            Assert.IsNotNull(copy.Converse(Marches.LordBase+18));
         }
 
         [Test]
@@ -332,7 +332,7 @@ namespace Briarwatch.Tests
             w.side=House.Free;w.healer=true;w.renown=130;w.places[land].owner=House.Free;w.fief[land]=true;w.here=land;w.afield=false;
             Press("Marches");Press("Holdings");
             yield return Shot("holdings");
-            Press("Make ");Assert.AreEqual(9,w.VassalOf(0));Press("Holdings");
+            Press("Make ");Assert.AreEqual(18,w.VassalOf(0));Press("Holdings");
             yield return Shot("holdings-lord");
             Press("Marches");Press("Help");Press("Battles on the map");
             yield return Shot("help-battles");

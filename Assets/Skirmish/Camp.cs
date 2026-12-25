@@ -208,7 +208,7 @@ namespace Briarwatch
             string K(string id)=>battle.Controls.Name(id);
             orderText.text=$"{battle.Selected}  /  {d.Order}  /  {d.Shape}  /  {d.Interval:0.0}m\n"+
                 $"{K("Cohort")}  Group     {K("Ranks")}  Shape     {K("Gap")}  Spacing\n{K("Order0")}  Charge    {K("Order1")}  Follow    {K("Order2")}  Hold here\n{K("Order3")}  Advance    {K("Order4")}  Back    {K("Order5")}  Retreat\n{K("Volley")}  Fire control      {K("Saddle")}  Mounts      {K("Split")}  Split\n{K("Face")}  Face this way      {K("Lead")}  {(battle.Delegated?"Take command back":"Hand over command")}\n"+
-                (battle.Delegated?"Your lieutenant commands":d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan+"\n"+
+                (battle.Delegated || d.Led?"Your lieutenant commands":d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan+"\n"+
                 (d.Priority==Group.All?"Aim at a division to charge it":"Target   /   "+d.Priority);
         }
     }

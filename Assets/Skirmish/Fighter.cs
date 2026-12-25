@@ -34,10 +34,15 @@ namespace Briarwatch
         public Vector3 Motion => velocity;
         public Line Cut { get; private set; }
         public Line GuardLine, ReadyLine;
-        public float CollisionDelay;
+        // Before a horse can run somebody down again, and before a lance is ready again.
+        public float CollisionDelay, LanceDelay;
         // A detachment takes a soldier out of the division for orders. Under names whoever commands them.
         public Group Detail;
-        public Group Under => Detail==Group.All?Division:Detail;
+        public Group Under => Detail!=Group.All?Detail:Heads!=Group.All?Heads:Division;
+        // The people this soldier comes from.
+        public House Folk;
+        // The division this companion leads.
+        public Group Heads;
         public Group Division => Job switch {Role.Cavalry=>Group.Riders, Role.Archer=>Group.Bows,
             Role.Mage=>Group.Mystics, _=>Group.Foot};
         public bool LowStrike, ManualGuard, Preparing;
@@ -280,7 +285,8 @@ namespace Briarwatch
         public void Stun(float seconds, bool knockDown=false)
         {
             Stagger=Mathf.Max(Stagger,seconds);
-            if (knockDown) { Fallen=seconds; Float(false); }
+            // Others step and ride over somebody on the ground.
+            if (knockDown) { Fallen=seconds; Float(false); if (seconds>0) body.detectCollisions=false; }
             Blocking=Preparing=impactPending=lunging=false;
             Swing=0;
             Charge=Lunge=0;
@@ -368,6 +374,7 @@ namespace Briarwatch
             return Present;
         }
         public void Halt(){velocity=Vector3.zero;Speed=0;}
+        public void Slow(float share)=>velocity*=share;
         public void Push(Vector3 away)=>velocity=Vector3.ProjectOnPlane(away,Vector3.up).normalized*8;
 
 
@@ -460,9 +467,9 @@ namespace Briarwatch
         // Crossing the contact frame delivers one hit even on a slow frame.
         public bool Advance(float dt)
         {
-            CollisionDelay-=dt;
+            CollisionDelay-=dt;LanceDelay-=dt;
             Flash = Mathf.Max(0, Flash - dt);
-            Fallen=Mathf.Max(0,Fallen-dt);
+            if (Fallen>0) { Fallen=Mathf.Max(0,Fallen-dt); if (Fallen<=0) body.detectCollisions=true; }
             Cheer=Mathf.Max(0,Cheer-dt);
             Chill=Mathf.Max(0,Chill-dt);
             Haste=Mathf.Max(0,Haste-dt);

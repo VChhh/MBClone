@@ -84,6 +84,8 @@ namespace Briarwatch
         // Enemies and allies who do not fit on the field at first.
         [NonSerialized] public Roster relief, support;
         [NonSerialized] public bool arena;
+        // How good the rival in the practice yard is.
+        [NonSerialized] public int yard;
         // The allied side starts behind its own wagons and stakes.
         [NonSerialized] public bool camp;
         [NonSerialized] public Lists lists;
@@ -96,6 +98,8 @@ namespace Briarwatch
         [NonSerialized] public bool hall=true;
         // Which piece of country the battle is fought over. The same place always looks the same.
         [NonSerialized] public int ground;
+        // How many of each people march on the player's side, for each kind of soldier: house * 4 + kind.
+        [NonSerialized] public int[] mix;
         // Color of soldiers who fight under the player's own banner.
         [NonSerialized] public string livery;
         public bool Walled=>goal is Goal.Siege or Goal.Hold;

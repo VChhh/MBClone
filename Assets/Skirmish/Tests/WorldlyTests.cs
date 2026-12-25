@@ -318,7 +318,7 @@ namespace Briarwatch.Tests
                 {
                     var c=w.Offer(site);
                     Assert.Greater(c.reward,0);
-                    Assert.IsTrue(c.kind is Errand.Supply or Errand.Arms || Marches.Linked(site,c.target));
+                    Assert.IsTrue(c.kind is Errand.Supply or Errand.Arms or Errand.Train or Errand.Scout || Marches.Linked(site,c.target));
                 }
             w.day=1;
             int supplier=Enumerable.Range(0,9).First(i=>w.Offer(i).kind==Errand.Supply);

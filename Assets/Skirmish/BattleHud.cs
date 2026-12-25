@@ -266,7 +266,7 @@ namespace Briarwatch
                 $"{battle.SpellDelay:0.0}s" : player.Floating && battle.Spell==Art.Float ? $"{battle.Drain:0} MP a second" : $"{battle.SpellCost(battle.Spell)} MP";
             status.text=$"{stance}   /   {(player.Bow?battle.Ammo+" left":player.ShieldUp?"Shield  "+player.Shield:player.Tool.shield?"No shield":"Two hands")}\n"+
                 $"{battle.Spell}    /    {spell}    /    {player.Gear.field.Other(battle.Spell)}\n"+ (player.Mounted ? $"Horse  {player.Ride.Health}" : player.Floating ? "Floating" : player.Crouched ? "Crouching" : "On foot") +
-                (battle.Dummy?"":"   /   "+(battle.Delegated?"Handed over":battle.Orders(battle.Selected).Order.ToString()));
+                (battle.Dummy?"":"   /   "+(battle.Delegated || battle.Orders(battle.Selected).Led?"Handed over":battle.Orders(battle.Selected).Order.ToString()));
             RefreshMap();
             crosshair.text = battle.Leaderless ? "" : battle.HitMarker > 0 ? "X" : "+";
             crosshair.color = Tint(battle.HitMarker > 0 ? Accent : Cream);

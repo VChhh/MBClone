@@ -364,7 +364,7 @@ namespace Briarwatch.Tests
             }
             Assert.IsEmpty(w.contracts,"The wagon arrived");
 
-            foreach(var (kind,op,most) in new[]{(Errand.Lair,Operation.Lair,8),(Errand.Rescue,Operation.Rescue,4)})
+            foreach(var (kind,op,most) in new[]{(Errand.Lair,Operation.Lair,8),(Errand.Rescue,Operation.Rescue,4),(Errand.Fugitive,Operation.Manhunt,3)})
             {
                 w=new Marches{here=3,troops=new Roster(20,5,3,1)};
                 Assert.IsFalse(w.Plan(op,plan),"Needs a contract");
@@ -388,12 +388,29 @@ namespace Briarwatch.Tests
             w.Finish(Operation.Meet,true,5,0,none);
             Assert.IsTrue(hunt.done);
 
+            // Work without a battle: teaching, looking and asking for money.
+            w=new Marches{here=9,quietUntil=99,crowns=900};
+            var lessons=Take(w,Errand.Train,9,9);lessons.item=0;
+            int guards=w.Site.troops;
+            for(int i=0;i<3;i++){w.ambush=0;w.foe=-1;w.cargo[0]=20;Assert.IsFalse(lessons.done);w.Rest();}
+            Assert.IsTrue(lessons.done);Assert.Greater(w.Site.troops,guards);
+            w=new Marches{here=9,quietUntil=99};
+            foreach(var l in w.lords){l.men=0;l.held=99;}
+            w.bands.Clear();w.travelers.Clear();
+            var look=Take(w,Errand.Scout,2,0);
+            w.Travel(2);
+            Assert.IsTrue(look.done);
+            w=new Marches();
+            var debt=Take(w,Errand.Debt,1,Marches.LordBase);
+            w.lords[1].favor=-30;Say(w,Marches.LordBase+1,"Maren would");
+            Assert.IsFalse(debt.done);
+
             var kinds=new System.Collections.Generic.HashSet<Errand>();
             w=new Marches();
             for(w.day=1;w.day<60;w.day++)
             {
                 for(int s=0;s<Marches.Sites;s++) kinds.Add(w.Offer(s).kind);
-                for(int l=0;l<9;l++){var c=w.Task(l);kinds.Add(c.kind);Assert.IsNotEmpty(w.Describe(c));}
+                for(int l=0;l<w.lords.Length;l++){var c=w.Task(l);kinds.Add(c.kind);Assert.IsNotEmpty(w.Describe(c));}
             }
             Assert.AreEqual(Enum.GetValues(typeof(Errand)).Length,kinds.Count);
         }
@@ -621,11 +638,11 @@ namespace Briarwatch.Tests
                         var w=new Marches{healer=true,scout=true,warden=true,sage=true,day=day,crowns=rich?900:0,renown=rich?40:0};
                         if(rich) for(int i=0;i<6;i++) w.cargo[i]=6; else w.cargo[0]=0;
                         w.bond[id]=stage;
-                        Hear(w,Notables.Companion+id);
+                        Hear(w,Notables.Friend(id));
                         if(day==1) for(int mark=0;mark<8;mark++){Hear(w,Marches.MarkBase+mark);w.explored[mark]=2;Hear(w,Marches.MarkBase+mark);w.prayed=99;w.explored[mark]=1;Hear(w,Marches.MarkBase+mark);w.prayed=0;}
                     }
                     for(int step=0;step<Marches.GuideSteps;step++) Words.Say(new Marches{learned=(Lesson)((1<<step)-1)}.Guide);
-                    for(int end=1;end<10;end++) foreach(string line in new Marches{ending=end}.Epilogue) Words.Say(line);
+                    for(int end=1;end<11;end++) for(int h=0;h<3;h++) foreach(string line in new Marches{ending=end,throne=h}.Epilogue) Words.Say(line);
                     File.WriteAllLines(Path.Combine(Application.temporaryCachePath,"briar-missing.txt"),Words.Missing.OrderBy(s=>s));
                     Assert.IsEmpty(Words.Missing,string.Join("\n",Words.Missing.Take(150)));
                 }

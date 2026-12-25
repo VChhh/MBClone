@@ -38,7 +38,8 @@ namespace Briarwatch
         readonly Dictionary<string,RectTransform> pins=new();
         bool wholeMap;
         public bool Charting=>Overlay && tab==0 && land;
-        float Zoom=>wholeMap?.58f:1.25f;
+        // From afar the whole country fits between the bar and the edge, with smaller signs.
+        float Zoom=>wholeMap?(ViewHigh-60)/(Marches.North-Marches.South):1.25f;
 
         static readonly Dictionary<Land,Color32> ink=new(){
             {Land.Plain,new(112,122,82,255)},{Land.Road,new(176,146,98,255)},{Land.Wood,new(62,88,62,255)},{Land.Hill,new(128,112,90,255)},
@@ -47,12 +48,12 @@ namespace Briarwatch
         // The country never changes, so it is painted once for each scene.
         Texture2D Paint()
         {
-            const int w=620,h=460;
+            const int w=(int)(Marches.East-Marches.West)/2,h=(int)(Marches.North-Marches.South)/2;
             var t=new Texture2D(w,h,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
             var pixels=new Color32[w*h];
             for(int y=0;y<h;y++) for(int x=0;x<w;x++)
             {
-                var p=new Vector2(x*2-Marches.Wide,y*2-Marches.High);
+                var p=new Vector2(x*2+Marches.West,y*2+Marches.South);
                 var kind=Marches.LandAt(p);
                 float shade=.92f+.16f*Mathf.PerlinNoise(p.x*.05f+9,p.y*.05f+9);
                 // Trees and ridges, drawn as marks on a small grid.
@@ -72,15 +73,16 @@ namespace Briarwatch
         void MapPage(RectTransform r)
         {
             pins.Clear();
-            var chart=Box(r,Middle,-196,0,ViewWide,ViewHigh,"30586C");
+            var chart=Box(r,Middle,-196,0,ViewWide,ViewHigh,wholeMap?"16303B":"30586C");
             chart.name="Chart";
             chart.gameObject.AddComponent<RectMask2D>();
             if(!country) country=Paint();
-            land=At(chart,"Land",Middle,0,0,Marches.Wide*2*Zoom,Marches.High*2*Zoom);
-            var picture=land.gameObject.AddComponent<RawImage>();
+            land=At(chart,"Land",Middle,0,0,0,0);
+            var picture=At(land,"Country",Middle,(Marches.West+Marches.East)*.5f*Zoom,(Marches.South+Marches.North)*.5f*Zoom,
+                (Marches.East-Marches.West)*Zoom,(Marches.North-Marches.South)*Zoom).gameObject.AddComponent<RawImage>();
             picture.texture=country;
             // A click on open ground sends the company there.
-            var click=land.gameObject.AddComponent<EventTrigger>();
+            var click=picture.gameObject.AddComponent<EventTrigger>();
             var entry=new EventTrigger.Entry{eventID=EventTriggerType.PointerClick};
             entry.callback.AddListener(e=>
             {
@@ -108,6 +110,7 @@ namespace Briarwatch
         RectTransform Pin(string id,Vector2 at,float size,string color,Action act,string name)
         {
             RectTransform pin;
+            if(wholeMap) size*=.75f;
             if(act==null) pin=Box(land,Middle,at.x*Zoom,at.y*Zoom,size,size,color);
             else
             {
@@ -144,12 +147,13 @@ namespace Briarwatch
                 int to=i;var place=w.places[i];
                 float size=place.type switch {SiteType.Town=>34,SiteType.Keep=>30,_=>22};
                 bool quest=w.courier==i || w.StorySite==i || w.contracts.Exists(c=>w.Lead(c)==i);
-                var pin=Pin("site"+i,Marches.Map[i],size+6,!w.afield && i==w.here?Accent:"10222B",()=>Direct(()=>World.MarchTo(to)),place.name);
+                if(wholeMap) size*=.75f;
+                var pin=Pin("site"+i,Marches.Map[i],wholeMap?(size+4)/.75f:size+6,!w.afield && i==w.here?Accent:"10222B",()=>Direct(()=>World.MarchTo(to)),place.name);
                 var heart=Box(pin,Middle,0,0,size,size,w.Shade(place.owner));
                 if(w.Burned(i)) Box(heart,Middle,0,0,size*.6f,size*.6f,"2A2320");
                 if(place.type==SiteType.Keep) foreach(int k in new[]{-1,0,1}) Box(heart,Top,k*(size*.36f),3,size*.24f,7,w.Shade(place.owner));
                 if(place.type==SiteType.Town) Box(heart,Middle,0,0,size*.36f,size*.36f,Cream);
-                Tag(pin,place.name+(quest?" *":w.merchant==i?" +":""),wholeMap?12:15,quest?Accent:Cream,-size*.5f-13,150);
+                Tag(pin,place.name+(quest?" *":w.merchant==i?" +":""),wholeMap?11:15,quest?Accent:Cream,-size*.5f-(wholeMap?9:13),150);
             }
             foreach(var s in w.strifes)
             {
@@ -172,7 +176,7 @@ namespace Briarwatch
             {
                 var pin=Pin("party"+p.hero,p.At,22,w.Shade(w.side),RetinuePage,"Party");
                 Tag(pin,p.men.Total.ToString(),13,Cream,0,30);
-                Tag(pin,Notables.Name(Notables.Companion+p.hero),11,Cream,17,90);
+                Tag(pin,Notables.Pal(p.hero),11,Cream,17,90);
             }
             for(int i=0;i<w.bands.Count;i++)
             {
@@ -187,8 +191,8 @@ namespace Briarwatch
                 int id=i;var l=w.lords[i];
                 bool now=Live(i);
                 var pin=Pin("lord"+i,now?l.At:new Vector2(l.sx,l.sy),26,w.Shade(l.house)+(now?"":"80"),()=>Direct(()=>World.Pursue(id)),l.name);
-                Tag(pin,now?l.men.ToString():(l.count+2)/5*5+"?",13,now?Cream:Quiet,0,34);
-                Tag(pin,l.name,11,now?Cream:Quiet,19,90);
+                Tag(pin,now?l.men.ToString():(l.count+2)/5*5+"?",wholeMap?11:13,now?Cream:Quiet,0,34);
+                if(!wholeMap) Tag(pin,l.name,11,now?Cream:Quiet,19,90);
             }
             var hero=Pin("hero",w.Spot,18,Cream,null,"Company");
             Box(hero,Middle,0,0,11,11,"D8483A");
@@ -208,10 +212,10 @@ namespace Briarwatch
         void Look(Vector2 at)
         {
             var c=-at;
-            float x=Mathf.Max(0,Marches.Wide*Zoom-ViewWide*.5f),y=Mathf.Max(0,Marches.High*Zoom-ViewHigh*.5f);
+            float left=Marches.West*Zoom+ViewWide*.5f,right=Marches.East*Zoom-ViewWide*.5f,low=Marches.South*Zoom+ViewHigh*.5f,high=Marches.North*Zoom-ViewHigh*.5f;
             // The bar above and the guide below cover parts of the window.
             float foot=World.Guide!=null?58:0;
-            land.anchoredPosition=new(Mathf.Clamp(c.x,-x,x),Mathf.Clamp(c.y+(foot-34)*.5f,-y-34,y+foot));
+            land.anchoredPosition=new(left<right?Mathf.Clamp(c.x,-right,-left):-(left+right)*.5f,Mathf.Max(-high-34,Mathf.Min(c.y+(foot-34)*.5f,-low+foot)));
         }
 
         // Between rebuilds only the positions change.
@@ -221,13 +225,15 @@ namespace Briarwatch
             if(!Charting || !battle.Marched) return;
             void Put(string id,Vector2 at){if(pins.TryGetValue(id,out var pin) && pin) pin.anchoredPosition=at*Zoom;}
             var w=World;
-            long seen=0;
-            for(int i=0;i<w.lords.Length;i++) if(w.Known(i)){if(Live(i)){seen+=1L<<i;Put("lord"+i,w.lords[i].At);}}
-            for(int i=0;i<w.bands.Count;i++) if(w.Sees(w.bands[i].At)){seen+=1L<<(i+15);Put("band"+i,w.bands[i].At);}
-            foreach(var t in w.travelers) if(w.Sees(t.At)){seen|=1L<<(26+t.id%32);Put("folk"+t.id,t.At);}
+            // Changes whenever the list of everybody in sight does.
+            long seen=17;
+            void Saw(int who)=>seen=unchecked(seen*1000003+who+1);
+            for(int i=0;i<w.lords.Length;i++) if(w.Known(i)){if(Live(i)){Saw(i);Put("lord"+i,w.lords[i].At);}}
+            for(int i=0;i<w.bands.Count;i++) if(w.Sees(w.bands[i].At)){Saw(100+i);Put("band"+i,w.bands[i].At);}
+            foreach(var t in w.travelers) if(w.Sees(t.At)){Saw(1000+t.id);Put("folk"+t.id,t.At);}
             foreach(var p in w.parties) Put("party"+p.hero,p.At);
             // Battles begin and end between rebuilds.
-            foreach(var s in w.strifes) if(w.Heard(s)) seen+=1L<<58;
+            foreach(var s in w.strifes) if(w.Heard(s)) Saw(200+s.site);
             Put("hero",w.Spot);
             Follow();
             if(clock) clock.text=Clock;
@@ -321,6 +327,15 @@ namespace Briarwatch
                 Row(-302,("Keep as a prisoner",Do(w.Keep),false));
                 return;
             }
+            if(w.Deciding)
+            {
+                Wrap(side,-124,w.Site.name+" is in your hands. What shall become of it?",18,Cream,340,56);
+                Row(-190,("Spare the people",Do(w.Spare),true));
+                Row(-246,($"Plunder   /   {w.Loot} crowns",Do(w.Plunder),false));
+                Row(-302,($"Burn it down   /   {w.Loot*3/2} crowns",Do(w.Ruin),false));
+                Wrap(side,-368,"Plundered people hate their new ruler, and may revolt. Burned land feeds nobody.",15,Quiet,340,50);
+                return;
+            }
             int enemy=w.EnemyHere();
             if(w.Besieging && !w.afield)
             {
@@ -379,6 +394,7 @@ namespace Briarwatch
                 var work=new List<(string,Action,bool)>();
                 if(w.Job(Errand.Lair)!=null) work.Add(("Clear the camp",Go(Operation.Lair),true));
                 if(w.Job(Errand.Rescue)!=null) work.Add(("Free the prisoner",Go(Operation.Rescue),true));
+                if(w.Job(Errand.Fugitive)!=null) work.Add(("Arrest the fugitive",Go(Operation.Manhunt),true));
                 if(w.Feasting) work.Add(("Attend the feast",Do(w.Attend),true));
                 if(work.Count>0) Row(-242,work.ToArray());
                 Row(work.Count>0?-296:-242,("Rest",Do(w.Rest),false),("Visit",()=>{battle.Visit();if(!battle.Playing)WorldPage();},false));
@@ -396,6 +412,7 @@ namespace Briarwatch
         static readonly (string title,string text)[] topics={
             ("The map","Click a settlement, a banner or open ground to march there. Roads are quick; woods, hills, marshes and rivers are slow. Large companies and full wagons are slower still.\n\nYou only see what is near. Faded banners are old news. Ask in a tavern to learn more."),
             ("The company","Soldiers cost wages and food every day. Without food or pay, morale falls and they leave. Each kind of food beyond the first lifts their spirits.\n\nWounded soldiers keep their rank and draw pay. Check the Company page for their return day.\n\nRenown, Leadership, fiefs and rank let you hire more soldiers."),
+            ("Companions","Twelve people can travel with you. Four wait in their homes; the others move from town to town. Give each an office on the Companions page: a surgeon, a scout, a quartermaster and an engineer help the whole company.\n\nOn the Formation page a companion can lead a division and train it. In battle, select the division and hand over command.\n\nThey have opinions of your deeds and of each other. Talk to whoever is unhappy before they leave."),
             ("In battle","A kick or a shield bash opens a raised guard, and leaves you open for a moment. Raise your shield first to bash.\n\nSplit a division to give half of it its own orders. Split the detachment to send it back.\n\nYou can break off a losing battle and keep your survivors, unless an enemy is close."),
             ("On the field","You can jump, and crouch to be a smaller target. Crouching behind stakes protects you best. Any horse that has lost its rider will carry you.\n\nFloat lifts the captain over walls and enemies while the mana lasts. Arrows still reach you up there.\n\nWith a load of timber you can fight from a camp. Soldiers behind the stakes take a third of the damage, and galloping horses are hurt.\n\nHand over command when you want to fight without giving orders."),
             ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
@@ -404,6 +421,7 @@ namespace Briarwatch
             ("Battles on the map","Lords who meet fight for half a day or longer. Click the crossed swords to ride there, and join a side before it is decided. You can help one side against your enemies.\n\nTowns and keeps hold out for days. Attack the besiegers from outside and the garrison comes out to help you. When friends besiege a place, they have built engines already.\n\nAll friendly lords nearby fight beside you. Up to a hundred stand on each side, and the rest follow later."),
             ("Leading lords","A marshal or a ruler can call the lords on the Council page. They come for a friend or a famous name, ride with you, march on a settlement or hold one. After twelve days they go home.\n\nAnother marshal of your house may call you. Come, and you are paid for it.\n\nUnder your own banner you can give land to a companion on the Holdings page. A lord raises an army, but no longer serves in your company."),
             ("Taking land","Villages fall to a battle in the streets. Towns and keeps have walls: bring timber for a ram or a siege tower, or starve the garrison first.\n\nA mangonel in your camp wears down the old stretch of wall every day, until it falls. Fire, stones and blades destroy engines. The last defenders of a keep fight in its great hall.\n\nWith enough renown, land you take becomes your fief and pays you."),
+            ("Conquest and revolt","After taking a settlement you can spare, plunder or burn it. People who hate their ruler revolt when the garrison is small. Soldiers, bread, a governor and low taxes keep them quiet.\n\nRecruits belong to the people of their home, and fight as those people do.\n\nMercenary captains wait in towns. From day 15 you may also meet somebody with a claim to a throne."),
             ("Ranks and oaths","A marshal sets laws and taxes for the whole house. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nThe council votes on war, pacts, laws and land. Open Envoys and votes on the Council page. Lords vote by nature, and friends lean your way.\n\nEvery house has its own story. Ask its people."),
             ("Money and crime","Buy goods where they are local and sell them elsewhere. The price book keeps your last quotes. Towns offer banking and smithing orders.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.")
         };
@@ -415,7 +433,7 @@ namespace Briarwatch
             for(int i=0;i<topics.Length;i++)
             {
                 int n=i;
-                Slim(Button(r,topics[i].title,Top,-350,-100-i*36,250,()=>HelpPage(n),i==topic),33);
+                Slim(Button(r,topics[i].title,Top,-350,-92-i*31,250,()=>HelpPage(n),i==topic),29);
             }
             var box=Box(r,Top,130,-290,660,400,"1A3540");
             Write(box,-36,topics[topic].title,24,Accent);

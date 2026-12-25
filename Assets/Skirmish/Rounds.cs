@@ -18,8 +18,9 @@ namespace Briarwatch
         public void BreakOff(Operation op,int down,int kills,Roster losses,int health)
         {
             morale=Mathf.Max(0,morale-6);
-            Opinion(Nature.Bold,-1);
+            Opinion(Nature.Bold,-1);Feel(Act.Flight,6);
             int patients=Casualties(losses,op);
+            tally.fled++;tally.downed+=kills;foreach(int n in buried) tally.buried+=n;
             vigor=Mathf.Clamp(health,Perked(Perk.IronWill)?60:20,100);
             int toll=Mathf.RoundToInt(down*(float)faced/Mathf.Max(1,against));
             switch(op)

@@ -104,7 +104,7 @@ namespace Briarwatch.Tests
             w.Propose(Motion.War,1);
             Assert.AreEqual(Motion.War,w.motion,w.message);
             var seats=w.Seats();
-            Assert.AreEqual(3,seats.Count);
+            Assert.AreEqual(6,seats.Count);
             int bold=seats.First(i=>Marches.NatureOf(i)==Nature.Bold),kind=seats.First(i=>Marches.NatureOf(i)==Nature.Kind);
             Assert.IsTrue(w.Favors(bold));Assert.IsFalse(w.Favors(kind));
             var (yes,no)=w.Tally();

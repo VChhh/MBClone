@@ -42,7 +42,8 @@ namespace Briarwatch
         // A named leader's fall shakes everyone on that side.
         void Mourn(Fighter leader)
         {
-            Announce(leader.Title+" has fallen");
+            Announce(leader.Heads!=Group.All?leader.Heads+"   /   "+leader.Title+" has fallen":leader.Title+" has fallen");
+            if(leader.Heads!=Group.All) ChiefDown(leader);
             foreach(var u in units) if(u.Present && u.Team==leader.Team) u.Courage-=leader.Lord>=0?20:6;
             if(leader.Lord>=0 && leader.Team==Company.Raider && !units.Exists(u=>u.Present && u.Lord>=0 && u.Team==Company.Raider)) beheaded=true;
         }

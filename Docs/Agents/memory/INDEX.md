@@ -15,6 +15,7 @@ One line per entry. How to add one: [../README.md](../README.md).
 - [Battle film](battle-film.md): how to record a video of a campaign battle, and why it can fail after a balance change
 - [Campaign allegiance](campaign-allegiance.md): the player may leave Tide; use `Marches.side` and `Change`, and give new save fields defaults
 - [Open map](open-map.md): the company may be in open country; use `Sites`, and add new per-settlement arrays to `Grow()`
+- [Companions and peoples](companions-and-peoples.md): how companions, divisions and the origin of soldiers are stored, and which methods keep them right
 - [Interface text](interface-text.md): every new phrase needs a line in `Resources/Languages/zh.txt`, or tests fail
 - [Parallel test runs](parallel-test-runs.md): project copies share PlayerPrefs, and Windows may delete parts of copies kept in Temp
 - [Campaign state in tests](test-campaign-state.md): changing the day or other fields by hand can make a save unreadable; extend the page tour for new pages

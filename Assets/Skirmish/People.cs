@@ -29,19 +29,36 @@ namespace Briarwatch
             int row=0;
             var people=new List<int>(World.PeopleHere());
             // Companions who travel with the company always have a moment to talk.
-            for(int i=0;i<4;i++) if(World.Has(i)) people.Add(Notables.Companion+i);
+            for(int i=0;i<Marches.Friends;i++) if(World.Has(i)) people.Add(Notables.Friend(i));
+            people.AddRange(World.Followers());
+            // A large company stands in a grid below the people of the place.
+            int fellows=0,friends=people.FindAll(p=>Notables.Joins(p) && World.Has(Notables.Which(p))).Count;
+            bool crowded=people.Count>7 && friends>3;
+            int rows=crowded?people.Count-friends+(friends+2)/3:people.Count;
+            float step=Mathf.Min(66,250f/(Mathf.Max(1,rows)-.5f));
             foreach(int who in people)
             {
                 int person=who;
-                bool lord=who>=Marches.LordBase, friend=Notables.Joins(who) && World.Has(who-Notables.Companion);
-                float step=Mathf.Min(66,280f/people.Count);
-                Slim(Button(side,World.NameOf(who)+"    /    "+(lord?World.lords[who-Marches.LordBase].house+$" lord, {World.lords[who-Marches.LordBase].men} men":friend?Told(who-Notables.Companion):Notables.Title(who)),
+                bool lord=Marches.IsLord(who), friend=Notables.Joins(who) && World.Has(Notables.Which(who));
+                if(crowded && friend) continue;
+                Slim(Button(side,World.NameOf(who)+"    /    "+(lord?World.lords[who-Marches.LordBase].house+$" lord, {World.lords[who-Marches.LordBase].men} men":friend?Told(Notables.Which(who)):who<Marches.LordBase?Notables.Title(who):Brief(World.TitleOf(who))),
                     Top,0,-86-row++*step,396,()=>Talk(person)),Mathf.Min(56,step-4));
+            }
+            if(crowded) foreach(int who in people)
+            {
+                if(!Notables.Joins(who) || !World.Has(Notables.Which(who))) continue;
+                int person=who,id=Notables.Which(who);
+                // A star marks whoever has something to say.
+                bool calls=World.heroes[id].mood<35 || id<4 && World.bond[id] is 0 or 2;
+                Slim(Button(side,World.NameOf(who)+(calls?"   *":""),Top,-134+fellows%3*134,-86-(row+fellows/3)*step,128,()=>Talk(person)),Mathf.Min(48,step-4));
+                fellows++;
             }
             if(World.afield) Button(side,"Back to the map",Top,0,-366,396,()=>{tab=0;WorldPage();},true);
             else Button(side,"Walk around "+World.Site.name,Top,0,-366,396,()=>{battle.Visit();if(!battle.Playing)WorldPage();},true);
 
-            string Told(int id)=>World.bond[id] switch {0 or 2=>"wants to talk",1=>"asked for help",_=>"travels with you"};
+            // Two facts are enough for a list.
+            string Brief(string title){var facts=title.Split("   /   ");return facts.Length>2?facts[0]+"   /   "+facts[1]:title;}
+            string Told(int id)=>World.heroes[id].mood<35?"wants to leave":id>3?"travels with you":World.bond[id] switch {0 or 2=>"wants to talk",1=>"asked for help",_=>"travels with you"};
         }
 
         void Talk(int who,string answer=null)
@@ -49,7 +66,7 @@ namespace Briarwatch
             Overlay=true;
             battle.FreePointer(true);
             var card=Page("Conversation",Middle,0,0,860,560);
-            bool joining=Notables.Joins(who) && !World.Has(who-Notables.Companion);
+            bool joining=Notables.Joins(who) && !World.Has(Notables.Which(who));
             var speech=World.Converse(who);
             Write(card,-44,World.NameOf(who).ToUpperInvariant(),30);
             Write(card,-80,World.TitleOf(who),16,Quiet);
@@ -64,7 +81,7 @@ namespace Briarwatch
                     act();
                     battle.SaveWorld();
                     if(World.finale){World.finale=false;Ending();}
-                    else if(joining && World.Has(who-Notables.Companion)) Leave(who);
+                    else if(joining && World.Has(Notables.Which(who))) Leave(who);
                     else if(World.Barred) Leave(-1);
                     else Talk(who,World.message);
                 },row==1),Mathf.Min(56,step-4));

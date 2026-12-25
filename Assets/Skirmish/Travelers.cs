@@ -18,7 +18,7 @@ namespace Briarwatch
     // Ordinary people on the roads, and villages that burn. Prices and prosperity follow both.
     public sealed partial class Marches
     {
-        public const int RoadBase=300, MostTravelers=12, BurnDays=8;
+        public const int RoadBase=300, MostTravelers=20, BurnDays=8;
         public List<Traveler> travelers=new();
         public int walked;
         // The day until which a village lies burned.
@@ -31,7 +31,7 @@ namespace Briarwatch
         int MarketOf(int village)
         {
             var owner=places[village].owner;
-            return Nearest(village,s=>Capital(s) && !AtWar(owner,places[s].owner));
+            return Nearest(village,s=>Town(s) && !AtWar(owner,places[s].owner));
         }
         int LocalGood(int site)
         {
@@ -60,9 +60,9 @@ namespace Briarwatch
             {
                 if(travelers.Exists(t=>t.from==i)) continue;
                 if(places[i].type==SiteType.Village && !Burned(i) && Fortune(1000+i,100)<30) SetOut(i,MarketOf(i),false);
-                if(Capital(i) && Fortune(1100+i,100)<25)
+                if(Town(i) && Fortune(1100+i,100)<20)
                 {
-                    int to=capitals[(Array.IndexOf(capitals,i)+1+Fortune(1200+i,2))%3];
+                    int to=towns[(Array.IndexOf(towns,i)+1+Fortune(1200+i,towns.Length-1))%towns.Length];
                     if(!AtWar(places[i].owner,places[to].owner)) SetOut(i,to,true);
                 }
             }
@@ -140,7 +140,7 @@ namespace Briarwatch
             {
                 int crownsTaken=t.trader?80:15,room=Mathf.Max(0,Mathf.Min(t.load,Wagons-Load));
                 crowns+=crownsTaken;cargo[t.item]+=room;travelers.Remove(t);
-                Favor(t.from,-12);Opinion(Nature.Kind,-3);
+                Favor(t.from,-12);Opinion(Nature.Kind,-3);Feel(Act.Crime,8);
                 if(!foe) bounty[(int)t.house]+=60;
                 message=$"You took {crownsTaken} crowns and {room} loads."+(foe?"":$" House {t.house} will hear of it.");
             });

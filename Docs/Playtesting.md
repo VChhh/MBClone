@@ -2,9 +2,32 @@
 
 ## Verification record
 
-Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after closing gaps A to G. Of 235 tests, 225 passed and the ten optional ones were skipped. `WarPreviews` passed in a separate run. The other optional tests were not repeated for these changes. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
+Claude ran the Unity 6000.3.2f1 Play Mode suite on 24 December 2026, after closing gaps A to J of the fourth review. Of 256 tests, 246 passed and the ten optional ones were skipped. `CompanyPreviews` passed in a separate run. The other optional tests were not repeated for these changes. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
 
-**Battles since gaps A to G.** The older tables below come from smaller fields and faster fights, so do not compare new results with them. All results are from 24 December, with the captain idle and healed every step, and slightly different armies or ground each time:
+**Battles and wars since gaps A to J of the fourth review.** 24 December, captain idle and healed every step:
+
+| Battle | Your side vs enemy | Won | Average length |
+| --- | --- | --- | --- |
+| Open field | 12 vs 12 | 2 of 6 | 93 s |
+| Open field | 25 vs 25 | 4 of 4 | 80 s |
+| Open field | 50 vs 50 | 2 of 2 | 83 s |
+| Open field | 100 vs 100 | 1 of 1 | 106 s |
+| Open field, your soldiers carry the arms of their people | 25 vs 25 | 2 of 3 | 106 s |
+| Open field, your soldiers carry the arms of their people | 50 vs 50 | 2 of 2 | 186 s |
+| Banner in enemy hands | 24 vs 23 | 4 of 4 | 36 s |
+| Your banner | 24 vs 23 | 0 of 3 | 63 s |
+| Your banner | 25 vs 25 | 0 of 4 | 66 s |
+| Your banner | 25 vs 19 | 3 of 3 | 83 s |
+| Siege | 21 vs 16 | 4 of 4 | 74 s |
+| Siege | 96 vs 64 | 1 of 1 | 92 s |
+| Keep defence | 19 vs 17 | 2 of 3 | 83 s |
+| Keep defence | 82 vs 96 | 0 of 1 | 103 s |
+
+The results match those before the changes, within what so few battles can show. A step of the rules took 3.3 ms on average with 200 people, and 6.9 ms in the slowest twentieth.
+
+Twenty simulated wars of 300 days with 18 lords and 24 settlements, by a vassal of Tide who does not fight: about 67 settlements changed hands in each, with 350 battles, 82 sieges (32 of them successful) and 8 revolts. The houses ended with 10 (Tide), 7 (Thorn) and 7 (Ash) settlements on average. In four wars a house was down to one settlement at some point, and none was eliminated.
+
+**Battles since gaps A to G of the third review.** The older tables below come from smaller fields and faster fights, so do not compare new results with them. All results are from 24 December, with the captain idle and healed every step, and slightly different armies or ground each time:
 
 | Battle | Your side vs enemy | Won | Average length |
 | --- | --- | --- | --- |
@@ -201,6 +224,16 @@ Use Unity 6000.3.2f1. Open **Window → General → Test Runner → PlayMode** a
 | ArsenalPreviews | Optional graphics test. All weapons, the Arms page, the captain's new movements, first person, orders and a camp. |
 | CampaignFilm | Optional. Records a 40 second film, `Logs/Previews/campaign-battle.mp4`, of an ambush on the campaign map and the battle that follows. Needs `-battlePreviews`. |
 | SiegeProbe | Optional balance report. Pass `-siegeProbe`, with or without `-second`, and look for `##` lines in the log. |
+| RidersChargeThroughAndTurn | Riders go through the enemy, turn and come back, and rarely stand still among them. |
+| HorseArchersKeepTheirDistance | Riders with bows shoot from the saddle and stay out of reach. |
+| ShieldsGoUpUnderArrows | Enemy foot under fire raises shields, and its commander orders a shieldwall. |
+| CaptainsTrainAndLeadTheirDivisions | A companion trains and heads a division, leads it alone when told to, and is missed when they fall. |
+| SoldiersFightAsTheirOwnPeople | Recruits from Ash carry the arms of Ash in the company's color. |
+| PracticeBoutsAndManhuntsArePlayed | A bout pays and is recorded. An arrest is made with at most three soldiers. |
+| CompanyTests | Finding, hiring, offices, opinions and leaving of twelve companions; the peoples in the company; conquest and revolt; mercenary companies; three claimants from plea to throne; books; the record; the larger map, and saves from the smaller one. |
+| CompanyWordsTests | Everything the new people say, and every message it leads to, is translated. |
+| TheCompanyPagesCanBeShownInAnotherLanguage | The new pages have a translation for every phrase. |
+| CompanyPreviews | Optional graphics test. The new pages, captains in front of their divisions, and the practice yard. |
 | PreviewFrontier | Optional graphics test. Captures the open map, help, stories, lords, new town and village menus, weapon practice, promotion trees, field equipment, spell requirements, directed charges and a battle without its captain. |
 | Preview | Optional graphics test. Captures the menus, campaign, conversation, settlements, maps, weather, close combat, siege, Chinese text, the largest text size and lower quality. Restores the previous quality tier. |
 
@@ -255,4 +288,10 @@ $run.ExitCode
 35. Fight 100 against 100 in the open. Note whether the walk to the enemy feels too long, whether half a minute without orders is enough to lose, and whether the game stays smooth.
 36. Ride to a battle between two lords and take a side. Break a siege from outside. As marshal, call the lords, send them to a keep and storm it together.
 37. Raise your own banner and give a companion land. Note whether the new lord is useful.
-38. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+38. Watch riders charge through and come back, and fight horse archers. Note whether both are fun to fight and not too strong.
+39. Let companions lead divisions, and hand over one division while you command the rest.
+40. Take a foreign town and plunder it, then hold it. Note whether revolts feel fair and easy to understand.
+41. Hire a mercenary company, and take up a claimant's cause to the end.
+42. Travel with companions who quarrel. Note whether their moods change too fast or too slowly.
+43. Cross the larger map from Gullhaven to Blackmere. Note whether the way feels too long.
+44. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.

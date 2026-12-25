@@ -19,15 +19,19 @@ namespace Briarwatch
     // Wars and economies still advance once a day. See Marches.Advance.
     public sealed partial class Marches
     {
-        public const int Sites=15;
-        public const float Wide=620, High=460, Touch=17;
+        public const int Sites=24;
+        // The edges of the map, and how close two parties have to come to meet.
+        public const float West=-620, East=960, South=-700, North=700, Touch=17;
         public static readonly Vector2[] Map={
             new(-496,265),new(-458,-92),new(-449,-400),new(-50,-315),new(97,38),new(374,-400),
             new(-84,370),new(487,296),new(540,-61),new(-262,130),new(-262,-236),new(196,-196),
-            new(-108,-62),new(292,176),new(190,362)
+            new(-108,-62),new(292,176),new(190,362),
+            // The outer country: three settlements for each house.
+            new(-330,590),new(-330,-620),new(-110,-590),new(150,-620),new(800,-380),new(540,-620),new(470,600),new(850,200),new(70,590)
         };
         public static readonly int[,] Roads={{0,1},{0,9},{0,6},{1,9},{1,10},{1,2},{2,10},{2,3},{10,3},{10,12},{9,12},{9,6},{12,3},{12,4},
-            {3,11},{4,11},{11,5},{3,5},{5,8},{4,8},{11,8},{4,13},{13,8},{13,7},{13,14},{14,6},{14,7},{6,4},{7,8}};
+            {3,11},{4,11},{11,5},{3,5},{5,8},{4,8},{11,8},{4,13},{13,8},{13,7},{13,14},{14,6},{14,7},{6,4},{7,8},
+            {0,15},{15,6},{15,23},{23,6},{23,14},{23,21},{21,14},{21,7},{7,22},{22,8},{8,19},{22,19},{19,5},{19,20},{20,5},{20,18},{18,5},{18,3},{18,17},{17,3},{17,16},{16,2},{16,10}};
 
         // Position in open country. In a settlement the company stands where the settlement is, and
         // afield it uses the nearest one for weather, news and work.
@@ -51,9 +55,12 @@ namespace Briarwatch
         static readonly (Land land,float x,float y,float w,float h)[] country={
             (Land.Wood,-200,425,130,60),(Land.Wood,-350,25,90,66),(Land.Wood,262,-92,96,58),(Land.Wood,352,392,80,60),(Land.Wood,-330,-345,84,54),(Land.Wood,60,205,60,60),
             (Land.Hill,585,20,92,170),(Land.Hill,330,-315,140,66),(Land.Hill,70,-232,66,52),(Land.Hill,-505,-300,80,110),(Land.Hill,395,82,66,54),(Land.Hill,-320,320,72,52),
+            (Land.Wood,-130,520,96,44),(Land.Wood,320,505,110,52),(Land.Wood,690,430,96,72),(Land.Wood,690,-220,110,74),(Land.Wood,-215,-545,76,52),(Land.Wood,390,-540,84,46),
+            (Land.Hill,880,20,86,120),(Land.Hill,670,-505,96,58),(Land.Hill,-440,470,66,58),(Land.Hill,720,90,74,66),(Land.Hill,640,650,110,46),(Land.Hill,-470,-560,64,60),
+            (Land.Marsh,20,-520,74,46),(Land.Marsh,860,-560,100,70),(Land.Marsh,660,-60,62,46),(Land.Marsh,-200,650,84,40),
             (Land.Marsh,-140,-400,100,56),(Land.Marsh,-392,200,66,44),(Land.Marsh,-20,-120,50,54)
         };
-        static readonly Vector2[] river={new(-6,470),new(-16,330),new(22,215),new(26,96),new(6,-20),new(-34,-150),new(-44,-300),new(-76,-470)};
+        static readonly Vector2[] river={new(-64,710),new(-30,590),new(-6,470),new(-16,330),new(22,215),new(26,96),new(6,-20),new(-34,-150),new(-44,-300),new(-76,-470),new(-20,-600),new(30,-710)};
 
         static float Off(Vector2 p,Vector2 a,Vector2 b)
         {
@@ -70,7 +77,7 @@ namespace Briarwatch
         {
             if(FromRoad(p)<9) return Land.Road;
             float rough=Mathf.PerlinNoise(p.x*.018f+40,p.y*.018f+40);
-            if(p.x<-586+rough*42 || p.y<-High || p.y>High || p.x>Wide) return Land.Deep;
+            if(p.x<-586+rough*42 || p.y<South || p.y>North || p.x>East) return Land.Deep;
             if(new Vector2((p.x-30)/56,(p.y-88)/34).magnitude<.8f+rough*.4f) return Land.Deep;
             for(int i=1;i<river.Length;i++) if(Off(p,river[i-1],river[i])<5+rough*6) return Land.Water;
             foreach(var c in country) if(new Vector2((p.x-c.x)/c.w,(p.y-c.y)/c.h).magnitude<.72f+rough*.56f) return c.land;
@@ -85,10 +92,10 @@ namespace Briarwatch
             get
             {
                 float men=Size;
-                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(scout?.05f:0))*(Load>Wagons*3/4?.88f:1)*(Perked(Perk.Pathfinder)?1.06f:1);
+                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(scout?.05f:0)+.015f*Helps(Office.Scout))*(Load>Wagons*3/4?.88f:1)*(Perked(Perk.Pathfinder)?1.06f:1);
             }
         }
-        public float Sight=>120+(scout?30:0)+craft[3]*14+(Perked(Perk.FarSight)?30:0);
+        public float Sight=>120+(scout?30:0)+8*Helps(Office.Scout)+craft[3]*14+(Perked(Perk.FarSight)?30:0);
         public bool Sees(Vector2 p)=>(p-Spot).sqrMagnitude<=Sight*Sight;
 
         // Days that a march along a straight line takes.
@@ -165,7 +172,7 @@ namespace Briarwatch
         }
         public void MarchTo(Vector2 point)
         {
-            point=new(Mathf.Clamp(point.x,-Wide+50,Wide-10),Mathf.Clamp(point.y,-High+10,High-10));
+            point=new(Mathf.Clamp(point.x,West+50,East-10),Mathf.Clamp(point.y,South+10,North-10));
             if(LandAt(point)==Land.Deep){message="Only boats go there.";return;}
             if(Leave(point)) message="Marching across country.";
         }
@@ -253,6 +260,7 @@ namespace Briarwatch
             bool there=route.Count==0;
             // Arriving comes before the night, so that a day that ends at the gate ends inside it.
             if(there && site>=0) Enter(site);
+            Spy();
             Pass(hours);
             if(!there || Barred) return;
             if(mark>=0 && afield){greet=MarkBase+mark;message=Marks[mark].name+".";}
@@ -396,7 +404,8 @@ namespace Briarwatch
         // Known positions fade after ten days.
         public bool Known(int lord)=>lords[lord].held==0 && lords[lord].seen>0 && day-lords[lord].seen<=10;
 
-        static readonly Vector2[] dens={new(-350,25),new(262,-92),new(70,-232),new(352,392),new(-200,425),new(-505,-300),new(395,82)};
+        static readonly Vector2[] dens={new(-350,25),new(262,-92),new(70,-232),new(352,392),new(-200,425),new(-505,-300),new(395,82),
+            new(-130,520),new(320,505),new(690,-220),new(880,20),new(-440,470),new(670,-505)};
         // Once a day: new bands leave the woods and hills, and marching armies clear others away.
         void Stir()
         {
@@ -411,7 +420,7 @@ namespace Briarwatch
                         break;
                     }
             }
-            for(int k=0;k<2 && bands.Count<Mathf.Min(10,5+day/25);k++) Gather(k);
+            for(int k=0;k<2 && bands.Count<Mathf.Min(18,9+day/20);k++) Gather(k);
         }
         void Gather(int salt)
         {
@@ -429,18 +438,27 @@ namespace Briarwatch
             return true;
         }
 
-        // Campaigns saved on the old map of nine settlements gain the new ones, and everyone gets a place on the map.
+        // Campaigns saved on an older, smaller map gain the new settlements and their lords, and everyone gets a place on the map.
         public bool Grow()
         {
             var fresh=new Marches();
             Widen(ref glut);Widen(ref quotes);Widen(ref stores);
-            void Extend<T>(ref T[] a,T[] start){if(a==null || a.Length!=9 && a.Length!=9*Goods) return;int n=a.Length;Array.Resize(ref a,start.Length);Array.Copy(start,n,a,n,start.Length-n);}
+            void Extend<T>(ref T[] a,T[] start){if(a==null || a.Length is not (9 or 15) && a.Length!=9*Goods && a.Length!=15*Goods) return;int n=a.Length;Array.Resize(ref a,start.Length);Array.Copy(start,n,a,n,start.Length-n);}
             Extend(ref places,fresh.places);Extend(ref standing,fresh.standing);Extend(ref fief,fresh.fief);Extend(ref grant,fresh.grant);
             Extend(ref governor,fresh.governor);Extend(ref works,fresh.works);Extend(ref rising,fresh.rising);Extend(ref ready,fresh.ready);
             Extend(ref shops,fresh.shops);Extend(ref glut,fresh.glut);
             Extend(ref marketDays,fresh.marketDays);Extend(ref quotes,fresh.quotes);Extend(ref supplied,fresh.supplied);
             Extend(ref stores,fresh.stores);Extend(ref posted,fresh.posted);Extend(ref burned,fresh.burned);Extend(ref processGoods,fresh.processGoods);
+            Extend(ref swords,fresh.swords);
             QuoteNew();
+            if(lords!=null && lords.Length<fresh.lords.Length+4 && Array.TrueForAll(lords,l=>l!=null))
+                for(int i=9;i<fresh.lords.Length;i++)
+                {
+                    var l=fresh.lords[i];
+                    if(Array.Exists(lords,o=>o.name==l.name)) continue;
+                    l.At=Map[l.at];l.men=Mathf.Min(Banner(day),l.men+day/10);
+                    Array.Resize(ref lords,lords.Length+1);lords[^1]=l;
+                }
             return places.Length==Sites;
         }
         bool Charted()
@@ -460,7 +478,7 @@ namespace Briarwatch
         {
             foreach(var l in lords) l.At=Map[l.at];
             bands.Clear();
-            for(int k=0;k<5;k++) Gather(k);
+            for(int k=0;k<9;k++) Gather(k);
         }
     }
 }

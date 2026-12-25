@@ -16,6 +16,7 @@ namespace Briarwatch
                 // A charge has no ranks to turn, so it stops where it is.
                 if(o.Order is Order.Charge or Order.Retreat){o.Order=Order.Hold;o.Point=Field.Clamp(Whereabouts(o));}
                 o.Priority=Group.All;
+                o.Led=false;
                 o.Forward=forward;
                 o.Watch=true;
             }
@@ -55,6 +56,7 @@ namespace Briarwatch
             if(Delegated){TakeBack();Announce("You have the command");return;}
             if(Count(Company.Guard)<2){Announce("Nobody is left to lead");return;}
             Delegated=true;
+            foreach(var o in troopOrders) o.Led=false;
             adviceTimer=adviceTime=0;
             Advise(Stance.Press);
             var who=Lieutenant;
@@ -113,10 +115,11 @@ namespace Briarwatch
                 }
             }
             else if(Advice!=Stance.Press) Advise(Stance.Press);
-            foreach(var o in troopOrders)
+            for(int g=0;g<troopOrders.Length;g++)
             {
+                var o=troopOrders[g];
                 o.Order=Advice==Stance.Press?Order.Charge:Order.Hold;
-                o.Shape=Advice==Stance.Regroup?Rank.Square:Rank.Line;
+                o.Shape=Array(Company.Guard,Kind((Group)g),Advice);
                 // In a camp everybody already has a place behind the stakes.
                 if(Plan.camp && Advice==Stance.Hold) continue;
                 o.Forward=ahead;

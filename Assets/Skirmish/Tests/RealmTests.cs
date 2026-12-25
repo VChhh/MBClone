@@ -85,7 +85,7 @@ namespace Briarwatch.Tests
             game.Depart(Operation.Patrol);
             Assert.AreEqual(1,game.Units.Count(u=>u.Champion>=0),"A resting companion stays behind");
             var ally=game.Units.First(u=>u.Champion==id);
-            Assert.AreEqual(Notables.Name(Notables.Companion+id),ally.Title);
+            Assert.AreEqual(Notables.Pal(id),ally.Title);
             game.Damage(game.Units.Last(),ally,9999);
             int size=w.Size;
             Finish();
@@ -234,7 +234,8 @@ namespace Briarwatch.Tests
                 Rest(w,2);
                 if(i%10==9) Debug.Log($"## day {w.day} Tide {w.places.Count(p=>p.owner==House.Tide)} Thorn {w.places.Count(p=>p.owner==House.Thorn)} Ash {w.places.Count(p=>p.owner==House.Ash)}");
                 for(int s=0;s<Marches.Sites;s++) if(owners[s]!=w.places[s].owner){changes++;owners[s]=w.places[s].owner;}
-                most=Mathf.Max(most,w.lords.Max(l=>l.men));
+                // Men beyond what a lord may keep: only a hired company, and the odd recruit from a burned village.
+                most=Mathf.Max(most,w.lords.Select((l,n)=>l.men-Marches.Banner(w.day)-w.companies.Where(c=>c.hired==n+2).Sum(c=>c.men.Total)).Max());
                 captured|=w.lords.Any(l=>l.held>0);
                 for(int s=0;s<Marches.Sites;s++) taken|=w.places[s].owner!=Marches.Origin(s);
                 foreach(int c in new[]{0,4,7}) Assert.AreEqual(Marches.Origin(c),w.places[c].owner,"Capitals never fall by themselves");
@@ -243,7 +244,7 @@ namespace Briarwatch.Tests
             Debug.Log("## changes "+changes+" owners "+string.Join(" ",w.places.Select(p=>p.owner+":"+p.troops))+" men "+string.Join(" ",w.lords.Select(l=>l.men)));
             Assert.IsTrue(captured,"Lords defeat each other");
             Assert.IsTrue(taken,"Land changes hands");
-            Assert.Less(most,60);
+            Assert.LessOrEqual(most,4);
             Assert.IsNotEmpty(w.news);
             Assert.LessOrEqual(w.news.Count,8);
         }
@@ -406,15 +407,15 @@ namespace Briarwatch.Tests
         public static void Act(Marches w,System.Random rng)
         {
             int n=rng.Next(4);
-            switch(rng.Next(36))
+            switch(rng.Next(40))
             {
                 case 0: case 1: w.Travel(rng.Next(Marches.Sites)); break;
                 case 2:
                     // Open country: march for a while, chase someone, look into a place or let time pass.
-                    if(n==0) w.MarchTo(new Vector2(rng.Next(-600,600),rng.Next(-440,440)));
+                    if(n==0) w.MarchTo(new Vector2(rng.Next(-600,940),rng.Next(-680,680)));
                     else if(n==1) w.Seek(rng.Next(8));
                     else if(n==2 && w.bands.Count>0) w.Hunt(rng.Next(w.bands.Count));
-                    else w.Pursue(rng.Next(9));
+                    else w.Pursue(rng.Next(w.lords.Length));
                     for(int k=rng.Next(4,60);k>0;k--) w.March(1);
                     if(w.greet>=0)
                     {
@@ -447,7 +448,7 @@ namespace Briarwatch.Tests
                 case 11: w.BuyHorse(rng.Next(3));w.Reforge(n);w.Train(rng.Next(8)); break;
                 case 12: w.Diplomacy((House)rng.Next(4));if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);if(rng.Next(2)==0){if(n==0) w.Vow(w.Site.owner);if(n==1) w.Vow(House.Free);} break;
                 case 13: w.Drink();w.Mercenary();w.Rumor();w.Govern();w.Fortify(); break;
-                case 14: w.Build(rng.Next(Marches.Sites),(Works)(1<<n));w.Appoint(rng.Next(Marches.Sites));w.Grant(rng.Next(Marches.Sites),rng.Next(9));w.Decree();w.Host();w.Attend(); break;
+                case 14: w.Build(rng.Next(Marches.Sites),(Works)(1<<n));w.Appoint(rng.Next(Marches.Sites));w.Grant(rng.Next(Marches.Sites),rng.Next(w.lords.Length));w.Decree();w.Host();w.Attend(); break;
                 case 15: w.OpenShop((Shop)rng.Next(4));w.Outfit();w.Enlist();w.Trade(rng.Next(Marches.Goods),n<2); break;
                 case 16: if(!w.Besieging) w.Encamp(); else if(n==0) w.Demand(); else if(n==1) w.Decamp(); else w.Make(n==2?Engines.Ram:Engines.Mangonel); break;
                 case 17: w.LetGo();if(w.ambush>0 && n>1) w.Send(Operation.Ambush);if(n==0) w.Abandon(); else w.Pacify();if(w.ambush>0) w.Abandon();if(w.sortie) w.Decamp(); break;
@@ -459,9 +460,28 @@ namespace Briarwatch.Tests
                 case 34:
                     var ask=(Motion)rng.Next(8);
                     w.Propose(ask,rng.Next(ask==Motion.Land?Marches.Sites:4),rng.Next(10)-1);
-                    if(n<3) w.Sway(rng.Next(9));
+                    if(n<3) w.Sway(rng.Next(w.lords.Length));
                     w.Side(n==1);
                     if(n==0) w.Vote(rng.Next(2)==0); else if(n==1) w.Vote(); else if(n==2) w.Withdraw();
+                    break;
+                case 36:
+                    // What a conqueror does, on the day itself and later.
+                    if(n==0) w.Spare(); else if(n==1) w.Plunder(); else if(n==2) w.Ruin();
+                    if(rng.Next(2)==0) w.Feed(); else w.Punish();
+                    break;
+                case 37:
+                    w.Companion(rng.Next(Marches.Friends));w.Entitle(rng.Next(Marches.Friends));w.Promote(w.formation[n]);break;
+                case 38:
+                    // Anyone at hand: companions, mercenaries and claimants too. Some questions are asked twice.
+                    var near=w.PeopleHere().Concat(w.Followers()).Concat(Enumerable.Range(0,Marches.Friends).Where(w.Has).Select(Notables.Friend)).ToArray();
+                    if(near.Length==0) break;
+                    int person=near[rng.Next(near.Length)],say=rng.Next(4);
+                    for(int k=0;k<2;k++){var talk=w.Converse(person).Replies;if(say<talk.Count) talk[say].act();}
+                    break;
+                case 39:
+                    w.renown+=n*5;
+                    int book=rng.Next(Marches.Books.Length);
+                    w.BuyBook(book);w.Open(book);w.sparring=rng.Next(3);
                     break;
                 case 35: w.SendGift((House)rng.Next(4));if(w.call>=0) w.Answer(n<2);w.regard[rng.Next(3)]+=n*9;break;
                 case 23:
@@ -494,7 +514,7 @@ namespace Briarwatch.Tests
                     else {w.Part();if(rng.Next(4)==0) w.Part();}
                     break;
                 case 27:
-                    int pal=rng.Next(4);
+                    int pal=rng.Next(Marches.Friends);
                     w.Station(n,rng.Next(3),rng.Next(-5,6));
                     if(rng.Next(2)==0) w.Entrust(pal);
                     w.Assign(pal,n,rng.Next(3),rng.Next(-5,6));w.Direct(pal,(Duty)rng.Next(3),rng.Next(Marches.Sites));
@@ -502,7 +522,7 @@ namespace Briarwatch.Tests
                     w.Route(rng.Next(2),n<2);w.Escort(rng.Next(2));if(rng.Next(6)==0) w.Disband(0);
                     break;
                 default:
-                    var who=w.PeopleHere().Concat(Enumerable.Range(0,4).Where(w.Has).Select(i=>Notables.Companion+i)).ToArray();
+                    var who=w.PeopleHere().Concat(Enumerable.Range(0,4).Where(w.Has).Select(i=>Notables.Friend(i))).ToArray();
                     if(who.Length==0) break;
                     var replies=w.Converse(who[rng.Next(who.Length)]).Replies;
                     if(replies.Count>0) replies[rng.Next(replies.Count)].act();
@@ -580,11 +600,11 @@ namespace Briarwatch.Tests
                 var w=Chronicle.Read(file);
                 Assert.AreEqual(777,w.crowns);
                 Assert.AreEqual(House.Tide,w.side);
-                Assert.AreEqual(9,w.lords.Length);
+                Assert.AreEqual(18,w.lords.Length);
                 Assert.AreEqual(-1,w.foe);
                 Assert.AreEqual(Grade.Plain,w.gear.weaponGrade);
                 Assert.AreEqual(9,w.troops.Recruits(0));
-                Assert.AreEqual(4,w.heroes.Length);
+                Assert.AreEqual(Marches.Friends,w.heroes.Length);
                 w.pack.Add(new Item(2,3,Grade.Master));w.lords[4].at=7;w.troops.veterans[0]=3;
                 Chronicle.Save(file,w);
                 w=Chronicle.Read(file);

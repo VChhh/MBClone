@@ -49,7 +49,7 @@ namespace Briarwatch.Tests
             int Count(House house,Role role,int tier,System.Func<Loadout,bool> has)=>Enumerable.Range(0,12).Count(i=>has(Dress(role,house,tier,i)));
             Assert.AreEqual(6,Count(House.Tide,Role.Archer,1,g=>g.ranged==Launcher.Crossbow));
             Assert.AreEqual(4,Count(House.Thorn,Role.Archer,0,g=>g.ranged==Launcher.Javelin));
-            Assert.AreEqual(6,Count(House.Thorn,Role.Cavalry,1,g=>g.field.Count(Carry.Launcher)>0));
+            Assert.AreEqual(9,Count(House.Thorn,Role.Cavalry,1,g=>g.field.Count(Carry.Launcher)>0));
             Assert.AreEqual(0,Count(House.Tide,Role.Cavalry,2,g=>g.field.Count(Carry.Launcher)>0));
             Assert.AreEqual(4,Count(House.Ash,Role.Infantry,0,g=>g.weapon==Weapon.Maul));
             Assert.AreEqual(12,Count(House.Ash,Role.Mage,1,g=>g.field.opening==Art.Starbolt));
@@ -501,7 +501,7 @@ namespace Briarwatch.Tests
             w.Rest();
             Assert.Less(w.morale,46);
             foreach(int item in new[]{6,7,8})
-                Assert.AreEqual(2,Enumerable.Range(0,Marches.Sites).Count(i=>Marches.Exports(i,w.places[i].type,item)));
+                Assert.AreEqual(3,Enumerable.Range(0,Marches.Sites).Count(i=>Marches.Exports(i,w.places[i].type,item)));
         }
 
         [Test]
@@ -623,16 +623,18 @@ namespace Briarwatch.Tests
             Assert.AreEqual(0,w.wager,"A bet must be covered");
             w.Bet();
             Assert.AreEqual(4,w.Payout);
+            int due=w.Income-w.Wages;
             w.Finish(Operation.Bout,true,3,0,new Roster(0,0));
-            Assert.AreEqual(60+75+75,w.crowns+w.Wages-w.Income);
+            Assert.AreEqual(60+75+75+due,w.crowns);
             Assert.AreEqual(0,w.wager);
             StringAssert.Contains("Your bet paid 100",w.message);
             Assert.AreEqual(Grade.Master,w.pack.Single().grade);
 
             var loser=new Marches{day=1,crowns=60};
             loser.Bet();
+            due=loser.Income-loser.Wages;
             loser.Finish(Operation.Bout,false,1,0,new Roster(0,0));
-            Assert.AreEqual(60,loser.crowns+loser.Wages-loser.Income);
+            Assert.AreEqual(60+due,loser.crowns);
             StringAssert.Contains("is lost",loser.message);
             Assert.AreEqual(4,new Marches{renown=29}.Payout);
             Assert.AreEqual(2,new Marches{renown=80}.Payout);

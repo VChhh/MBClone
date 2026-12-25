@@ -99,7 +99,7 @@ namespace Briarwatch.Tests
             Press("Companions");
             yield return Shot("companions");
             w.Entrust(2);w.crowns=900;
-            Press("Back");Press("Companions");
+            Press("Back");Press("Companions");Press("Bram");
             yield return Shot("companions-party");
             Press("Exchange");
             yield return Shot("exchange");

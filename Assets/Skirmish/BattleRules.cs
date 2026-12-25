@@ -30,7 +30,7 @@ namespace Briarwatch
             Goal.Hold when InHall => $"Last stand in the great hall   {Count(Company.Raider)+Waiting(Company.Raider)} left",
             Goal.Siege => Field.Closed ? $"Break the gate   {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   or the old wall   {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"Secure the keep   {Progress:0} / 10",
             Goal.Hold => Field.Closed ? $"Hold the keep   Gate {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   Old wall {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"They are inside   Breach {Progress:0} / 12",
-            Goal.Duel => Plan.arena ? $"Tournament   Round {Wave} / {Plan.waves+1}" : "Defeat the challenger", _ => reserves>0 ? $"Break their ranks   Wave {Wave} / {Plan.waves+1}" : "Defeat the raiders and survive"
+            Goal.Duel => Plan.arena ? Plan.waves==0?"Practice bout":$"Tournament   Round {Wave} / {Plan.waves+1}" : "Defeat the challenger", _ => reserves>0 ? $"Break their ranks   Wave {Wave} / {Plan.waves+1}" : "Defeat the raiders and survive"
         };
 
         public void Announce(string text)
@@ -273,6 +273,7 @@ namespace Briarwatch
             if(target.Perched) amount=Mathf.CeilToInt(amount*.3f);
             // Shooting down from the wall adds force.
             else if(attacker.Perched && kind==Wound.Pierce) amount=Mathf.RoundToInt(amount*1.6f);
+            if(distant) Alarm(target);
             int shield=target.Shield;
             int taken=target.Hit(amount,attacker.Position,kind,zone,incoming,trait);
             if((trait&Trait.Splits)!=0 || attacker.Gear.Has(Perk.ShieldBreaker)) target.Shield=Mathf.Max(0,target.Shield*2-shield);
@@ -328,14 +329,18 @@ namespace Briarwatch
             if(!rider.Mounted) return;
             rider.Ride.Follow(rider,dt);
             if(rider.Speed>2.5f && rider.Ride.Strode) cues.Play("Hoof",rider.Position,.45f);
-            if(rider.Speed<6 || rider.CollisionDelay>0) return;
+            if(rider.CollisionDelay>0 || rider.Speed<(rider.LanceDelay>0?4.5f:6)) return;
             foreach(var victim in units)
             {
                 if(victim.Team==rider.Team || !victim.Present) continue;
                 var d=victim.Position-rider.Position;
-                bool lance=rider.Couched;
+                bool lance=rider.Couched && rider.LanceDelay<=0;
                 if(d.sqrMagnitude>(lance?10:2.8f) || Vector3.Dot(d.normalized,rider.transform.forward)<.68f) continue;
-                rider.CollisionDelay=1;
+                // The first enemy takes the full weight. Those behind him are run down at less speed.
+                bool first=rider.LanceDelay<=0;
+                rider.CollisionDelay=.16f;
+                rider.LanceDelay=LanceRest;
+                if(rider.Brain!=null) rider.Brain.Struck=true;
                 if(victim.Braced && Vector3.Dot(victim.transform.forward,-d.normalized)>.35f)
                 {
                     Damage(victim,rider,Worn(victim,rider,65),Wound.Pierce,Zone.Mount);
@@ -344,8 +349,10 @@ namespace Briarwatch
                 }
                 else
                 {
-                    Damage(rider,victim,Worn(rider,victim,rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:2)),lance?Wound.Pierce:Wound.Blunt,track:lance?Weaponry.Of(rider.Gear.weapon).track:-1);
+                    if(rider==Player) rideSpeed*=Shoved; else rider.Slow(Shoved);
+                    Damage(rider,victim,Worn(rider,victim,rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:first?2:1)),lance?Wound.Pierce:Wound.Blunt,track:lance?Weaponry.Of(rider.Gear.weapon).track:-1);
                     victim.Stun(.62f,true);
+                    victim.Push(Vector3.Cross(Vector3.up,rider.transform.forward)*(Vector3.Dot(d,rider.transform.right)<0?-1:1));
                 }
                 break;
             }

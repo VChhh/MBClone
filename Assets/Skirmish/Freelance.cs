@@ -76,7 +76,7 @@ namespace Briarwatch
         // Taking a neutral lord's purse. Every house talks about it, but only one sends soldiers.
         void Waylay(int lord)
         {
-            bounty[(int)lords[lord].house]+=100;lords[lord].favor-=25;
+            bounty[(int)lords[lord].house]+=100;lords[lord].favor-=25;Feel(Act.Crime,8);
             foe=lord;cornered=true;
             message=lords[lord].name+" draws a sword. House "+lords[lord].house+" will want you for this.";
         }

@@ -28,7 +28,7 @@ namespace Briarwatch
             5=>Enumerable.Range(0,Weaponry.Melee+Weaponry.Ranged).Select(ArmName).ToArray(),
             6=>Enumerable.Range(0,Arts.Count).Select(i=>((Art)i).ToString()).ToArray(),
             7=>Enumerable.Range(0,13).Select(i=>i<4?(Mail)i+" armor":Item.Pieces[(i-4)/3,(i-4)%3]).ToArray(),
-            _=>Enumerable.Range(0,4).Select(i=>Notables.Name(Notables.Companion+i)).ToArray()
+            _=>Enumerable.Range(0,Marches.Friends).Select(Notables.Pal).ToArray()
         };
         static string ArmName(int i)=>i<Weaponry.Melee?((Weapon)i).ToString():((Launcher)(i-Weaponry.Melee)).ToString();
         static string Holder(House h)=>h==House.Free?"Independent":"House "+h;
@@ -49,6 +49,7 @@ namespace Briarwatch
                     Add("Speak to",Notables.Name(Notables.Of(n))+Bar3+Notables.Title(Notables.Of(n)));
                     Add("Roads to",string.Join(Bar3,Enumerable.Range(0,Marches.Sites).Where(i=>Marches.Linked(n,i)).Select(i=>w.places[i].name)));
                     Add("Standing",w.standing[n].ToString());
+                    Add("People",Marches.PeopleName(Marches.Origin(n))+Bar3+Marches.MoodOf(w.loyal[n]));
                     Add("Walls",p.type==SiteType.Village?"None":p.type==SiteType.Keep || w.Built(n,Works.Walls)?"Strong walls and a ballista":"Walls and a gate");
                     break;
                 case 1:
@@ -103,10 +104,14 @@ namespace Briarwatch
                     break;
                 case 7: Protection(n,Add);break;
                 default:
-                    int who=Notables.Companion+n;
+                    int who=Notables.Friend(n);
                     Add("Work",Notables.Title(who));
-                    Add("Found in",w.places[Notables.Home(who)].name);
-                    Add("Help",n switch {0=>"Saves one casualty in every battle.",1=>"Faster marches, longer sight, better aim and riding.",2=>"One more training point for each victory.",_=>"Stronger spells for the captain."});
+                    Add("Found in",w.VassalOf(n)>=0?"Your vassal":w.Has(n)?"":w.places[w.Lodging(n)].name);
+                    Add("Craft",Marches.Fellows[n].Craft+Bar3+Marches.OfficeUse(Marches.Fellows[n].Craft));
+                    if(n<4)
+                        Add("Help",n switch {0=>"Saves one casualty in every battle.",1=>"Faster marches, longer sight, better aim and riding.",2=>"One more training point for each victory.",_=>"Stronger spells for the captain."});
+                    Add("Likes",Marches.ActName(Marches.Fellows[n].Likes));
+                    Add("Cannot stand",Marches.ActName(Marches.Fellows[n].Hates));
                     Add("Now",w.Has(n)?$"With the company{Bar3}Level {w.heroes[n].level}":"Not with you");
                     break;
             }
@@ -190,12 +195,13 @@ namespace Briarwatch
             }
             var box=Box(r,Top,140,-346,810,460,"1A3540");
             Write(box,-34,names[entry],24,Accent);
-            float y=-88;
-            foreach(var (label,text) in Entry(chapter,entry))
+            var facts=Entry(chapter,entry);
+            float y=-88,step=Mathf.Min(46,372f/facts.Count);
+            foreach(var (label,text) in facts)
             {
-                Label(box,Top,-280,y,220,44,16,Quiet).text=label;
-                Wrap(box,y,text,17,Cream,540,46).rectTransform.anchoredPosition=new(120,y);
-                y-=46;
+                Label(box,Top,-280,y,220,step-2,16,Quiet).text=label;
+                Wrap(box,y,text,17,Cream,540,step).rectTransform.anchoredPosition=new(120,y);
+                y-=step;
             }
             Slim(Button(r,"Back",Top,140,-618,300,()=>HelpPage(0),true),48);
         }

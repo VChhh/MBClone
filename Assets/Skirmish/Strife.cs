@@ -187,7 +187,7 @@ namespace Briarwatch
                 // The player's presence turns an assault into an encounter instead.
                 if(s==here && !afield && Ally(place.owner)) continue;
                 if(Ravage(s,attacker,force)) continue;
-                bool barred=attacker==side && place.type==SiteType.Keep;
+                bool barred=attacker==side && Great(s);
                 if(siege==null)
                 {
                     // Nobody camps before walls that hold as many men as they brought.
@@ -203,7 +203,7 @@ namespace Briarwatch
                 {
                     siege.works++;
                     Wear(s,1+force/40);
-                    // Friendly lords leave the storming of keeps to the player, so the campaign cannot finish by itself.
+                    // Friendly lords leave the storming of the three old keeps to the player, so the campaign cannot finish by itself.
                     if(barred && siege.works==SiegeDays(place.type)) Tell($"Your lords are ready to storm {place.name}. They wait for you.");
                     if(barred || siege.works<SiegeDays(place.type) || force<=Defenders(s)*1.15f+2) continue;
                     strifes.Remove(siege);

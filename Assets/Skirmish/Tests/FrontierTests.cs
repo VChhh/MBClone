@@ -567,7 +567,7 @@ namespace Briarwatch.Tests
                 var w=Quiet();
                 w.healer=w.scout=w.warden=w.sage=true;w.renown=40;
                 w.cargo[4]=2;w.cargo[5]=1;w.cargo[0]=9;
-                int who=Notables.Companion+id,level=w.heroes[id].level;
+                int who=Notables.Friend(id),level=w.heroes[id].level;
                 Reply(w,who,0);
                 Assert.AreEqual(1,w.bond[id]);
                 Assert.IsTrue(w.Calls(id));

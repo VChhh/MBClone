@@ -5,7 +5,7 @@ using static Briarwatch.Models;
 namespace Briarwatch
 {
     public enum Lane { Centre, Left, Right }
-    public enum Officer { None, Protector, Striker, Rider }
+    public enum Officer { None, Protector, Striker, Rider, Marksman, Adept }
     [Serializable]
     public struct RankEquipment
     {
@@ -21,6 +21,8 @@ namespace Briarwatch
         public Group group;
         public Lane lane;
         public Officer captain;
+        // The companion who leads the division, plus one. Only campaigns know companions.
+        public int leader;
         public Rank rank;
         public Order order;
         public Weapon weapon;
@@ -72,8 +74,7 @@ namespace Briarwatch
         {
             var equipment=Equipment(tier);
             return new Loadout {
-                weapon=equipment.weapon,mail=armor,ranged=equipment.missile,field=equipment.field,
-                power=captain==Officer.Striker?2:0,riding=captain==Officer.Rider?3:0
+                weapon=equipment.weapon,mail=armor,ranged=equipment.missile,field=equipment.field
             };
         }
     }
@@ -93,7 +94,7 @@ namespace Briarwatch
             var panel=Page("Placement",Middle,0,0,1180,664);
             void Again()=>Ranks(list,roster,campaign,plain,apply);
             Write(panel,-45,"ORDER OF MARCH",30);
-            Write(panel,-88,campaign?$"Companions can lead {World.Officers} divisions. Troops use standard kit and equipment types you own.":
+            Write(panel,-88,campaign?"A companion can lead each division and train it. Troops use standard kit and equipment types you own.":
                 "Choose a starting sector, shape and order for each division. Select a captain to train that group.",17,Quiet);
             string[] heading={"Division","Sector","Shape","Order","Captain","Melee","Armor","Ranged"};
             for(int c=0;c<8;c++) Label(panel,Top,-493+c*141,-148,132,32,15,Accent).text=heading[c];
@@ -115,18 +116,17 @@ namespace Briarwatch
                 Select(1,group.lane.ToString(),()=>group.lane=Next(group.lane));
                 Select(2,group.rank.ToString(),()=>group.rank=Next(group.rank));
                 Select(3,group.order.ToString(),()=>group.order=(Order)(((int)group.order+1)%3));
-                Select(4,group.captain.ToString(),()=>
+                Select(4,campaign && group.leader>0?Notables.Pal(group.leader-1)+"\n"+group.captain:group.captain.ToString(),()=>
                 {
-                    int leading=0;
-                    foreach(var other in list) if(other!=group && other.captain!=Officer.None) leading++;
-                    group.captain=campaign && leading>=World.Officers?Officer.None:Next(group.captain);
+                    if(campaign) World.Promote(group); else group.captain=Next(group.captain);
                 });
                 Select(5,group.weapon.ToString(),()=>group.weapon=Gear(group.weapon,0));
                 Select(6,group.armor.ToString(),()=>group.armor=Gear(group.armor,2));
                 if(group.group==Group.Bows) Select(7,group.missile.ToString(),()=>group.missile=Gear(group.missile,1));
                 else Label(panel,Top,494,y,132,40,16,Quiet).text=group.group==Group.Mystics?"Spells":"-";
             }
-            Write(panel,-522,"Protector   +15 health      /      Striker   +4 melee damage      /      Rider   +2 mounted speed",16,Quiet);
+            Write(panel,-514,"Protector   +15 health      /      Striker   +4 melee damage      /      Rider   +2 mounted speed",16,Quiet);
+            Write(panel,-542,"Marksman   +3 damage of shots      /      Adept   +6 damage of spells",16,Quiet);
             Button(panel,"Reset ranks",Top,-352,-602,245,()=>{CompanySetup.Standard().CopyTo(list,0);Again();});
             Button(panel,"Use defaults",Top,-58,-602,270,plain);
             Button(panel,"Apply deployment",Top,295,-602,375,apply,true);

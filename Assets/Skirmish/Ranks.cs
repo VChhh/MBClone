@@ -25,9 +25,10 @@ namespace Briarwatch
         // A soldier close to a banner loses less heart when somebody falls.
         float Firmness(Fighter u)
         {
+            float trust=Trust(u);
             foreach(var b in units)
-                if(b.Bearer && b.Present && b.Team==u.Team && b!=u && (b.Position-u.Position).sqrMagnitude<FlagReach*FlagReach) return .6f;
-            return 1;
+                if(b.Bearer && b.Present && b.Team==u.Team && b!=u && (b.Position-u.Position).sqrMagnitude<FlagReach*FlagReach) return .6f*trust;
+            return trust;
         }
 
         void ColorsLost(Fighter bearer)

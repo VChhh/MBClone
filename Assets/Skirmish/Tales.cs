@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Briarwatch
 {
-    public enum Errand { Supply, Bounty, Escort, Lair, Rescue, Letter, Rival, Arms }
+    public enum Errand { Supply, Bounty, Escort, Lair, Rescue, Letter, Rival, Arms, Train, Scout, Fugitive, Debt }
 
     [Serializable]
     public sealed class Contract
@@ -21,7 +21,7 @@ namespace Briarwatch
         public void Add(string text,Action act)=>Replies.Add((text,act));
     }
 
-    // One notable per settlement. The four companions sit between the first nine and the rest.
+    // One notable per settlement. The first four companions sit between the first nine and the rest, and the others come last.
     public static class Notables
     {
         public const int Companion=9;
@@ -31,10 +31,19 @@ namespace Briarwatch
             ("Rowena","Elder of Pinecroft",6),("Adeo","Guildmaster",7),("Ysolde","Keeper of the Star",8),
             ("Sela","Surgeon",1),("Orin","Scout",6),("Bram","Drillmaster",4),("Vey","Seer",7),
             ("Osk","Netmaster",9),("Merrit","Beekeeper",10),("Dunstan","Saddler",11),("Greet","Wellkeeper",12),
-            ("Halla","Lampwright",13),("Edda","Miller",14)
+            ("Halla","Lampwright",13),("Edda","Miller",14),
+            ("Perrin","Shipwright",15),("Agda","Warden of the south",16),("Jory","Saltmaker",17),("Damaris","Cloth merchant",18),
+            ("Volk","Master of hounds",19),("Binna","Cattle drover",20),("Lucan","Glassblower",21),("Thera","Keeper of the pass",22),
+            ("Elsbet","Chandler",23),
+            ("Kestrel","Falconer",0),("Dorrin","Sapper",4),("Maud","Quartermaster",7),("Ansgar","Landless knight",0),
+            ("Linnet","Bonesetter",4),("Cade","Horse thief",7),("Ottoline","Disowned heir",0),("Fenn","Hedge mage",4)
         };
         public static int Of(int site)=>site<Companion?site:site+4;
-        public static bool Joins(int who)=>who is >=Companion and <Companion+4;
+        // Between a companion's number and a place in the list of people.
+        public static int Friend(int companion)=>companion<4?Companion+companion:Marches.Sites+companion;
+        public static int Which(int who)=>who<Marches.Sites+4?who-Companion:who-Marches.Sites;
+        public static bool Joins(int who)=>who is >=Companion and <Companion+4 || who>=Marches.Sites+4 && who<people.Length;
+        public static string Pal(int companion)=>people[Friend(companion)].name;
         public static int Count=>people.Length;
         public static string Name(int i)=>people[i].name;
         public static string Title(int i)=>people[i].title;
@@ -50,8 +59,6 @@ namespace Briarwatch
         public List<Contract> contracts=new();
         [NonSerialized] public bool finale;
 
-        public bool Has(int companion)=>companion switch {0=>healer,1=>scout,2=>warden,_=>sage};
-        public int Officers=>(healer?1:0)+(scout?1:0)+(warden?1:0)+(sage?1:0);
 
         // Troops can use their standard kit and any type of equipment the captain has bought.
         public bool Issued(int slot,int index,int group)
@@ -63,7 +70,7 @@ namespace Briarwatch
 
         void Favor(int site,int amount)=>standing[site]=Mathf.Clamp(standing[site]+amount,-30,60);
 
-        public string StoryGoal=>side!=House.Tide?SagaGoal ?? "Hold all three keeps for "+(side==House.Free?"your own banner.":"House "+side+"."):chapter switch {
+        public string StoryGoal=>cause>0?CauseGoal:side!=House.Tide?SagaGoal ?? "Hold all three keeps for "+(side==House.Free?"your own banner.":"House "+side+"."):chapter switch {
             0=>"Speak with Marshal Ilyse in Saltmere.",
             1=>wins>mark?"Report your victory to Ilyse in Saltmere.":"Win a battle to prove the company.",
             2=>"Hear the elders:"+((heard&1)==0?"  Tam in Clover.":"")+((heard&2)==0?"  Rowena in Pinecroft.":""),
@@ -83,8 +90,10 @@ namespace Briarwatch
             if(!afield)
             {
                 yield return Notables.Of(here);
-                for(int i=Notables.Companion;i<Notables.Companion+4;i++)
-                    if(Notables.Home(i)==here && !Has(i-Notables.Companion)) yield return i;
+                for(int i=0;i<Friends;i++)
+                    if(Lodging(i)==here && Around(i)) yield return Notables.Friend(i);
+                for(int i=0;i<companies.Length;i++) if(companies[i].hired==0 && companies[i].at==here) yield return CompanyBase+i;
+                for(int h=0;h<3;h++) if(Waiting(h) && Exile(h)==here) yield return ClaimBase+h;
             }
             for(int i=0;i<lords.Length;i++) if(Beside(i) && !Enemy(i)) yield return LordBase+i;
         }
@@ -99,9 +108,16 @@ namespace Briarwatch
                 int to=(site+1+i)%places.Length;
                 if(Linked(site,to) && skip--<=0){neighbour=to;break;}
             }
-            var kind=(turn%6) switch {0 or 4=>Errand.Supply,1=>Errand.Bounty,2=>Errand.Escort,3=>Errand.Lair,_=>Errand.Rescue};
+            var kind=(turn%9) switch {0 or 4=>Errand.Supply,1=>Errand.Bounty,2=>Errand.Escort,3=>Errand.Lair,5=>Errand.Rescue,7=>Errand.Fugitive,_=>places[site].type==SiteType.Village?Errand.Train:Errand.Scout};
+            if(kind==Errand.Train) return new Contract{kind=kind,giver=site,target=site,item=0,amount=1,due=day+10,reward=80+level*8};
+            if(kind==Errand.Scout)
+            {
+                int walls=Nearest(site,s=>places[s].type!=SiteType.Village && AtWar(places[site].owner,places[s].owner));
+                if(walls>=0) return new Contract{kind=kind,giver=site,target=walls,item=0,amount=1,due=day+12,reward=75+level*8};
+                kind=Errand.Bounty;
+            }
             // Keeps and towns need weapons as well as goods.
-            if(turn%6==4 && places[site].type!=SiteType.Village)
+            if(turn%9==4 && places[site].type!=SiteType.Village)
             {
                 int arm=turn%4,pieces=2+level/6;
                 return new Contract{kind=Errand.Arms,giver=site,target=site,item=arm,amount=Mathf.Min(4,pieces),due=day+14,reward=Mathf.Min(4,pieces)*(48+arm*8)+level*10};
@@ -110,17 +126,19 @@ namespace Briarwatch
             int item=(site+turn)%Goods, amount=2+level/3;
             return new Contract{
                 kind=kind,giver=site,target=supply?site:neighbour,item=item,amount=amount,due=day+(supply?7:8),
-                reward=supply?amount*(worth[item]+10):kind switch {Errand.Escort=>60,Errand.Lair=>95,Errand.Rescue=>120,_=>85}+level*10
+                reward=supply?amount*(worth[item]+10):kind switch {Errand.Escort=>60,Errand.Lair=>95,Errand.Rescue=>120,Errand.Fugitive=>100,_=>85}+level*10
             };
         }
 
         public Speech Converse(int who)
         {
             if(who>=RoadBase) return Chat(Folk(who-RoadBase));
+            if(who>=ClaimBase) return Plead(who-ClaimBase);
+            if(who>=CompanyBase) return Bargain(companies[who-CompanyBase]);
             if(who>=MarkBase) return Explore(who-MarkBase);
             if(who>=LordBase) return Parley(who-LordBase);
             var s=new Speech();
-            if(Notables.Joins(who)){if(Has(who-Notables.Companion)) Confide(who-Notables.Companion,s);else Hire(who-Notables.Companion,s);}
+            if(Notables.Joins(who)){if(Has(Notables.Which(who))) Confide(Notables.Which(who),s);else Hire(Notables.Which(who),s);}
             else
             {
                 int home=Notables.Home(who);
@@ -135,14 +153,15 @@ namespace Briarwatch
 
         void Hire(int id,Speech s)
         {
-            bool friend=standing[Notables.Home(id+Notables.Companion)]>=20;
+            bool friend=Asks(id)==0;
             s.Line=id switch {
                 0=>"I patch up whoever is bleeding. One soldier per battle walks home because of me.",
                 1=>"I know every track in the valley. Ride and shoot the way I show you and you will feel it.",
                 2=>"Your recruits hold spears like brooms. Give me a month and they will hold a line.",
+                >3=>Fellows[id].Hello,
                 _=>"The star over the keep is waking. I would rather study it beside someone who listens."
             }+(friend?" You did right by my neighbours. I will come for nothing.":"");
-            s.Add(friend?"Join us.":"Join us.   85 crowns",()=>Companion(id));
+            s.Add(friend?"Join us.":$"Join us.   {Asks(id)} crowns",()=>Companion(id));
         }
 
         void Story(int who,Speech s)
@@ -218,6 +237,7 @@ namespace Briarwatch
             2=>new[]{"THE THREE BELLS","The bells rang together for the first time in sixty years. The council argued for nine days and agreed on a wall. Tam says it is the first one Clover has ever owned."},
             4=>new[]{"A NEW BANNER","Nobody had a name for the green banner, so the children of Clover gave it one. Three houses sent envoys in the same week. You kept them waiting, politely, until the harvest was in."},
             5=>new[]{"THE OTHER SIDE OF THE VALLEY","The three keeps answer to House "+side+" now. In Saltmere they still argue about the day you rode out of the gate, and whether anyone should have stopped you."},
+            10=>ClaimEnd(),
             >=6=>SagaEnd(ending),
             _=>new[]{"THE OPEN ROAD","You left before the feast. Ilyse kept your place at the table for a year. Travellers still say that when raiders gather in the pass, a teal banner is seen first."}
         };
@@ -244,7 +264,7 @@ namespace Briarwatch
 
         void Settle(Contract c)
         {
-            contracts.Remove(c);crowns+=c.reward;Gain(35);
+            contracts.Remove(c);crowns+=c.reward;Gain(35);tally.work++;
             if(c.giver>=LordBase){lords[c.giver-LordBase].favor+=10;lords[c.giver-LordBase].deeds++;}
             else Favor(c.giver,10);
             message=$"A pleasure doing business. (+{c.reward} crowns, +35 XP)";
@@ -272,9 +292,9 @@ namespace Briarwatch
             if(formation?.Length!=4 || Array.Exists(formation,f=>f==null || !f.field.Valid || !f.veteran.Valid || !f.elite.Valid) || standing?.Length!=Sites) return false;
             for(int i=0;i<4;i++) formation[i].Check((Group)(i+1));
             vigor=Mathf.Clamp(vigor,20,100);PerksValid();
-            if(!Independent() || !Courtly() || !Peopled()) return false;
+            if(!Independent() || !Courtly() || !Peopled() || !Befriended() || !Rooted() || !Governable() || !Enlisted() || !Rightful() || !Recorded()) return false;
             Embassy();
-            return chapter is >=0 and <=7 && ending is >=0 and <=9 && Stocked() && SkillsValid() && EffortValid() && InfirmaryValid() && ExchangeValid() && ForgeValid() && Governed() && Accounted() && WarehousesValid() && Bound() && Contested() && Marshaled() && Known() && Charted() && Wild();
+            return chapter is >=0 and <=7 && ending is >=0 and <=10 && Stocked() && SkillsValid() && EffortValid() && InfirmaryValid() && ExchangeValid() && ForgeValid() && Governed() && Accounted() && WarehousesValid() && Bound() && Contested() && Marshaled() && Known() && Charted() && Wild();
         }
     }
 }

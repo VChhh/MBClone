@@ -277,6 +277,12 @@ namespace Briarwatch
             if (side==Line.Left) cut*=-1;
             if (side is Line.High or Line.Thrust) cut=0;
             torso.localRotation = Quaternion.Euler(lean + (unit.Heavy ? 14 : 6) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)), cut * 27 + step * 6, 0);
+            // Shooting from the saddle, a rider turns toward the enemy and not where the horse goes.
+            if (unit.Mounted && unit.Bow && unit.Brain!=null && unit.Target && unit.Job!=Role.Captain)
+            {
+                var aim = root.InverseTransformPoint(unit.Target.Position);
+                torso.localRotation *= Quaternion.Euler(0, Mathf.Clamp(Mathf.Atan2(aim.x,aim.z)*Mathf.Rad2Deg,-110,110), 0);
+            }
             // The head keeps facing forward, and wanders a little at rest.
             head.localRotation = Quaternion.Euler(-lean * .5f, -cut * 20 - step * 6 + (pace < .1f && t <= 0 ? 14 * Mathf.Sin(clock * .37f) * Mathf.Sin(clock * .23f) : 0), 0);
             offArm.localRotation = unarmed ? Quaternion.Euler(-10 - step * 34, 0, 0) :

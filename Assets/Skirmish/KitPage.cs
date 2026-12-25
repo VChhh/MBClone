@@ -6,7 +6,7 @@ namespace Briarwatch
 {
     public sealed partial class BattleHud
     {
-        // Subjects are the captain, four divisions, then the four companions.
+        // Subjects are the captain, four divisions, then the companions.
         // Editing the unit issue does not turn on deployment or change orders.
         void KitPage(bool campaign,int subject=0,int selected=1,int tier=0)
         {
@@ -53,22 +53,24 @@ namespace Briarwatch
                 else gear.ranged=(Launcher)type;
                 Save();
             }
-            string Name(int who)=>who==0?"Captain":who<5?DivisionName(who-1):Notables.Name(Notables.Companion+who-5);
+            string Name(int who)=>who==0?"Captain":who<5?DivisionName(who-1):Notables.Pal(who-5);
             var r=Page(campaign?"Campaign kit":"Custom kit",Middle,0,0,1150,664);
             Button(r,"Back",Top,-468,-46,152,()=>{if(campaign)WorldPage();else Setup();});
             Label(r,Top,-58,-46,608,56,25,Accent).text="FIELD EQUIPMENT   /   "+Name(subject);
             if(campaign && section!=null)
-                Slim(Button(r,"Rank   /   "+Marches.RankName(World.side,division,tier),Top,405,-46,273,
+                Slim(Button(r,"Rank   /   "+Marches.RankName(World.Kin(division),division,tier),Top,405,-46,273,
                     ()=>KitPage(true,subject,selected,(tier+1)%3)),46);
             else Label(r,Top,405,-46,273,44,17,Cream).text="Magic power "+power;
-            for(int i=0;i<(campaign?9:5);i++)
+            int mates=campaign?World.Retinue:0,mate=0;
+            for(int i=0;i<(campaign?5+Marches.Friends:5);i++)
             {
                 int n=i;
                 if(n>=5 && !World.Has(n-5))continue;
-                Slim(Button(r,Name(n),Top,n<5?(n-2)*216:(n-6.5f)*216,n<5?-108:-162,204,
+                float wide=n<5?216:Mathf.Min(216,1080f/mates),x=n<5?(n-2)*wide:(mate++-(mates-1)*.5f)*wide;
+                Slim(Button(r,Name(n),Top,x,n<5?-108:-162,wide-Mathf.Min(12,wide*.06f),
                     ()=>KitPage(campaign,n),subject==n),45);
             }
-            if(!campaign || World.Officers==0)
+            if(mates==0)
                 Write(r,-162,"Armor and mounts are worn separately. The first slot holds a melee weapon.",16,Quiet);
             Box(r,Top,0,-198,1080,2,"31535C");
             string ItemName(Carry item)=>item==Carry.Launcher?gear.ranged.ToString():item.ToString();

@@ -36,7 +36,7 @@ namespace Briarwatch
                     _=>new Item((day+here)%3,(day*3+here)%((day+here)%3==2?3:7),Grade.Master)
                 };
                 message=$"Champion of {Site.name}!   +75 crowns, +6 renown, {Stow(prize)}{bet}";
-                Favor(here,8);Tell("You won the tournament in "+Site.name+".");
+                tally.champion++;Favor(here,8);Tell("You won the tournament in "+Site.name+".");
             }
             else message=$"Out after {rounds} win{(rounds==1?"":"s")}.   +{rounds*25} crowns{bet}";
             string outcome=message;
@@ -54,8 +54,8 @@ namespace Briarwatch
         // Each round brings tougher rivals, with a breather between them.
         void NextRival()
         {
-            int round=Wave-1;
-            if(round>0) Player.Heal(70);
+            int round=Wave-1+Plan.yard;
+            if(Wave>1) Player.Heal(70);
             if(Plan.lists==Lists.Teams){NextTeam(round);return;}
             bool riders=Plan.lists==Lists.Mounted;
             if(riders) Saddle(round>0);
@@ -104,16 +104,23 @@ namespace Briarwatch
         public void Arena()
         {
             var w=World;
-            if(!w.Tournament){Desk("The lists","No bouts today. The town holds a tournament on most days, and you must wait four days after entering one.");return;}
+            var yard=new System.Collections.Generic.List<(string,System.Action)>();
+            if(w.Yard) for(int i=0;i<3;i++)
+            {
+                int rank=i;
+                yard.Add(($"Practice bout   /   {new[]{"A guardsman","A sergeant","The champion of the yard"}[i]}   /   {Marches.SparPay(i)} crowns",()=>{w.sparring=rank;battle.LeaveTown();battle.Depart(Operation.Spar);}));
+            }
+            if(!w.Tournament){Desk("The lists","No tournament today. The town holds one on most days, and you must wait four days after entering one."+(w.Yard?" The practice yard is open.":""),yard.ToArray());return;}
             if(w.wager>w.crowns) w.wager=0;
             string about=w.Event switch {
                 Lists.Teams=>"Four against four, three times over. Fallen team-mates are replaced between rounds.",
                 Lists.Mounted=>"Three riders with lances, one after another. The town lends you a lance.",
                 _=>"Three rivals, one after another, on foot."
             };
-            Desk("The lists",about+" Each win pays 25 crowns. The champion takes a master-made prize.",
+            yard.InsertRange(0,new (string,System.Action)[]{
                 ("Enter the tournament",()=>{battle.LeaveTown();battle.Depart(Operation.Bout);}),
-                (w.wager==0?"Bet on yourself":$"Your bet   /   {w.wager} crowns   /   pays {w.Payout} to 1",()=>{w.Bet();battle.SaveWorld();Arena();}));
+                (w.wager==0?"Bet on yourself":$"Your bet   /   {w.wager} crowns   /   pays {w.Payout} to 1",()=>{w.Bet();battle.SaveWorld();Arena();})});
+            Desk("The lists",about+" Each win pays 25 crowns. The champion takes a master-made prize.",yard.ToArray());
         }
     }
 }

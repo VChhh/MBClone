@@ -55,7 +55,7 @@ The user chose these from the list below, and asked for weapons from beyond the 
 | Float (own idea) | A spell that lets the captain fly for as long as the mana lasts |
 | Battle orders | Turn troops to face a direction. Hand the command to a companion or sergeant and take it back |
 | Fortified camp | Fight from behind stakes and wagons when attacked in the open, for one load of timber |
-| Skills that grow with use | All eight, up to 10. Books that teach are still missing |
+| Skills that grow with use | All eight, up to 10 |
 
 ## Gaps closed on 24 December, after the third choice
 
@@ -83,30 +83,45 @@ Claude compared the game with the three references again after `aa86c48`, and th
 | F | Your own vassals | Raise companions to lords, with land and an army | Only existing lords can join you | Companions can become lords with land, an army and a vote |
 | G | Life in battle | War cries, cheering, banners carried in the ranks | Silent soldiers, and banners only as scenery | Shouts at a charge, cheering winners, and bearers whose banner keeps up courage |
 
-## Gaps still open, second review on 24 December
+## Gaps closed on 24 December, after the fourth review
 
-Claude compared the three games with `a080716`. The right column was checked in the code, not in play. Numbers 2, 3, 4, 5, 7 and 17 have since been closed, and are listed above. The user turned down stealth (part of 1) and events on the road (11), and has not chosen among the rest. Linked statements come from search summaries of those pages; the rest is general knowledge.
+Claude compared the game with the three references again at `6aaec45`, and the user chose all ten gaps. The reference column is general knowledge unless it has a link. Values are in [Skirmish.md](Skirmish.md).
+
+| # | Gap | In the reference games | In Briarwatch before | Now |
+| --- | --- | --- | --- | --- |
+| A | Cavalry | Riders charge through, turn and charge again | Riders galloped in and stopped. Measured in four battles of 50 a side: after first contact they spent 84 to 93% of the time below 2 m/s | They ride through, turn and come back. The same measurement gives 10 to 17% |
+| B | Formations and shields | Soldiers raise shields under arrows. Enemy commanders use shield walls and other formations | Only the player's shieldwall raised shields against arrows. The enemy used lines and squares | Everyone near the target raises a shield. Commanders and sergeants choose a shieldwall, square or wedge |
+| C | Horse archers and skirmishers | Fast riders who shoot and keep away | None | Riders with bows or javelins circle the enemy. House Thorn, raiders and your own riders can have them |
+| D | Captains of divisions | A companion leads a formation and improves it (*Bannerlord*) | Companions fought beside the captain | A companion leads, trains and rallies a division, and can command it alone |
+| E | Recruits from the land | Volunteers belong to the culture of their village | Every volunteer joined the troop tree of your own house | Soldiers keep the people, arms and strengths of their home, and a division shows the rank names of its largest group |
+| F | After a conquest | Spare, plunder or ruin a town. Unhappy towns revolt | No choice, and no loyalty | All three choices, loyalty, revolts, and bread or punishment |
+| G | Mercenary companies and claimants | Companies that lords or the player hire, and claimants to a throne (*Warband*) | Single mercenaries in taverns | Three companies and three claimants, with an ending for each |
+| H | Companions | Many to find, with opinions and roles in the party | Four, each with a fixed benefit | Twelve, with opinions, friends, rivals and four offices |
+| I | Smaller things | Many kinds of contract, practice bouts, books, a record of the campaign | Eight kinds of contract, and tournaments only | Twelve kinds, practice bouts, eight books and a record |
+| J | Larger world | *Warband* has [twenty vassals for each faction](https://mountandblade.fandom.com/wiki/Calradia) | Nine lords and 15 settlements | 18 lords and 24 settlements on a map with almost twice the area |
+
+Since 1.5, *Bannerlord* also has [battle sites](https://www.gamespress.com/MOUNT-BLADE-II-BANNERLORD-AND-WAR-SAILS-EXPAND-CAMPAIGN-CHOICE-IN-MAJO) to search on the map. They are not in the list because they resemble the events on the road that the user turned down.
+
+**Drawing speed**, measured on the development computer at 1920 x 1080 with 100 a side: about 6 ms for a picture and 4 to 5 ms for a step of the rules. The limit of 100 a side leaves some room.
+
+## Gaps still open
+
+What is left of the second review, made at `a080716`. The user has seen these and has not chosen them. Everything else in that review has been closed or turned down. Linked statements come from search summaries of those pages; the rest is general knowledge.
 
 | # | Gap | In the reference games | In Briarwatch now |
 | --- | --- | --- | --- |
-| 1 | Enemy towns and stealth | You need a disguise to enter, and guards can notice you. *Bannerlord* added [stealth](https://wccftech.com/mount-and-blade-ii-bannerlord-1-3-beta-update-stealth-diplomacy/) in 1.3 | Anyone who is not wanted walks into an enemy town openly. Camps and prisons are ordinary fights |
-| 6 | Companions | Many to find. They judge your deeds and each other (*Warband*), and take [roles in the party](https://gamepur.com/guides/the-different-clan-roles-and-how-they-work-in-mount-and-blade-ii-bannerlord) (*Bannerlord*) | Four, each with a fixed benefit and no opinions |
-| 8 | After a conquest | Spare, plunder or ruin the town. Unhappy towns revolt | No choice. Only lords can turn away from a ruler |
-| 9 | Books | Books teach skills (*Warband*) | None. Skills grow with use |
+| 1 | Enemy towns | You need a disguise to enter, and guards can notice you | Anyone who is not wanted walks into an enemy town openly. The user turned down stealth |
 | 10 | Courtship | Visits, poems, rivals and family consent | One question once favor reaches 40 and a favor has been done |
-| 12 | Contract variety | Dozens, such as training villagers, spying and hunting fugitives | Eight kinds |
-| 13 | Other powers | Mercenary companies, and in *Warband* claimants to a throne | Three houses, the player and raiders |
 | 14 | Executions and feuds | Captured lords can be executed, which since 1.5 can start a blood feud | Ransom, release or keep |
-| 15 | Town pastimes | Practice bouts for money, and tavern games (*Bannerlord*) | Tournaments only |
+| 15 | Tavern games | Board games (*Bannerlord*) | None |
 | 16 | Start options | Since 1.5, start as a trader, lord or ruler, with modifiers and a seed to share | Allegiance, background and difficulty |
-| 18 | Record of a campaign | Kills, battles and days served | Weapon practice, and a report for the last battle only |
 
-Two larger differences need a decision of their own: **boats and naval battles** (*Bannerlord: War Sails*), and a **larger world** with more lords, settlements and soldiers.
+One larger difference needs a decision of its own: **boats and naval battles** (*Bannerlord: War Sails*).
 
 ## Differences that remain
 
 * **Succession is deferred by user choice.** Keep the current captain throughout each campaign. The company can fight on after a defeat in the field. Rescue and capture remain possible. Bannerlord has a different campaign lifecycle with heirs and inheritance. [TaleWorlds clan and party notes](https://www.taleworlds.com/en/News/486)
 * **Deferred by the user:** art, animation, multiplayer and player builds. Firearms are replaced by magic.
-* **Scale:** 15 settlements, nine lords (up to 13 with your own) and 100 people a side. The reference games have many more.
+* **Scale:** 24 settlements, 18 lords (and your own vassals) and 100 people a side. The reference games have more.
 
 See [rules and tuning](Skirmish.md) for Briarwatch-specific numbers and [test coverage](Playtesting.md) for what has been verified. The numerical values are local design choices.

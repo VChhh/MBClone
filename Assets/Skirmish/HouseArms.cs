@@ -32,7 +32,14 @@ namespace Briarwatch
                     if(tier==2 && house==House.Tide) kit.fourth=Carry.Ammunition;
                     break;
                 case Role.Cavalry:
-                    // Thorn riders throw before they charge home.
+                    // Raiders of the open country and the light riders of House Thorn shoot from the saddle.
+                    if(house==House.Thorn && index%4==1 || house==House.Free && index%3==2)
+                    {
+                        gear.weapon=Weapon.Sword;gear.ranged=Launcher.Bow;gear.breed=Breed.Courser;
+                        kit.second=Carry.Launcher;kit.third=Carry.Ammunition;
+                        break;
+                    }
+                    // Other Thorn riders throw before they charge home.
                     if(house==House.Thorn && tier>0 && index%2==0){gear.ranged=Launcher.Javelin;kit.second=Carry.Launcher;}
                     else if(house!=House.Thorn && index%3==1) gear.weapon=house==House.Ash?Weapon.Axe:Weapon.Sword;
                     break;

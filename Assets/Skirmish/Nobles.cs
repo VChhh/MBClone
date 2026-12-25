@@ -19,8 +19,9 @@ namespace Briarwatch
         }
         public int GiftWorth(int lord)=>NatureOf(lord) switch {Nature.Greedy=>12,Nature.Proud=>4,_=>8};
         public int FriendAt(int lord)=>NatureOf(lord) switch {Nature.Kind=>6,Nature.Proud=>16,_=>10};
-        public int JoinPrice(int lord)=>NatureOf(lord) switch {Nature.Greedy=>260,Nature.Proud=>200,_=>150};
-        public int JoinFavor(int lord)=>NatureOf(lord) switch {Nature.Greedy=>18,Nature.Proud=>40,_=>30};
+        // Lords change sides more easily for somebody with a claim to their own house.
+        public int JoinPrice(int lord)=>(NatureOf(lord) switch {Nature.Greedy=>260,Nature.Proud=>200,_=>150})/(Claims(lords[lord].house)?2:1);
+        public int JoinFavor(int lord)=>(NatureOf(lord) switch {Nature.Greedy=>18,Nature.Proud=>40,_=>30})-(Claims(lords[lord].house)?16:0);
         // A bold lord attacks at odds that others would wait out.
         bool Dares(int lord,int men)=>NatureOf(lord)==Nature.Bold?men*2>Size:men*3>Size*2;
         static string Greeting(int lord,bool ally)=>NatureOf(lord) switch {
@@ -70,7 +71,7 @@ namespace Briarwatch
         {
             var l=lords[lord];
             if(l.cell<=0) return;
-            l.favor+=12;renown+=2;Opinion(Nature.Kind,2);Regard(l.house,3);
+            l.favor+=12;renown+=2;Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,3);
             Unchain(l,2);message=l.name+" is free to go.   +12 favor, +2 renown";
         }
         static void Unchain(Lord l,int rest){l.cell=0;l.kept=0;l.held=Mathf.Max(1,rest);}

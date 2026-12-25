@@ -23,7 +23,8 @@ namespace Briarwatch
                 int extra=troops.riders+troops.mystics;
                 foreach(var patient in wounded) if(patient.kind>=2) extra++;
                 int due=(Size-1)/2+extra+PayAbroad;
-                return Mathf.Max(1,Perked(Perk.Paymaster)?Mathf.CeilToInt(due*.9f):due);
+                float saved=.02f*Helps(Office.Quartermaster);
+                return Mathf.Max(1,Perked(Perk.Paymaster)?Mathf.CeilToInt(due*(.9f-saved)):Mathf.CeilToInt(due*(1-saved)));
             }
         }
 
@@ -59,8 +60,8 @@ namespace Briarwatch
         // group of three survives naturally. Surgeons save additional lives.
         int Casualties(Roster losses,Operation op)
         {
-            var field=op==Operation.Lair?Detachment(8,false):op==Operation.Rescue?Detachment(4,false):troops;
-            int rescue=(healer?1:0)+craft[2]+(Perked(Perk.FieldMedic)?2:0),others=0,fallen=0,survived=0;
+            var field=op==Operation.Lair?Detachment(8,false):op==Operation.Rescue?Detachment(4,false):op==Operation.Manhunt?Detachment(3,false):troops;
+            int rescue=(healer?1:0)+Helps(Office.Surgeon)+craft[2]+(Perked(Perk.FieldMedic)?2:0),others=0,fallen=0,survived=0;
             Array.Clear(buried,0,12);Array.Clear(patched,0,12);
             for(int k=0;k<4;k++)
             {
@@ -91,6 +92,8 @@ namespace Briarwatch
                     patched[k*3+tier]++;survived++;
                 }
             }
+            int graves=0;foreach(int n in buried) graves+=n;
+            if(graves>=4 && graves*5>=Size) Feel(Act.Mourning,8);
             Mourn(others);
             return survived;
         }

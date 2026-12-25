@@ -32,13 +32,19 @@ namespace Briarwatch
     public sealed class Hero
     {
         public int level=1, xp, rest;
+        // What the companion thinks of the company, the next day a promise counts, and the day of return after leaving.
+        public int mood=60, asked, away;
         public bool rides;
         public Loadout gear=new();
-        public static Role Job(int id)=>id switch {0=>Role.Mage,1=>Role.Archer,2=>Role.Infantry,_=>Role.Mage};
+        public static Role Job(int id)=>Marches.Fellows[id].Calling switch {Calling.Seer=>Role.Mage,Calling.Hunter=>Role.Archer,Calling.Lancer=>Role.Cavalry,_=>Role.Infantry};
         public static Hero New(int id)
         {
             var h=new Hero();
-            h.gear.Choose(id switch {0=>Calling.Seer,1=>Calling.Hunter,2=>Calling.Warden,_=>Calling.Seer});
+            var f=Marches.Fellows[id];
+            h.gear.Choose(f.Calling);
+            if(f.Calling==Calling.Lancer) h.gear.mail=Mail.Chain;
+            h.rides=f.Rides;h.level=f.Level;
+            if(f.Calling==Calling.Seer) h.gear.focus+=f.Level-1; else {h.gear.power+=f.Level-1;h.gear.skill+=f.Level-1;}
             return h;
         }
     }
@@ -48,7 +54,8 @@ namespace Briarwatch
     {
         public const int PackSize=12;
         public List<Item> pack=new();
-        public Hero[] heroes={Hero.New(0),Hero.New(1),Hero.New(2),Hero.New(3)};
+        public Hero[] heroes=Everyone();
+        static Hero[] Everyone(){var a=new Hero[Friends];for(int i=0;i<Friends;i++) a[i]=Hero.New(i);return a;}
         public int[] craft={0,0,0,0};
         public int[] bounty={0,0,0,0};
         public int thefts, drinkDay, boutDay;
@@ -111,7 +118,7 @@ namespace Briarwatch
         public bool IssueWeapon(int hero,int slot,int type)
         {
             if((uint)slot>1 || (uint)type>=Weaponry.Kinds(slot) || (purchased[slot]&(1<<type))==0)return false;
-            if(hero!= -1 && ((uint)hero>=4 || !Has(hero)))return false;
+            if(hero!= -1 && ((uint)hero>=Friends || !Has(hero)))return false;
             var target=hero<0?gear:heroes[hero].gear;
             if(Worn(target,slot).index==type)return false;
             if(pack.Count>=PackSize && ReturnsToPack(target,slot,hero<0))return false;
@@ -136,7 +143,7 @@ namespace Briarwatch
             if(who<0 || item.slot!=3 || heroes[who].rides) ReturnGear(target,item.slot,who<0);
             if(who>=0 && item.slot==3) heroes[who].rides=true;
             Wear(target,item);
-            message=(who<0?"You":Notables.Name(Notables.Companion+who))+" equipped: "+item.Name+".";
+            message=(who<0?"You":Notables.Pal(who))+" equipped: "+item.Name+".";
         }
         public void Sell(int index)
         {
@@ -169,7 +176,7 @@ namespace Briarwatch
 
         void Schooling(int kills)
         {
-            for(int i=0;i<4;i++) if(Fit(i)) Teach(i,20+2*kills);
+            for(int i=0;i<Friends;i++) if(Fit(i)) Teach(i,20+2*kills);
         }
         void Teach(int companion,int lessons)
         {
@@ -178,13 +185,13 @@ namespace Briarwatch
             while(h.xp>=h.level*60 && h.level<12)
             {
                 h.xp-=h.level*60;h.level++;
-                if(companion is 0 or 3) h.gear.focus++;
+                if(Fellows[companion].Calling==Calling.Seer) h.gear.focus++;
                 else
                 {
                     h.gear.power++;h.gear.skill++;
                     if(h.level%2==0)h.gear.focus++;
                 }
-                Tell(Notables.Name(Notables.Companion+companion)+" reached level "+h.level+".");
+                Tell(Notables.Pal(companion)+" reached level "+h.level+".");
             }
         }
         public void Injured(int companion)=>heroes[companion].rest=Perked(Perk.Bonesetter)?2:4;
@@ -197,7 +204,7 @@ namespace Briarwatch
             if(Away()) return;
             if(Site.owner==House.Free || fief[here] || Home && Ruler){message="These people answer to you. Raise the tax if you need crowns.";return;}
             if(Wanted(Site.owner)){message="Every stall has a guard now. Pay your fine first.";return;}
-            thefts++;
+            thefts++;Feel(Act.Crime,6);
             if(Site.stock<1){message="The stalls are empty.";return;}
             if(Chance(50+thefts)<45+craft[3]*8+(scout?10:0))
             {
@@ -225,7 +232,7 @@ namespace Briarwatch
             bounty[(int)Site.owner]+=120;
             Favor(here,-30);
             foreach(var l in lords) if(l.house==Site.owner) l.favor-=10;
-            Opinion(Nature.Kind,-5);
+            Opinion(Nature.Kind,-5);Feel(Act.Raid,12);
             message=$"You stripped {Site.name}.   +{take} crowns, +3 grain.   House {Site.owner} wants you caught.";
             Tell("You raided "+Site.name+".");
         }
@@ -236,7 +243,7 @@ namespace Briarwatch
             if(Away()) return;
             if(drinkDay==day){message="They have had enough for one night.";return;}
             if(!Pay(15)) return;
-            drinkDay=day;morale=Mathf.Min(100,morale+10+craft[0]*2);message="The company sang badly and slept well.   +10 morale";
+            drinkDay=day;Feel(Act.Feast,3);morale=Mathf.Min(100,morale+10+craft[0]*2);message="The company sang badly and slept well.   +10 morale";
         }
         public void Mercenary()
         {
@@ -246,12 +253,13 @@ namespace Briarwatch
             if(!Pay(48)) return;
             swords[here]--;
             int kind=(day+here)%3;
-            troops.Add(kind,1,1,0);message="Hired: "+RankName(House.Free,kind,1)+".";
+            Blend(side);
+            troops.Add(kind,1,1,0);Blend(House.Free);message="Hired: "+RankName(House.Free,kind,1)+".";
         }
         // Veterans for hire: a few in towns, one elsewhere, and a new face every fourth day.
         public int[] swords=Sellswords();
         static int Blades(SiteType type)=>type==SiteType.Town?3:1;
-        static int[] Sellswords(){var a=new int[Sites];for(int i=0;i<Sites;i++) a[i]=i is 0 or 4 or 7?3:1;return a;}
+        static int[] Sellswords(){var a=new int[Sites];for(int i=0;i<Sites;i++) a[i]=Town(i)?3:1;return a;}
         public string Rumor()
         {
             for(int k=0;k<lords.Length;k++)
@@ -268,9 +276,9 @@ namespace Briarwatch
             pack.RemoveAll(i=>i==null || !i.Valid);
             HaulValid();
             if(lords?.Length is not (>=9 and <=MostLords) || Array.Exists(lords,l=>l==null || (uint)l.at>=Sites || (uint)l.house>3) || pacts?.Length!=3 || fief?.Length!=Sites || swords?.Length!=Sites ||
-               craft?.Length!=4 || bounty?.Length!=4 || heroes?.Length!=4 || Array.Exists(heroes,h=>h?.gear==null)) return false;
+               craft?.Length!=4 || bounty?.Length!=4 || heroes?.Length!=Friends || Array.Exists(heroes,h=>h?.gear==null)) return false;
             foe=(uint)foe<lords.Length?foe:-1;prisoner=(uint)prisoner<lords.Length?prisoner:-1;spouse=(uint)spouse<lords.Length?spouse:-1;
-            foreach(var l in lords) if(l.hero is <0 or >4) l.hero=0;
+            foreach(var l in lords) if(l.hero is <0 or >Friends) l.hero=0;
             if(!gear.field.Valid || Array.Exists(heroes,h=>!h.gear.field.Valid))return false;
             troops.Resize(MostMen-1);gear.Check();
             foreach(var h in heroes) h.gear.Check();
