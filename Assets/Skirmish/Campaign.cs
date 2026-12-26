@@ -61,14 +61,18 @@ namespace Briarwatch
                 Report=Dummy?"Practice complete":$"{Count(Company.Guard)} allies standing    /    {Wounded} nonlethal defeats";
                 return;
             }
+            CompanyTies(won);
             DeserterLosses(!won);
             var losses=Losses();
+            if(!won && World.foe>=0 && operation is Operation.Meet or Operation.Sally or Operation.Waylay)
+                foreach(var u in units)
+                    if(!u.Alive && u.Team==Company.Guard && u.Champion>=0 && World.SeizeCompanion(u.Champion,World.foe))break;
             // A lord who was struck down is taken. One who rode away has an even chance.
             var enemy=units.Find(u=>u.Lord>=0 && u.Lord==World.foe);
             bool caught=!enemy || !enemy.Alive || !enemy.Routed || Kills%2==0;
             World.subdued=Subdued.Copy();
             string cargo=World.ResolveCart(Plan,won,Field.LoadsLeft);
-            World.Finish(operation,won,operation==Operation.Bout?won?Plan.waves+1:Wave-1:Kills,Wounded,losses,!Player.Alive,caught:caught);
+            World.Finish(operation,won,operation==Operation.Bout?won?Plan.waves+1:Wave-1:Kills,Wounded,losses,!Player.Alive,caught:caught,recovered:won && !Plan.arena && !InService?RecoverField():null);
             if(cargo!=null)World.message+="   /   "+cargo;
             Report=SaveWorld()?World.message:SaveProblem;
         }

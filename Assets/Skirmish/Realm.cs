@@ -315,7 +315,7 @@ namespace Briarwatch
             message=lords[foe].name+" took your crowns and stood aside.";
             foe=-1;quietUntil=day+3;
         }
-        public int SlipChance=>Mathf.Min(90,35+(scout?15:0)+craft[3]*10+4*Helps(Office.Scout)+(Perked(Perk.NightOwl)?20:0));
+        public int SlipChance=>Mathf.Min(90,35+(FreeCompanion(1)?15:0)+craft[3]*10+4*Helps(Office.Scout)+(Perked(Perk.NightOwl)?20:0));
         public void Slip()
         {
             if(foe<0 || cornered) return;

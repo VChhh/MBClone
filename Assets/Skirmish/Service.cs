@@ -7,6 +7,46 @@ namespace Briarwatch
     public sealed partial class Marches
     {
         public int tours,merit,wagesEarned;
+        // A one-based lord id lets pre-contract saves default to no engagement.
+        public int serviceLord,served,serviceWins;
+        public const int CampaignTerm=5;
+        public bool OnCampaign=>(uint)(serviceLord-1)<lords.Length;
+        public string ServiceSummary=>OnCampaign?lords[serviceLord-1].name+$"   /   {served} of {CampaignTerm}   /   Victories {serviceWins}":"";
+
+        public void JoinCampaign(int id)
+        {
+            if(OnCampaign || !CanEnlist(id))return;
+            serviceLord=id+1;served=serviceWins=0;
+            message=ServiceSummary;
+        }
+
+        public void LeaveHost()
+        {
+            if(!OnCampaign)return;
+            serviceLord=served=serviceWins=0;
+            message="Released from service";
+        }
+
+        void FollowHost(Lord lord,bool victory)
+        {
+            if(!OnCampaign)return;
+            served++;
+            if(victory)serviceWins++;
+            if(!Barred && lord.held==0 && !lord.gone)
+            {
+                Stop();
+                if(afield){x=lord.At.x;y=lord.At.y;here=Closest(lord.At);}
+                else here=lord.at;
+            }
+            if(served<CampaignTerm && CanEnlist(serviceLord-1))
+            {
+                message+="   /   "+served+" of "+CampaignTerm;
+                return;
+            }
+            string bonus=served==CampaignTerm && serviceWins>=3?Stow(new Item(0,(int)Weapon.Sword,Grade.Fine)):"";
+            string report=message;
+            LeaveHost();message=report+"   /   "+message+(bonus.Length>0?"   /   "+bonus:"");
+        }
         [NonSerialized] int officer=-1;
         [NonSerialized] Band quarry;
         public bool HasCommand=>merit>=3;
@@ -15,9 +55,9 @@ namespace Briarwatch
 
         public bool CanEnlist(int i)
         {
-            if((uint)i>=lords.Length || Barred || concealed || Marching || camp>=0 || !Beside(i))return false;
+            if((uint)i>=lords.Length || OnCampaign && serviceLord!=i+1 || Barred || concealed || Marching || camp>=0 || !Beside(i))return false;
             var l=lords[i];
-            return !l.gone && l.under==0 && l.men>=4 && (Ally(l.house) || unsworn && !Hired && !Hostile(l.house) && !Wanted(l.house)) && FightOf(i)==null;
+            return !l.gone && (l.under==0 || OnCampaign) && l.men>=4 && (Ally(l.house) || unsworn && !Hired && !Hostile(l.house) && !Wanted(l.house)) && FightOf(i)==null;
         }
 
         // Sign on for one day's sortie. The captain's company stays in camp.
@@ -62,6 +102,7 @@ namespace Briarwatch
             tally.downed+=kills;Gain(10+kills*6);
             Advance();hour=Morning;
             if(!Barred)message=l.name+"   /   "+SoldierRank+"   /   +"+pay+" crowns";
+            FollowHost(l,won && !fell);
         }
     }
 
@@ -89,12 +130,22 @@ namespace Briarwatch
 
     public sealed partial class BattleHud
     {
+        bool fullTerm;
         void ServicePage()
         {
             var w=World;
             var r=Book("Army service");
             Write(r,-181,$"{w.SoldierRank}   /   Patrols {w.tours}   /   Earnings {w.wagesEarned}",21,Accent);
-            Wrap(r,-262,"Sign on for one day with a nearby allied lord. Your company stays behind. Return the issued kit after the fight. Survive three victories to earn command.",18,Cream,930,92);
+            if(w.OnCampaign)
+            {
+                Write(r,-267,w.ServiceSummary,22,Cream);
+                if(w.CanEnlist(w.serviceLord-1))
+                    Button(r,"Take the field",Top,0,-360,530,()=>battle.Depart(Operation.Service,false,w.serviceLord-1),true);
+                Button(r,"Leave service",Top,0,-440,530,()=>Change(w.LeaveHost));
+                return;
+            }
+            Button(r,fullTerm?"Five battles":"One patrol",Top,0,-230,425,()=>{fullTerm=!fullTerm;ServicePage();});
+            Wrap(r,-290,fullTerm?"Follow one lord for five battles. Survive three victories to earn a fine sword. Leave early to forfeit it.":"Sign on for one day with a nearby allied lord. Your company stays behind. Return the issued kit after the fight. Survive three victories to earn command.",17,Cream,945,68);
             Write(r,-340,$"Victories {w.merit}   /   {w.SoldierPay} crowns for victory, half for defeat",18,Quiet);
             int n=0;
             for(int i=0;i<w.lords.Length && n<6;i++)
@@ -102,7 +153,11 @@ namespace Briarwatch
                 if(!w.CanEnlist(i))continue;
                 int id=i;
                 var lord=w.lords[i];
-                Button(r,"Serve   /   "+lord.name+"   /   "+lord.men+" men",Top,n%2==0?-242:242,-414-n/2*72,450,()=>battle.Depart(Operation.Service,false,id),true);
+                Button(r,(fullTerm?"Join campaign":"Serve")+"   /   "+lord.name+"   /   "+lord.men+" men",Top,n%2==0?-242:242,-414-n/2*72,450,()=>
+                {
+                    if(fullTerm)Change(()=>w.JoinCampaign(id));
+                    else battle.Depart(Operation.Service,false,id);
+                },true);
                 n++;
             }
             if(n==0)Write(r,-458,"Meet a free allied lord with at least four soldiers.",19,Quiet);

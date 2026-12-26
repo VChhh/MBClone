@@ -90,6 +90,10 @@ namespace Briarwatch.Tests
             yield return Shot("council-parting");
             w.unsworn=false;w.side=House.Tide;
 
+            int home=w.here;int truce=w.peaceUntil[1];w.peaceUntil[1]=0;
+            w.here=5;w.Encamp();Press("Marches");Press("Siege terms");yield return Shot("terms");
+            w.Decamp();w.here=home;w.peaceUntil[1]=truce;Press("Back");
+
             // Companions, garrisons and prisoners.
             w.healer=w.scout=w.warden=w.sage=true;w.renown=90;
             w.troops=new Roster(24,8,3,2);w.troops.veterans[0]=4;w.troops.elites[1]=2;
@@ -97,7 +101,14 @@ namespace Briarwatch.Tests
             Press("Company");
             yield return Shot("company");
             Press("Field book");yield return Shot("records");
+            Press("Company affairs");yield return Shot("affairs");
+            Press("Bodyguards");yield return Shot("bodyguards");
+            Press("Company affairs");Press("Roll of honor");yield return Shot("memorial");
+            Press("Company affairs");Press("Companion ties");yield return Shot("ties");
+            Press("Company affairs");Press("Prisoner exchange");yield return Shot("exchange-offers");
             Press("Army service");yield return Shot("service");
+            Press("One patrol");yield return Shot("term");
+            Press("Five battles");
             w.lords[3].Grudge(3);
             Press("Rivalries");yield return Shot("rivals");
             w.lords[3].Grudge(-3);
@@ -278,7 +289,11 @@ namespace Briarwatch.Tests
                 yield return Tour(_=>missing.UnionWith(Words.Missing));
                 foreach(Ambition goal in System.Enum.GetValues(typeof(Ambition)))Words.Say(Marches.GoalName(goal));
                 foreach(string text in new[]{
-                    "Kellan 1","Swear in","Field companion","Returns on day 4","Deserters   /   3 former soldiers",
+                    "Request aid","Reinforcements requested","The enemy springs an ambush","Prisoner exchange","Returned from captivity",
+                    "Released from service","Take the field","Leave service","Safe passage","Evacuation","Siege terms","Held by",
+                    "Defense","Watch left ladder","Watch right ladder","Hold the towers","Yard reserve",
+                    "Defend the gate","Brace spears","Release spears","Inspect ranks","Battle joined","Place division",
+                    "Interact to place   /   Attack to start","Kellan 1","Swear in","Field companion","Returns on day 4","Deserters   /   3 former soldiers",
                     "Field orders","Cover withdrawal","Left ladder","Ram crew","Engine lost","The inner gate has fallen",
                     "Land on battlements","Charge with the line","Your rival demands a rematch!","Season champion","Enter the final",
                     "One pass   /   Bows","Volley fire   /   7","Prepare volley   /   Press again to fire",

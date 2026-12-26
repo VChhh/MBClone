@@ -32,6 +32,7 @@ namespace Briarwatch
     public sealed class Hero
     {
         public int level=1, xp, rest;
+        public int heldBy,releaseDay;
         // What the companion thinks of the company, the next day a promise counts, and the day of return after leaving.
         public int mood=60, asked, away;
         // The day a companion returns from speaking for the captain, or -1 after that.
@@ -208,7 +209,7 @@ namespace Briarwatch
             if(Wanted(Site.owner)){message="Every stall has a guard now. Pay your fine first.";return;}
             thefts++;Feel(Act.Crime,6);
             if(Site.stock<1){message="The stalls are empty.";return;}
-            if(Chance(50+thefts)<45+craft[3]*8+(scout?10:0))
+            if(Chance(50+thefts)<45+craft[3]*8+(FreeCompanion(1)?10:0))
             {
                 Site.stock--;int item=(day+here)%Goods;cargo[item]++;Favor(here,-3);
                 message="Nobody saw you take a load of "+((TradeGood)item).ToString().ToLowerInvariant()+".";

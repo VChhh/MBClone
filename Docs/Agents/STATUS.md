@@ -13,7 +13,13 @@ The [handover](HANDOVER.md) records the previous release. This page covers the l
 
 ## Current state
 
-**Playable in the Unity Editor.** The `briarwatch-v2` branch includes the eight campaign additions, seven field and siege features and the [latest thirteen selections](Thirteen.md) together on top of `a3c7fe7`. Use this branch when resuming work. No player build.
+**Playable in the Unity Editor.** The `briarwatch-v2` branch includes the eight campaign additions, seven field and siege features and the [thirteen selections](Thirteen.md) published in `2dd8ec3`. The [twelve additions](Twelve.md) are in the working tree. Use this branch when resuming work. No player build.
+
+**Twelve additions on 2026-12-26**
+
+- Formation and Field orders cover walking the ranks, defense posts, braced spear ranks and calling a nearby army. Enemy lords have four tactical openings.
+- Company affairs covers bodyguards, memorials, companion ties and prisoner exchanges. Army service offers a five-battle term. Siege terms and real equipment recovery use the existing conquest and spoils systems.
+- See the [rules](../Skirmish.md#command-and-campaign-additions), [manual checks](../Playtesting.md#manual-checks-for-the-twelve) and [checkpoints](Twelve.md).
 
 **Thirteen selections on 2026-12-25**
 
@@ -135,6 +141,7 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 | Check | Result | Source |
 | --- | --- | --- |
+| Twelve additions on Unity 6000.3.2f1 | 369/369 passed with both preview sets, film, regular siege cases and cavalry comparisons. Then 39/39 passed with alternate scenarios and stronger Field orders tests. Zero failures or skips. All 13 battles resolved in 63–157 seconds. No player build. | Verified by Codex, 2026-12-26, TwelveFinal and TwelveSecond |
 | Pre-push verification on Unity 6000.3.2f1 | 354/354 expanded Play Mode tests and 23/23 follow-up checks passed, zero skips. All 13 standard battle scenarios finished. No player build. | Verified by Codex, 2026-12-26, PrePushFull26 and PrePushSecond26 |
 | Earlier full Unity 6000.3.2f1 Play Mode suite | 354 passed, zero failed, zero skipped. Includes 18 Thirteen tests, film, both preview sets, SiegeProbe and 24 staged cavalry comparisons. After duplicate translation cleanup another 23/23 passed. No player build. | Verified by Codex, 2026-12-25, EightThirteenFinal and EightThirteenSecond |
 | Thirteen additions, playtesting | All 13 standard trials ended in 63–157 seconds, eight wins and five losses. Staged cavalry comparisons had no timeouts or changed winners. Film reached victory at 62.4 seconds. Reviewed the field orders, battlements, inner gate, Field book and victory previews. See [results](../Playtesting.md#final-verification-on-25-december-2026). | Verified by Codex, 2026-12-25, EightThirteenDetail, EightThirteenFinal and EightThirteenSecond |
@@ -208,5 +215,6 @@ Remaining manual checks and deferred work
 3. Lead the eight additions through a continuing campaign. Try equally matched assaults, a garrison near 12 defenders, braced lines against cavalry, and duels with different equipment. Judge the horn and the time available to read a charge. Compare ambush opportunities, food costs and the pacing of plots and ambitions. Respect the [product direction](memory/product-direction.md).
 4. Try the [seven new actions](../Playtesting.md#seven-field-and-siege-additions) in a continuing campaign. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
 5. Play the [thirteen new features](../Playtesting.md#manual-checks-for-the-thirteen) in a continuing campaign. Check the tournament travel window and whether the inner gate gives a large defending force enough time to regroup.
-6. Build the player, when the user asks.
-7. Real art, animation and sound. The user said the art can wait.
+6. Play the [twelve additions](../Playtesting.md#manual-checks-for-the-twelve) in a continuing campaign. Judge whether the terms, guard positioning and enemy ambush timing read well during play.
+7. Build the player, when the user asks.
+8. Real art, animation and sound. The user said the art can wait.

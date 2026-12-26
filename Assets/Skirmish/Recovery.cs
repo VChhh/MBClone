@@ -61,7 +61,7 @@ namespace Briarwatch
         int Casualties(Roster losses,Operation op)
         {
             var field=op==Operation.Lair?Detachment(8,false):op==Operation.Rescue?Detachment(4,false):op==Operation.Manhunt?Detachment(3,false):troops;
-            int rescue=(healer?1:0)+Helps(Office.Surgeon)+craft[2]+(Perked(Perk.FieldMedic)?2:0),others=0,fallen=0,survived=0;
+            int rescue=(FreeCompanion(0)?1:0)+Helps(Office.Surgeon)+craft[2]+(Perked(Perk.FieldMedic)?2:0),others=0,fallen=0,survived=0;
             Array.Clear(buried,0,12);Array.Clear(patched,0,12);
             for(int k=0;k<4;k++)
             {

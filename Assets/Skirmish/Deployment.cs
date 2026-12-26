@@ -145,9 +145,15 @@ namespace Briarwatch
             Write(panel,-484,"Open field only. Selected foot form the Vanguard and riders the Reserve. Cycle divisions to command them.",15,Accent);
             Write(panel,-514,"Protector   +15 health      /      Striker   +4 melee damage      /      Rider   +2 mounted speed",16,Quiet);
             Write(panel,-542,"Marksman   +3 damage of shots      /      Adept   +6 damage of spells",16,Quiet);
-            Button(panel,"Reset ranks",Top,-352,-602,245,()=>{CompanySetup.Standard().CopyTo(list,0);Again();});
-            Button(panel,"Use defaults",Top,-58,-602,270,plain);
-            Button(panel,"Apply deployment",Top,295,-602,375,apply,true);
+            bool inspect=campaign?World.inspect:battle.Plan.inspect;
+            Button(panel,"Reset ranks",Top,-430,-602,228,()=>{CompanySetup.Standard().CopyTo(list,0);Again();});
+            Button(panel,"Use defaults",Top,-184,-602,230,plain);
+            Button(panel,"Inspect ranks   /   "+(inspect?"On":"Off"),Top,94,-602,300,()=>
+            {
+                if(campaign)World.inspect=!inspect;else battle.Plan.inspect=!inspect;
+                Again();
+            },inspect);
+            Button(panel,"Apply deployment",Top,403,-602,284,apply,true);
         }
     }
 }

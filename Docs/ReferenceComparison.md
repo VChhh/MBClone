@@ -212,3 +212,18 @@ The [second selection](Agents/Thirteen.md) uses a separate letter list from the 
 | O | Best finishes across towns determine qualification for a seasonal championship. |
 
 The rivalry system leaves the existing ransom, release and prison choices intact. Family succession, executions, general map reinforcements and a separate pursuit phase remain outside this selection.
+
+## Twelve command and campaign additions, 26 December 2026
+
+This selection expands single-player command, service and battlefield consequences. It uses the existing Briarwatch troops, houses and magic. The letters below belong to the [new selection](Agents/Twelve.md).
+
+| Selection | What to try |
+| --- | --- |
+| A, B, J | Walk the deployment and position divisions. Brace formed spears against a charge. Assign the defense at a gate, ladders, towers and in reserve. |
+| C, I, K | Select named elite guards, follow the fortunes of veteran soldiers and see companions form friendships and rivalries in shared battles. |
+| D, L | Call one nearby allied army into an open battle. Read an enemy lord's tactical opening and adapt as the fight develops. |
+| E | Serve one lord across five engagements, earn wages, survive victories, earn command and bring home a sword. |
+| F, G | Trade real captives for soldiers or companions. Choose between demanding surrender, allowing safe passage or paying for evacuation. |
+| H | Choose from equipment and unclaimed live mounts on the field after victory. |
+
+The request for aid uses one eligible nearby host. Other armies still resolve their map encounters independently. Extended service covers the lord's patrols and nearby bands. The captain keeps the same identity throughout.

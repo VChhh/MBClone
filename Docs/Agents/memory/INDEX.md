@@ -19,5 +19,5 @@ One line per entry. How to add one: [../README.md](../README.md).
 - [Interface text](interface-text.md): every new phrase needs a line in `Resources/Languages/zh.txt`, or tests fail
 - [Parallel test runs](parallel-test-runs.md): project copies share PlayerPrefs, and Windows may delete parts of copies kept in Temp
 - [Campaign state in tests](test-campaign-state.md): changing the day or other fields by hand can make a save unreadable; extend the page tour for new pages
-- [Campaign readiness](readiness.md) covers company size, service records, actual casualties, field companions and the same-day desertion trap.
+- [Campaign readiness](readiness.md) covers company size, service records, actual casualties, field companions, captivity and same-day recruitment and desertion.
 - [Eight additions](eight-additions.md) covers meeting state, street reserves, scripted steering, matched charges and campaign save repair.

@@ -115,7 +115,22 @@ namespace Briarwatch
             Write(page,-46,"Field orders",30);
             var group=battle.Selected;
             Button(page,"Division   /   "+group,Top,0,-110,510,()=>{battle.CycleGroup();FieldOrdersPage();});
+            if(battle.Inspecting)
+            {
+                Button(page,"Place division",Top,0,-230,410,()=>{battle.PlaceRanks();battle.TogglePause();});
+                Button(page,"Resume",Top,0,-316,410,battle.TogglePause);
+                Write(page,-437,"Interact to place   /   Attack to start",18,Accent);
+                return;
+            }
             Write(page,-171,"Use carried weapons when available",18,Quiet);
+            Button(page,battle.Orders(group).Spears?"Release spears":"Brace spears",Top,245,-290,235,()=>
+            {battle.SpearRanks(group);FieldOrdersPage();},battle.Orders(group).Spears);
+            if(battle.CanPost)
+            {
+                var post=battle.Orders(group).Guard;
+                Button(page,"Defense   /   "+Skirmish.WatchName(post),Top,0,-369,560,()=>
+                {battle.PostDefense(group,Next(post));FieldOrdersPage();});
+            }
             for(int i=0;i<5;i++)
             {
                 var choice=(ArmOrder)i;
@@ -130,14 +145,17 @@ namespace Briarwatch
                 Wrap(page,-454,"Cycle to assign a route. Use again while climbing to fight on the wall.",17,Quiet,740,80);
             }
             if(battle.CanYieldYard)
-                Button(page,"Fall back to the inner gate",Top,0,-380,565,()=>
+                Button(page,"Fall back to the inner gate",Top,0,-453,565,()=>
                 {battle.TogglePause();battle.YieldYard();});
             if(battle.CanWithdraw)
             {
                 string name=battle.Withdrawing?"Cancel withdrawal":"Cover withdrawal   /   "+(group==Group.All?Group.Foot:group);
                 Button(page,name,Top,0,-369,560,()=>{battle.CoverRetreat(group);battle.TogglePause();});
-                Wrap(page,-445,"The selected division holds here. Archers and badly hurt troops leave first. Reach the southern edge clear of pursuers.",17,Quiet,730,88);
+                Wrap(page,-432,"The selected division holds here. Archers and badly hurt troops leave first. Reach the southern edge clear of pursuers.",17,Quiet,730,88);
             }
+            int ally=battle.AvailableArmy;
+            if(ally>=0)Button(page,"Request aid   /   "+World.lords[ally].name,Top,0,-502,550,()=>
+            {battle.RequestArmy();battle.TogglePause();});
             Button(page,"Resume",Top,-165,-560,300,battle.TogglePause,true);
             Button(page,"Back",Top,165,-560,300,()=>SetScreen(battle.State));
         }

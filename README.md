@@ -4,6 +4,18 @@ An original single-player, third-person battle game for Unity 6000.3.2f1, inspir
 
 ## Play
 
+### Command and campaign
+
+- On **Formation**, enable **Inspect ranks** before an open battle. Walk the line, select a division with **G**, place it with **E**, then attack to begin. The enemy waits while you deploy.
+- Pause and open **Field orders**. Choose **Brace spears** to meet a charge. In a siege defense, cycle **Defense** to post a division at the gate, either ladder, the towers or the reserve. In open campaign battles, **Request aid** appears when a nearby allied lord can send troops.
+- **Company → Field book → Company affairs** lets you appoint up to four elite bodyguards, read the roll of honor, check companion ties or exchange prisoners. In **Army service**, toggle **One patrol** to **Five battles** to follow a lord for a term.
+- At a siege camp, open **Siege terms** for surrender, safe passage or evacuation. After a battlefield victory, **Pack → Share the spoils** lets you claim equipment and surviving horses.
+- Watch the enemy lord. Bold leaders charge, proud leaders flank, kind leaders defend, and greedy leaders may try to lure your company into an ambush.
+
+See the [rules and limits](Docs/Skirmish.md#command-and-campaign-additions) and [manual checks](Docs/Playtesting.md#manual-checks-for-the-twelve).
+
+### Getting started
+
 On **Formation**, cycle the last column for Foot and Riders to split off soldiers by equipment. Apply deployment, then use **G** in battle to select Vanguard or Reserve.
 
 The map shows which line starts near woods, high ground or a bridge. Click a trader on the road to intercept an enemy caravan or help an ally marked **Raiders nearby**. Guard the wagons to save their cargo.
@@ -54,6 +66,8 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | All troops follow or charge | T |
 | Show the map and orders | M |
 | Choose a troop group | G |
+| Position troops during inspection | G selects the division, E places it ahead of you, Attack begins battle. |
+| Set defense posts, brace spears or summon allies | Pause → Field orders |
 | Charge, follow, hold, advance, back, retreat | F1 to F6 |
 | Charge through a division once and regroup behind the captain | Aim at an enemy and press F7. |
 | Volley with missiles and attack spells | F8 to prepare, F8 again to release. H returns to free fire. |

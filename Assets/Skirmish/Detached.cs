@@ -30,7 +30,7 @@ namespace Briarwatch
         public int Defenders(int site)=>places[site].troops+posted[site].Total;
         public Party Leads(int companion)=>parties.Find(p=>p.hero==companion);
         public Convoy Escorts(int companion)=>convoys.Find(c=>c.lead==companion+1);
-        public bool Abroad(int companion)=>Leads(companion)!=null || Escorts(companion)!=null || heroes[companion].herald>0;
+        public bool Abroad(int companion)=>heroes[companion].heldBy>0 || Leads(companion)!=null || Escorts(companion)!=null || heroes[companion].herald>0;
         public bool Beside(Party p)=>(p.At-Spot).sqrMagnitude<42*42;
         public int Command(Party p)=>Mathf.Min(30,10+heroes[p.hero].level*2+craft[0]*2);
 
@@ -287,7 +287,7 @@ namespace Briarwatch
                 c!=null?"Leads the caravan to "+w.places[c.to].name:
                 seat>=0?"Governs "+w.places[seat].name:
                 h.herald>0?$"Speaks for you until day {h.herald}":
-                h.rest>0?$"Recovering for {h.rest} more days":head>=0?"With the company   /   Leads the "+DivisionName(head).ToLowerInvariant():"With the company";
+                h.heldBy>0?"Held by   /   "+World.lords[h.heldBy-1].name:h.rest>0?$"Recovering for {h.rest} more days":head>=0?"With the company   /   Leads the "+DivisionName(head).ToLowerInvariant():"With the company";
             Write(card,-66,about,17);
             float y=-112;
             void Line(string label,string text)

@@ -6,16 +6,17 @@ namespace Briarwatch
     public sealed partial class Marches
     {
         // Lords already at the settlement joined through Muster. Look down
-        // the road for one uncommitted friendly host, only during a defense.
-        public int ReliefLord(BattlePlan plan)
+        // the road for one uncommitted friendly host.
+        public int ReliefLord(BattlePlan plan,bool field=false)
         {
             int chosen=-1;
-            float best=110;
+            float best=field?160:110;
             for(int i=0;i<lords.Length;i++)
             {
                 var l=lords[i];
-                if(l.gone || l.held>0 || l.men<2 || l.at==here || !Ally(l.house) || FightOf(i)!=null ||
+                if(l.gone || l.held>0 || l.men<2 || (!field && l.at==here) || !Ally(l.house) || FightOf(i)!=null ||
                    plan.lords.Exists(o=>o.id==i))continue;
+                if(field && (l.follow>0 || l.under>0 || SiegeOf(l.at)!=null || Beside(i)))continue;
                 float range=Vector2.Distance(l.At,Spot);
                 if(range<best){chosen=i;best=range;}
             }
@@ -89,23 +90,40 @@ namespace Briarwatch
             return true;
         }
 
+        int ReliefSpace=>BattlePlan.Most-Count(Company.Guard)-Waiting(Company.Guard)-(Plan.support?.Total??0)-1;
+        public int AvailableArmy=>OnExpedition && !Inspecting && !Challenging && !Leaderless && !Withdrawing &&
+            !ReliefArrived && Plan.relievingLord<0 && Plan.goal==Goal.Rout && Field.Open && !Plan.camp &&
+            operation is Operation.Ambush or Operation.Patrol or Operation.Meet or Operation.Waylay && ReliefSpace>0
+            ? World.ReliefLord(Plan,true):-1;
+
+        public bool RequestArmy()
+        {
+            int id=AvailableArmy;
+            if(id<0)return false;
+            Plan.relievingLord=id;siegeTime=0;
+            cues.Play("Horn");Announce("Reinforcements requested   /   "+World.lords[id].name);
+            return true;
+        }
+
         float siegeTime;
         public bool ReliefArrived {get;private set;}
         void BringRelief(float dt)
         {
-            if(!OnExpedition || Plan.goal!=Goal.Hold || Plan.relievingLord<0 || ReliefArrived)return;
+            if(!OnExpedition || Plan.goal is not (Goal.Hold or Goal.Rout) || Plan.relievingLord<0 || ReliefArrived)return;
             int id=Plan.relievingLord;
             var l=World.lords[id];
             siegeTime+=dt;
             if(siegeTime<9+Vector2.Distance(l.At,World.Spot)*.1f)return;
-            int n=Mathf.Min(l.men,12,BattlePlan.Most-Count(Company.Guard)-Waiting(Company.Guard)-1);
+            int n=Mathf.Min(l.men,12,ReliefSpace);
             if(n<=0)return;
             ReliefArrived=true;
             var party=World.Army(l.house,n);
             float wing=l.At.x<World.Spot.x?-1:1;
             for(int i=0;i<=n;i++)
             {
-                var p=ClearSpawn(Field.Point(wing*(10+i%6*2),-Field.South-10-i/6*2));
+                var arrival=Plan.goal==Goal.Hold?Field.Point(wing*(10+i%6*2),-Field.South-10-i/6*2)
+                    :Field.Clamp(Field.Point(wing*(Field.Radius-4-i/6*2),-4-i%6*2));
+                var p=ClearSpawn(arrival);
                 var unit=Spawn(Company.Guard,i==0?Role.Cavalry:party.At(i-1),p.x-Field.Center.x,p.z-Field.Center.z,
                     tier:i==0?2:party.TierAt(i-1),folk:l.house);
                 unit.ReliefFor=id;

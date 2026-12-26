@@ -111,10 +111,10 @@ namespace Briarwatch
             {
                 // Prisoners in chains slow everybody down.
                 float men=Size+captives*.5f;
-                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(scout?.05f:0)+.15f*Remounted+.015f*Helps(Office.Scout))*(Load>Wagons*3/4?.88f:1)*(Perked(Perk.Pathfinder)?1.06f:1)*Going;
+                return 18*(1-Mathf.Min(.28f,men*.0055f))*(1+.18f*troops.riders/men+.03f*craft[3]+(FreeCompanion(1)?.05f:0)+.15f*Remounted+.015f*Helps(Office.Scout))*(Load>Wagons*3/4?.88f:1)*(Perked(Perk.Pathfinder)?1.06f:1)*Going;
             }
         }
-        public float Sight=>(120+(scout?30:0)+8*Helps(Office.Scout)+craft[3]*14+(Perked(Perk.FarSight)?30:0))*Haze;
+        public float Sight=>(120+(FreeCompanion(1)?30:0)+8*Helps(Office.Scout)+craft[3]*14+(Perked(Perk.FarSight)?30:0))*Haze;
         public bool Sees(Vector2 p)=>(p-Spot).sqrMagnitude<=Sight*Sight;
 
         // Days that a march along a straight line takes.
@@ -170,6 +170,7 @@ namespace Briarwatch
         // Orders to march. They only set the goal: March moves the company.
         bool Halted()
         {
+            if(OnCampaign && !Barred){message="Leave service to travel independently.";return true;}
             if(foe>=0){message=lords[foe].name+" blocks your way. Fight, pay or slip past.";return true;}
             if(ambush>0 || sortie){message="Deal with the attackers first.";return true;}
             if(prisoner>=0){message="First decide what to do with "+lords[prisoner].name+".";return true;}

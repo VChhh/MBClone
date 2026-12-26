@@ -19,7 +19,7 @@ namespace Briarwatch
                 0=>Role.Infantry,1=>Role.Archer,2=>Role.Cavalry,_=>Role.Mage
             };
             int bonus=section!=null?Loadout.RankFocus(campaign?World.side:plan.allied,tier):
-                campaign && subject==0 && World.sage?3:0;
+                campaign && subject==0 && World.FreeCompanion(3)?3:0;
             int power=gear.MagicPower(role,bonus);
             var kit=gear.field.Resolve(role,gear.weapon,power,subject==0?(campaign?World.art:plan.art):Art.Ember);
             void Again(int slot)=>KitPage(campaign,subject,slot,tier);

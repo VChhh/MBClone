@@ -164,6 +164,8 @@ namespace Briarwatch
             {
                 var h=heroes[i];
                 if(h.rest>0) h.rest--;
+                CheckCaptivity(i);
+                if(h.heldBy>0)continue;
                 if(!Has(i)) continue;
                 var f=Fellows[i];
                 if(day%3==0) h.mood+=Math.Sign(Content-h.mood);

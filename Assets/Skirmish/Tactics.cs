@@ -8,8 +8,10 @@ namespace Briarwatch
         public Order Order;
         public ArmOrder Weapons;
         public AssaultPost Post;
+        public Defense Guard;
+        public bool Spears;
         public Group Priority;
-        public float Interval=>Shape==Rank.Shieldwall?1.1f:Gap;
+        public float Interval=>Spears?1.3f:Shape==Rank.Shieldwall?1.1f:Gap;
         public Rank Shape;
         public float Gap=1.65f;
         public Vector3 Point, Forward=Vector3.forward;
@@ -23,6 +25,7 @@ namespace Briarwatch
         public bool Regrouping, Release;
         public void CancelSpecial()
         {
+            Guard=Defense.Free;Spears=false;Post=AssaultPost.Auto;
             if(VolleyAt>0)HoldFire=false;
             PassUntil=VolleyAt=0;
             Regrouping=Release=false;
@@ -36,10 +39,11 @@ namespace Briarwatch
                 // Large divisions stand wider, four ranks deep at most.
                 _ => Mathf.Min(count,Mathf.Clamp(Mathf.CeilToInt(count*.25f),10,24))
             };
+            if(Spears)columns=Mathf.Clamp((count+1)/2,1,16);
             columns=Mathf.Max(1,columns);
             int row=i/columns;
             float x=(i%columns)-(Mathf.Min(columns,count-row*columns)-1)*.5f;
-            if(Shape==Rank.Wedge)
+            if(!Spears && Shape==Rank.Wedge)
             {
                 // Successive chevrons keep a large group inside the arena.
                 int flank=(i%11+1)/2;

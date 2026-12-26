@@ -15,7 +15,7 @@ namespace Briarwatch
         {
             if(!Plan.Walled || !Plan.town || !Plan.street)return;
             var line=units.FindAll(u=>u.Present && u.Team!=Stormers && u.Team!=Company.Target &&
-                u!=Player && (u.Title==null || u.Service is {sworn:false}) && !u.Summoned);
+                u!=Player && u.Escort<0 && (u.Title==null || u.Service is {sworn:false}) && !u.Summoned);
             if(line.Count<12)return;
             // Posting the first infantry file to the street stripped one wing and
             // removed the highest ranks from the gate. Take a cross-section instead.

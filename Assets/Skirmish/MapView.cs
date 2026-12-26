@@ -302,6 +302,15 @@ namespace Briarwatch
             Write(side,-30,w.afield?country:w.Site.name,28);
             Write(side,-64,w.afield && !w.concealed && w.ApproachHint!=null?w.ApproachHint:w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Defenders(w.here)} men"+(w.fief[w.here]?"   /   Your fief":"")+(!w.afield && w.Burned(w.here)?"   /   Burned":"")+(!w.afield && w.SiegeOf(w.here)!=null?"   /   Besieged":""),16,Quiet);
             if(w.vigor<100 && (w.ambush>0 || w.sortie || w.foe>=0)) Write(side,-404,$"You fight at {w.vigor}% health until tomorrow.",15,Accent);
+            if(w.OnCampaign && !w.Barred)
+            {
+                Write(side,-137,w.ServiceSummary,18,Accent);
+                Write(side,-180,w.SoldierRank+"   /   "+w.SoldierPay+" crowns",18);
+                if(w.CanEnlist(w.serviceLord-1))
+                    Row(-240,("Take the field",()=>battle.Depart(Operation.Service,false,w.serviceLord-1),true));
+                Row(-314,("Leave service",Do(w.LeaveHost),false));
+                return;
+            }
             if(w.concealed)
             {
                 if(w.Opportunity)
@@ -391,7 +400,7 @@ namespace Briarwatch
                 built+="   /   "+((w.Siegeworks&Engines.Tower)!=0?"Tower ready":"No tower");
                 Write(side,-122,w.making!=0?$"Building the {Marches.EngineName((Engines)w.making)}: {w.makingLeft} days left":built,15,Quiet);
                 Row(-162,("Ram   2",Do(()=>w.Make(Engines.Ram)),false),("Mangonel   3",Do(()=>w.Make(Engines.Mangonel)),false),("Tower   4",Do(()=>w.Make(Engines.Tower)),false));
-                Row(-216,("Storm the walls",Go(Operation.Claim),true),("Demand surrender",Do(w.Demand),w.WouldYield));
+                Row(-216,("Storm the walls",Go(Operation.Claim),true),("Siege terms",SiegeTermsPage,w.WouldYield));
                 Row(-270,("Wait a day",Do(w.Rest),false),(Until,Do(w.Linger),false),("Strike the camp",Do(w.Decamp),false));
                 if(enemy>=0) Row(-324,("Other ways in",SchemePage,w.DoorOpen),("Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
                 else Row(-324,("Other ways in",SchemePage,w.DoorOpen));

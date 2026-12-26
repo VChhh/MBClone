@@ -13,11 +13,21 @@ namespace Briarwatch
         public int shares;
         public int Leavings { get{int sum=0;foreach(var i in haul) sum+=i.Value;return sum/5;} }
 
-        string Spoils(int enemies,bool rich)
+        public bool fieldLoot;
+        string Spoils(int enemies,bool rich,List<Item> recovered)
         {
             Divide();
             var rng=new System.Random(day*977+wins*131+here);
             int n=Mathf.Clamp(1+enemies/9,1,4);
+            if(recovered!=null)
+            {
+                fieldLoot=true;
+                int take=Mathf.Min(n*2+1,recovered.Count);
+                haul.AddRange(recovered.GetRange(0,take));
+                shares=Mathf.Min(n,take);
+                return take>0?$"Choose {shares} of {take} pieces of loot":"Nothing is left to share out.";
+            }
+            // Battles resolved on the map have no equipment instances.
             for(int i=0;i<n*2+1;i++)
             {
                 int slot=rng.Next(13) switch {<4=>0,<6=>1,<9=>2,9=>3,var k=>k-6};
@@ -45,7 +55,7 @@ namespace Briarwatch
         public int Divide()
         {
             int worth=Leavings;
-            crowns+=worth;haul.Clear();shares=0;
+            crowns+=worth;haul.Clear();shares=0;fieldLoot=false;
             return worth;
         }
         void HaulValid()
@@ -144,7 +154,7 @@ namespace Briarwatch
             Overlay=true;
             var r=MarketPanel("Loot","SPOILS OF BATTLE",back);
             Write(r,-140,w.haul.Count==0?"Nothing is left to share out.":$"You may still take {w.shares}    /    Pack {w.pack.Count} of {Marches.PackSize}",19);
-            Write(r,-178,"The company sells whatever you leave.",16,Quiet);
+            Write(r,-178,w.fieldLoot?"Recovered from the field. The company sells whatever you leave.":"The company sells whatever you leave.",16,Quiet);
             for(int i=0;i<w.haul.Count;i++)
             {
                 int n=i;

@@ -169,7 +169,7 @@ namespace Briarwatch
         public bool WouldYield=>Besieging && campDays>=2 && (Site.troops<=3 || Site.troops*Nerve<=ReadyCount);
         public void Demand()
         {
-            if(!Besieging) return;
+            if(!CanParley) return;
             if(!WouldYield){message=Site.troops>3 && Site.troops*Nerve>ReadyCount?"They laughed from the wall. There are still too many of them.":"They want two days to think about it.";return;}
             string name=Site.name;
             Conquer();

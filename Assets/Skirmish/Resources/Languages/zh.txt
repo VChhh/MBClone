@@ -3994,3 +3994,61 @@ Points # = #分
 Patrols # = 巡逻#次
 Earnings # = 收入#克朗
 Victories # = 胜利#次
+
+Watch left ladder = 守左梯
+Watch right ladder = 守右梯
+Hold the towers = 驻守塔楼
+Yard reserve = 庭院预备队
+Defend the gate = 守卫城门
+Defense = 防守
+Brace spears = 列枪拒马
+Release spears = 解除枪阵
+Inspect ranks = 检阅部队
+Interact to place = 互动部署
+Attack to start = 攻击开始战斗
+Battle joined = 战斗开始
+Place division = 部署分队
+
+Company affairs = 军中事务
+Bodyguards = 亲卫
+Roll of honor = 英烈名录
+Companion ties = 同伴关系
+Choose up to four elites to stay by your side. = 可选最多四名精锐随身护卫。
+Train an elite soldier first. = 请先培养精锐士兵。
+Dismiss guard = 解除护卫
+Stand guard = 担任亲卫
+Unavailable = 暂不可用
+In memory of the fallen = 纪念阵亡将士
+No names yet. = 暂无记录。
+Comrades = 战友
+Joint victories build trust. = 共同获胜可提升信任。
+Commanders answer for fallen companions. = 指挥官要为倒下的同伴负责。
+Recruit two companions first. = 请先招募两名同伴。
+
+Request aid = 请求援军
+Reinforcements requested = 已请求援军
+The enemy springs an ambush = 敌军发动伏击
+
+Released from service = 已退役
+Leave service to travel independently. = 退役后才能独自旅行。
+Five battles = 五场战斗
+One patrol = 一次巡逻
+Join campaign = 随军出征
+Take the field = 上阵
+Leave service = 退役
+Follow one lord for five battles. Survive three victories to earn a fine sword. Leave early to forfeit it. = 跟随同一位领主作战五次。获胜并生还三次即可获得精良的剑。提前退役将失去奖励。
+
+Held by = 被俘于
+Returned from captivity = 已获释归队
+Prisoner exchange = 交换俘虏
+Send prisoners of their house or a lord in your column. = 可用对方家族的俘虏或随军押送的领主交换人质。
+No exchange is available. = 目前无法交换。
+
+Siege terms = 围城谈判
+Safe passage = 安全通行
+Evacuation = 撤离
+Wait two days and overwhelm a weakened garrison. = 等待两天，以优势兵力迫使守军投降。
+Wait a day and outnumber them two to one. Soldiers may reinforce another garrison. = 等待一天，兵力至少达到守军的两倍。守军可增援另一座据点。
+Match the defenders and fund their departure. The garrison disbands. = 兵力不低于守军并资助其撤离。守军解散。
+
+Recovered from the field. The company sells whatever you leave. = 从战场上回收。队伍会卖掉你没带走的战利品。

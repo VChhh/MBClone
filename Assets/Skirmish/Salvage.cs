@@ -42,6 +42,33 @@ namespace Briarwatch
             drops.Add(drop);
         }
 
+        // Offer a mix before repeating a category. Only actual field casualties leave gear.
+        public List<Item> RecoverField()
+        {
+            var result=new List<Item>();
+            if(!OnExpedition || InService || Plan.arena || Plan.goal==Goal.Duel)return result;
+            var horses=new List<Item>();var arms=new List<Item>();var coats=new List<Item>();
+            var seen=new HashSet<Steed>();
+            foreach(var u in units)
+            {
+                if(u.Team!=Company.Raider || u.Summoned || u.Alive || u.Routed)continue;
+                var g=u.Gear;
+                if(u.Ride is {Alive:true} horse && horse!=Horse && strays.Contains(horse) &&
+                   (!Player.Mounted || Player.Ride!=horse) && seen.Add(horse))
+                    horses.Add(new Item(3,(int)g.breed,g.breedGrade));
+                arms.Add(new Item(0,(int)g.weapon,g.weaponGrade,g.blade,g.grip));
+                coats.Add(new Item(2,(int)g.mail,g.mailGrade));
+                if(u.HasLauncher)arms.Add(new Item(1,(int)g.ranged,g.rangedGrade));
+            }
+            for(int i=0;result.Count<9 && i<arms.Count;i++)
+            {
+                if(i<horses.Count)result.Add(horses[i]);
+                if(result.Count<9)result.Add(arms[i]);
+                if(result.Count<9 && i<coats.Count)result.Add(coats[i]);
+            }
+            return result;
+        }
+
         void LeaveBehind(Fighter fallen)
         {
             if(Plan.goal==Goal.Duel || fallen.Perched || fallen.Job is not (Role.Infantry or Role.Archer or Role.Cavalry)) return;

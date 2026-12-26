@@ -10,7 +10,7 @@ namespace Briarwatch
         public int hidOn;
         public bool CoverForAmbush=>afield && LandAt(Spot) is Land.Wood or Land.Hill;
         public int Exposure=>Mathf.Clamp(24+Size/2+herd*2-4*Skill(7)-Helps(Office.Scout)-
-            (scout?6:0)-(Dark?12:0)-(Sky==Weather.Fog?9:0),5,95);
+            (FreeCompanion(1)?6:0)-(Dark?12:0)-(Sky==Weather.Fog?9:0),5,95);
 
         bool PassingLord(int i)=>i>=0 && i<lords.Length && !lords[i].gone && !Gone(lords[i].house) &&
             Enemy(i) && Beside(i) && FightOf(i)==null && lords[i].follow<=0;

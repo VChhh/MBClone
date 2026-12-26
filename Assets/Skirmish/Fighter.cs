@@ -72,6 +72,7 @@ namespace Briarwatch
         public int Tier, Champion=-1, Lord=-1;
         public string Title;
         public Soldier Service,Runaway;
+        public int Escort=-1;
         public bool Sheathed;
         // Carries the colors of the army on the back. Everyone nearby stands firmer for it.
         public bool Bearer { get; private set; }

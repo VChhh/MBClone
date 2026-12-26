@@ -72,7 +72,7 @@ namespace Briarwatch
         public int waves;
         public bool manualBlock, friendlyFire;
         public CompanySetup[] formation=CompanySetup.Standard();
-        public bool deploy;
+        public bool deploy,inspect;
         public Art art;
         public Hour hour;
         public Weather weather;

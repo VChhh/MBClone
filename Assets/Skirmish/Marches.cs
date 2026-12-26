@@ -22,6 +22,7 @@ namespace Briarwatch
     [Serializable]
     public sealed partial class Marches
     {
+        public bool inspect;
         public int version=1, day=1, here, crowns=240, renown, xp, level=1, talents, drill, captives;
         public int courier=-1, due, tax=1, merchant, morale=85, wins;
         public bool scout, healer, marshal;
@@ -270,6 +271,7 @@ namespace Briarwatch
         public bool Plan(Operation op,BattlePlan plan,int traveler=-1)
         {
             NewSeason();
+            if(OnCampaign && !Barred && op!=Operation.Service){message="Leave service to travel independently.";return false;}
             inFinal=op==Operation.Final;
             if(inFinal)
             {
@@ -318,6 +320,7 @@ namespace Briarwatch
             plan.goal=ring?Goal.Duel:op==Operation.Guard || op==Operation.Meet && Shielded && !fray?
                 Fortified?Goal.Hold:meeting?Goal.Rout:Goal.Defend:
                 op==Operation.Claim?Fortified?Goal.Siege:Goal.Control:Goal.Rout;
+            plan.inspect=inspect && !small && !ring;
             plan.deploy=drilled && !ring;plan.formation=formation;plan.friendlyFire=false;plan.manualBlock=false;
             plan.arena=ring;plan.yard=op==Operation.Spar?sparring:0;
             plan.lists=op==Operation.Bout && !inFinal?Event:Lists.Single;
@@ -328,8 +331,8 @@ namespace Briarwatch
                 if(plan.captain.field.chosen) plan.captain.field.ClearDuplicate(Weapon.Pike);
             }
             plan.art=art;
-            if(scout){plan.captain.skill+=2;plan.captain.riding+=2;}
-            if(sage)plan.captain.focus+=3;
+            if(FreeCompanion(1)){plan.captain.skill+=2;plan.captain.riding+=2;}
+            if(FreeCompanion(3))plan.captain.focus+=3;
             plan.friends=op==Operation.Lair?Detachment(8,false):op==Operation.Rescue?Detachment(4,false):op==Operation.Manhunt?Detachment(3,false):troops.Copy();
             plan.town=plan.Walled && Site.type==SiteType.Town;
             bool streets=op is Operation.Rescue or Operation.Manhunt || plan.town || !Fortified && op is Operation.Claim or Operation.Guard or Operation.Raid;
@@ -392,7 +395,7 @@ namespace Briarwatch
 
         // fell: the captain was struck down, rather than leaving the field.
         // sent: the company fought without the captain. caught: the enemy lord did not get away.
-        public void Finish(Operation op,bool won,int kills,int prisoners,Roster losses,bool fell=false,bool sent=false,bool caught=true)
+        public void Finish(Operation op,bool won,int kills,int prisoners,Roster losses,bool fell=false,bool sent=false,bool caught=true,System.Collections.Generic.List<Item> recovered=null)
         {
             op=AfterContact(op);
             if(op==Operation.Final){FinalResult(won);return;}
@@ -436,14 +439,14 @@ namespace Briarwatch
                 int purse=55+10*kills+Headmoney(op,beaten,kills);
                 if(op is Operation.Meet or Operation.Sally) Opinion(Nature.Bold,1);
                 crowns+=purse;prisoners=Bind(prisoners,beaten>=0?lords[beaten].house:Rival(here));wins++;tally.won++;if(outnumbered)tally.outnumbered++;renown+=fame;
-                Gain(sent?25:45+12*kills);drill+=warden?3:2;Fought();Schooling(kills);
+                Gain(sent?25:45+12*kills);drill+=FreeCompanion(2)?3:2;Fought();Schooling(kills);
                 if(op is Operation.Patrol or Operation.Guard or Operation.Lair) Favor(here,3);
                 // Shared among many, the thanks of each lord are smaller.
                 foreach(var (i,_) in helpers){lords[i].favor+=Mathf.Max(2,8-2*helpers.Count);lords[i].deeds++;}
                 foreach(var c in contracts)
                     if(c.target==here && (c.kind==Errand.Lair && op==Operation.Lair || c.kind==Errand.Rescue && op==Operation.Rescue || c.kind==Errand.Fugitive && op==Operation.Manhunt)) c.done=true;
-                string found=Spoils(kills+4,op==Operation.Meet);
-                message=$"Victory   /   +{purse} crowns   +{fame} renown   +{(warden?3:2)} training   /   {found}"+(prisoners>0?$"   /   Prisoners {prisoners}":"");
+                string found=Spoils(kills+4,op==Operation.Meet,recovered);
+                message=$"Victory   /   +{purse} crowns   +{fame} renown   +{(FreeCompanion(2)?3:2)} training   /   {found}"+(prisoners>0?$"   /   Prisoners {prisoners}":"");
                 Unshackle(op,op is Operation.Meet or Operation.Sally?beaten:-1);
                 if(op==Operation.Claim)
                 {

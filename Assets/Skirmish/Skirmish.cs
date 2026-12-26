@@ -259,6 +259,7 @@ namespace Briarwatch
                     else StandReady();
                     if(Plan.raidWorks && Plan.goal==Goal.Hold)BeginRaid();
                     else StartChallenge();
+                    StartInspection();
                 }
             }
             Physics.SyncTransforms();
@@ -367,8 +368,10 @@ namespace Briarwatch
         public void Simulate(float dt)
         {
             if (!Playing || dt <= 0) return;
+            if(Inspecting){InspectStep(dt);return;}
             if(Challenging){ChallengeStep(dt);return;}
             Elapsed += dt;
+            if(Plan.goal==Goal.Rout)BringRelief(dt);
             HitMarker = Mathf.Max(0,HitMarker-dt);
             SpellDelay = Mathf.Max(0,SpellDelay-dt);
             if(!Player.Floating) Mana = Mathf.Min(100, Mana + dt*((Player.Gear.Has(Perk.Wellspring)?9:6)+(Player.Gear.weapon.Has(Trait.Channels) && !Player.Bow?3:0)));

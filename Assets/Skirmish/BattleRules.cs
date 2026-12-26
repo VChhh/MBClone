@@ -23,7 +23,7 @@ namespace Briarwatch
         public bool Finished => State==Phase.Won || State==Phase.Lost;
         int reserves;
         Line pending=Line.Right;
-        public string Mission => UnderOrders?ServiceOrder:Field.InnerHP>0?InnerMission:Withdrawing?WithdrawalGoal:Plan.caravan!=null?CartMission:Raiding?RaidMission:Challenging ? $"Duel on foot   /   {Mathf.CeilToInt(45-duelTime)} s" : State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
+        public string Mission => Inspecting?InspectionGoal:UnderOrders?ServiceOrder:Field.InnerHP>0?InnerMission:Withdrawing?WithdrawalGoal:Plan.caravan!=null?CartMission:Raiding?RaidMission:Challenging ? $"Duel on foot   /   {Mathf.CeilToInt(45-duelTime)} s" : State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
             Goal.Control => $"Control the ring   {Progress:0} / 15 s",
             Goal.Defend => $"Protect the banner   {Mathf.Max(0,Watchtime-Elapsed):0}s   |   Breach {Progress:0} / 12",
             Goal.Siege when InStreet => $"Clear the street   {Count(Company.Raider)+Waiting(Company.Raider)} left",

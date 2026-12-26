@@ -253,7 +253,10 @@ namespace Briarwatch
 
             bool allied=u.Team==Company.Guard, storming=!Raiding && Plan.Walled && u.Team==Stormers, led=allied || Commanded;
             var order=allied?Orders(u.Under):foeOrders[(int)u.Division];
-            bool specified=allied && order.Weapons!=ArmOrder.Automatic && !u.Perched && PreferredBlade(u,order.Weapons);
+            if(allied && GuardCaptain(u,dt))return;
+            if(allied && TowerDuty(u,order,dt))return;
+            var preference=order.Spears?ArmOrder.Polearms:order.Weapons;
+            bool specified=allied && preference!=ArmOrder.Automatic && !u.Perched && PreferredBlade(u,preference);
             bool holdFire=allied && (order.HoldFire || specified);
             if(ai.Charging>0)
             {
@@ -319,9 +322,9 @@ namespace Briarwatch
                 if(!specified && !shouldShoot && enemy && u.CanAttack)ChooseBlade(u,enemy);
             }
             // A division that holds a place defends it together, and then goes back. A shieldwall never opens.
-            if(!engage && allied && enemy && order.Order==Order.Hold && !order.Regrouping && order.Shape!=Rank.Shieldwall && !u.Bow && !behindWall)
+            if(!engage && allied && enemy && order.Order==Order.Hold && !order.Regrouping && order.Shape!=Rank.Shieldwall && !order.Spears && !u.Bow && !behindWall)
             {
-                float ground=u.Mounted?16:9;
+                float ground=order.Guard==Defense.Reserve?5:u.Mounted?16:9;
                 engage=distance<ground && Vector3.ProjectOnPlane(enemy.Position-order.Point,Vector3.up).sqrMagnitude<ground*ground;
             }
             // Nobody leaves the stakes for an enemy on the other side.
@@ -329,7 +332,12 @@ namespace Briarwatch
             if(led && order.Order!=Order.Charge && !engage)
             {
                 destination=order.Order==Order.Follow ? Player.Position : order.Point;
-                destination+=order.Offset(u.Slot,allied?groups[(int)u.Under]:foeGroups[(int)u.Division]);
+                if(order.Guard!=Defense.Free)
+                {
+                    int width=Mathf.Min(6,groups[(int)u.Under]);
+                    if(width>0)destination+=new Vector3((u.Slot%width-(width-1)*.5f)*1.35f,0,u.Slot/width*1.45f);
+                }
+                else destination+=order.Offset(u.Slot,allied?groups[(int)u.Under]:foeGroups[(int)u.Division]);
                 if(u.Division==Group.Bows || u.Division==Group.Mystics) destination-=order.Forward*2.8f;
                 // The captain of a division stands in front of it.
                 if(u.Heads!=Group.All && order.Shape!=Rank.Square) destination=(order.Order==Order.Follow?Player.Position:order.Point)+order.Forward*(u.Heads is Group.Bows or Group.Mystics?-1:1.8f);
@@ -415,7 +423,8 @@ namespace Briarwatch
                 v*=.72f;
                 face=behindWall && !allied?face:toward.normalized;
             }
-            AvoidCrowd(u,ref v,wall?1.05f:1.52f);
+            if(!SetSpears(u,order,specified,ref v,ref face))
+                AvoidCrowd(u,ref v,wall || order.Spears?1.05f:1.52f);
             u.Move(u.WindingUp && !u.Mounted ? Vector3.zero : v,face,dt,Field);
             if(!enemy || !u.CanAttack || distance>range+.34f || behindWall || guardGate) return;
             if(shouldShoot)

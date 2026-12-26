@@ -2,6 +2,12 @@
 
 ## Verification record
 
+**Twelve additions, 26 December 2026.** Codex ran the Unity 6000.3.2f1 Play Mode suite at 1280 × 720 with `-companyPreviews -battlePreviews -siegeProbe -chargePairs`. All 369 passed in `Logs/TwelveFinal.xml`. After strengthening the placement, aid and spear tests, all 39 follow-up tests passed in `Logs/TwelveSecond.xml` with `-companyPreviews -siegeProbe -second` and filter `Twelve;Thirteen;TheNewPages;LanguageTests;KeepsAreDefended;SiegeProbe`. Both had zero failures or skips. No player build.
+
+- All 13 scenarios finished, eight wins and five losses. Standard assaults ended in 84, 88 and 114 simulated seconds. Standard defenses ended in 91, 84, 109 and 101 seconds. Only the evenly matched defense won. The other two assaults took 157 and 63 seconds. Open battles took 70, 85, 88 and 89 seconds. The player lost the riders scenario.
+- All 24 staged cavalry pairs finished with the same winners with and without charge morale. In a separate frontal contact test the new brace order put actual carried pikes in both ranks. The charging horse took damage and the rider was staggered. The foot soldiers lost no health or division morale from that impact.
+- The campaign recording reached victory at 62.4 seconds. Reviewed field orders, siege terms, bodyguards, company affairs, exchange, ties and service previews, including large English and Chinese pages. The [manual checks](#manual-checks-for-the-twelve) cover longer play and player judgment.
+
 **26 December 2026.** Codex verified the combined feature sets before publication on `briarwatch-v2`. All 354 tests passed in the expanded Play Mode run (`PrePushFull26`), including the campaign film, both preview sets, the regular siege probe and 24 staged cavalry pairs. The follow-up (`PrePushSecond26`) passed 23 of 23 with the alternate probe, language checks and Thirteen tests. Neither run had failures or skips. The 13 standard scenarios took 63–157 simulated seconds with 8 wins and 5 losses. No player build.
 
 **Seven field and siege features, 25 December 2026.** Codex ran Unity 6000.3.2f1 Play Mode with `-screen-width 1280 -screen-height 720 -companyPreviews -battlePreviews -siegeProbe -chargePairs`. All 336 passed with zero failures or skips. `Logs/EightSevenFinal.xml` includes 12 new tests. The [probe results](#probe-results-on-25-december-2026) include both standard battle sets. No player build was made.
@@ -510,3 +516,17 @@ The recorded captain won at 62.4 seconds, including 56 seconds in combat. The re
 | Open field, even, bows, riders and large | Won 70, won 85, lost 88, won 89 |
 
 All 13 trials ended within 240 seconds. Winners matched the previous seven-feature sample. The mounted field encounter lasted 11 seconds longer. Each result is a single run with the probe captain. The large-town fallback and gate tests separately drive the captain and selected troops through scripted steps. Their success establishes that the phases work. A continuing campaign and human balance checks remain useful, particularly in large defenses.
+
+## Manual checks for the twelve
+
+The [implementation ledger](Agents/Twelve.md) links the feature groups to recovery checkpoints. The focused Play Mode filter is `Twelve;TheNewPages;LanguageTests;KeepsCanBeStarvedOut;TheCaptainChooses`. Use a separate test campaign for manual play.
+
+1. Turn on **Inspect ranks** in Formation before an open rout battle. Walk, turn, select two divisions in succession with G, and place each with E. Confirm the clock and enemy stay still until Attack. Try the placement button on pause too.
+2. Give six foot soldiers pikes. Face approaching riders and select **Brace spears** under Field orders. Check both ranks face forward. Repeat with swords and compare a side attack. A normal movement order ends the brace.
+3. Defend a keep and a town. Cycle **Defense** separately for foot and bows. Check stair access and tower fire, both ladder assignments, gate, reserve and return to ordinary orders. In a large town check the transition inside.
+4. Under **Company → Field book → Company affairs** appoint four elites and try a fifth. Watch a guard intercept a foe. Check that a wounded soldier returns and a fallen veteran appears once in the roll. Assign two companions to commands and check their shared record after victories and losses.
+5. Meet lords of different temperaments in open fights against eight or more veteran-difficulty troops. Watch the opening and the change on contact. Use **Request aid** with an available ally nearby. Check the delay, single arrival and permanent losses.
+6. Sign on for five battles. Save and reload between sorties, follow the same lord and earn three surviving victories. Check the fine sword at discharge. Leave a second term early and check no reward is issued.
+7. Lose a companion to a hostile lord. Open **Prisoner exchange** with soldiers from the same house or a lord in your column. Rescue the companion, check the ledger after reloading, and try defeating the captor in a separate run.
+8. At an enemy siege camp, inspect **Siege terms** with too few troops, then sufficient troops and money. Verify the difference between waiting, safe passage and paid evacuation, including the destination garrison and absence of combat loot.
+9. Win against cavalry with one riderless surviving horse and a downed horse. Inspect **Pack → Share the spoils**. Test a full pack, taking a real item, saving and selling the rest. Check that arena bouts and service do not issue battlefield loot.

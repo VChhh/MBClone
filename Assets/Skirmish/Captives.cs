@@ -109,7 +109,11 @@ namespace Briarwatch
         void Unshackle(Operation op,int lord)
         {
             int n=0;
-            if(lord>=0) foreach(int i in HostOf(lord)){n+=lords[i].bound;lords[i].bound=0;}
+            if(lord>=0) foreach(int i in HostOf(lord))
+            {
+                n+=lords[i].bound;lords[i].bound=0;
+                for(int h=0;h<Friends;h++)if(heroes[h].heldBy==i+1)ReturnCompanion(h);
+            }
             else if(op is Operation.Patrol or Operation.Ambush or Operation.Lair) n=Chance(1710)%4;
             n=Mathf.Min(12,n);
             if(n==0) return;

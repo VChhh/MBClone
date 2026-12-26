@@ -28,6 +28,11 @@ namespace Briarwatch
             OpenOrders();
         }
 
+        public Nature? EnemyNature=>Commanded && OnExpedition && operation==Operation.Meet && World.foe>=0 &&
+            Plan.goal==Goal.Rout && Field.Open && !Plan.waylay && !Plan.camp?Marches.NatureOf(World.foe):null;
+        bool trap;
+        Vector3 trapLine;
+
         void OpenOrders()
         {
             int riders=foeGroups[(int)Group.Riders],shooters=foeGroups[(int)Group.Bows]+foeGroups[(int)Group.Mystics];
@@ -36,7 +41,24 @@ namespace Briarwatch
             // The garrison of a keep has its posts already. A storm must not wait: archers lose a duel with a wall.
             if(Plan.Walled) return;
             if(Plan.goal==Goal.Control){stand=Field.Objective;Take(Stance.Hold);return;}
-            Take(riders*4>=n?Stance.Flank:shooters*5>=n*2?Stance.Hold:Stance.Line);
+            trap=EnemyNature==Nature.Greedy;
+            Take(EnemyNature switch {
+                Nature.Bold=>Stance.Press,Nature.Kind=>Stance.Hold,Nature.Proud=>Stance.Flank,
+                Nature.Greedy=>Stance.Hold,_=>riders*4>=n?Stance.Flank:shooters*5>=n*2?Stance.Hold:Stance.Line});
+            // Draw the enemy towards a stationary center, then spring the wing from a grove.
+            if(trap)
+            {
+                trapLine=Field.Clamp(stand+Vector3.right*15+Vector3.back*6);
+                float best=18;
+                foreach(var grove in Field.Groves)
+                {
+                    var cover=Field.Point(grove.x,grove.y);
+                    float distance=Vector3.Distance(cover,trapLine);
+                    if(distance>=best || cover.z<Field.Center.z)continue;
+                    best=distance;trapLine=cover;
+                }
+                return;
+            }
             // Whoever waits for the enemy waits on a hill if there is one.
             if(Stance==Stance.Hold && Field.HighGround(stand,Vector3.back,26,out var top)) stand=top;
         }
@@ -73,6 +95,11 @@ namespace Briarwatch
             // Marching up takes longer on a larger field.
             float march=Mathf.Max(0,Field.Opening-16);
             bool open=Plan.goal is Goal.Rout or Goal.Defend;
+            if(trap && Stance==Stance.Hold && (gap<15 || stanceTime>=14+march*.25f || foes<foeStart*.85f))
+            {
+                trap=false;
+                Take(Stance.Press);Announce("The enemy springs an ambush");
+            }
             if(!open) Siegecraft(us,foes,friends,gap);
             else switch(Stance)
             {
@@ -104,6 +131,11 @@ namespace Briarwatch
                 d.Order=Stance==Stance.Press?Order.Charge:Stance==Stance.Withdraw?Order.Retreat:Order.Hold;
                 d.Shape=shapes[g];
                 d.Forward=ahead;
+                // A commander without cavalry sends the foot on the wide approach.
+                bool wing=g==(int)(foeGroups[(int)Group.Riders]>0?Group.Riders:Group.Foot);
+                if(trap && Stance==Stance.Hold && wing){d.Point=trapLine;continue;}
+                if(wing && Stance==Stance.Flank && EnemyNature==Nature.Proud)
+                {d.Point=Field.Clamp(them+right*(19+march*.15f));continue;}
                 d.Point=Field.Clamp((Group)g switch {
                     Group.Riders=>Stance==Stance.Flank?them+right*(17+march*.12f):stand+right*(11+Mathf.Max(0,foes-40)*.25f),
                     Group.Bows=>stand-ahead*1.5f,Group.Mystics=>stand-ahead*3,_=>stand});

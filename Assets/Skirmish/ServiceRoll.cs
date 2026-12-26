@@ -9,7 +9,7 @@ namespace Briarwatch
     public sealed class Soldier
     {
         public int number,kind,tier,joined,battles,kills,returns,post;
-        public bool sworn;
+        public bool sworn,guard;
         public House house;
         public Loadout arms;
         public List<string> captains=new();
@@ -49,6 +49,7 @@ namespace Briarwatch
                 s.arms?.Check();
                 serial=Mathf.Max(serial,s.number);
             }
+            RestoreHousehold();
             return SwornCount()<=4;
         }
 
@@ -125,7 +126,7 @@ namespace Briarwatch
                   roll.FindLast(a=>a.Fit(day) && a.Matches(k,t));
             if(s==null)return;
             s.fell=false;
-            if(until==0)roll.Remove(s);
+            if(until==0){Commemorate(s);roll.Remove(s);}
             else s.returns=until;
         }
     }
@@ -137,6 +138,7 @@ namespace Briarwatch
             var r=Page("Field book",Middle,0,0,1140,650);
             Button(r,"Back",Top,-466,-48,144,WorldPage);
             Write(r,-48,heading,27,Accent);
+            Slim(Button(r,"Company affairs",Top,405,-48,245,Matters),46);
             Slim(Button(r,"Service records",Top,-393,-109,249,()=>RollPage(0),heading=="Service records"),46);
             Slim(Button(r,"Army service",Top,-131,-109,249,ServicePage,heading=="Army service"),46);
             Slim(Button(r,"Rivalries",Top,131,-109,249,()=>Rivals(0),heading=="Rivalries"),46);
@@ -229,6 +231,7 @@ namespace Briarwatch
             int id=Plan.formation[s.kind].leader-1;
             if(id>=0 && World.Fit(id))s.Serve(Notables.Pal(id));
             u.Service=s;
+            if(s.guard)u.Escort=units.FindAll(v=>v.Escort>=0).Count;
             if(s.Known || s.sworn)u.Title=s.Name;
         }
     }
