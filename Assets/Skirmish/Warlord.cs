@@ -16,7 +16,7 @@ namespace Briarwatch
         readonly Rank[] shapes=new Rank[5];
         bool regrouped;
         Vector3 stand;
-        public bool Commanded=>Plan.goal!=Goal.Duel && Plan.difficulty!=Temper.Recruit && foeStart>=8 && !beheaded && !InHall;
+        public bool Commanded=>!Raiding && Plan.goal!=Goal.Duel && Plan.difficulty!=Temper.Recruit && foeStart>=8 && !beheaded && !InLastStand && !Surprised;
 
         void RaiseWarlord(int[] slots)
         {
@@ -25,7 +25,12 @@ namespace Briarwatch
             regrouped=false;warTimer=0;
             Stance=Stance.Press;
             if(!Commanded) return;
-            int riders=slots[(int)Group.Riders],shooters=slots[(int)Group.Bows]+slots[(int)Group.Mystics];
+            OpenOrders();
+        }
+
+        void OpenOrders()
+        {
+            int riders=foeGroups[(int)Group.Riders],shooters=foeGroups[(int)Group.Bows]+foeGroups[(int)Group.Mystics];
             Middle(Company.Raider,out stand,out int n);
             formed=false;
             // The garrison of a keep has its posts already. A storm must not wait: archers lose a duel with a wall.
@@ -57,6 +62,7 @@ namespace Briarwatch
         void UpdateWarlord(float dt)
         {
             if(!Commanded) return;
+            if(Plan.waylay && Elapsed-dt<10)OpenOrders();
             stanceTime+=dt;warTimer-=dt;
             if(warTimer>0) return;
             warTimer=.5f;

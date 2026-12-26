@@ -136,7 +136,7 @@ namespace Briarwatch
                 t.load--;cargo[t.item]++;message="They were glad to carry less.";
             });
             if(!foe) s.Add("What have you seen on the road?",()=>message=Rumor());
-            if(!Ally(t.house)) s.Add("Leave the cart, and go.",()=>
+            if(!Ally(t.house) && !CanFightForCart(t)) s.Add("Leave the cart, and go.",()=>
             {
                 int crownsTaken=t.trader?80:15,room=Mathf.Max(0,Mathf.Min(t.load,Wagons-Load));
                 crowns+=crownsTaken;cargo[t.item]+=room;travelers.Remove(t);

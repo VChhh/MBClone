@@ -257,7 +257,7 @@ namespace Briarwatch
             swords[here]--;
             int kind=(day+here)%3;
             Blend(side);
-            troops.Add(kind,1,1,0);Blend(House.Free);message="Hired: "+RankName(House.Free,kind,1)+".";
+            troops.Add(kind,1,1,0);Blend(House.Free);RollCall();message="Hired: "+RankName(House.Free,kind,1)+".";
         }
         // Veterans for hire: a few in towns, one elsewhere, and a new face every fourth day.
         public int[] swords=Sellswords();

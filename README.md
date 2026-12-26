@@ -4,6 +4,12 @@ An original single-player, third-person battle game for Unity 6000.3.2f1, inspir
 
 ## Play
 
+On **Formation**, cycle the last column for Foot and Riders to split off soldiers by equipment. Apply deployment, then use **G** in battle to select Vanguard or Reserve.
+
+The map shows which line starts near woods, high ground or a bridge. Click a trader on the road to intercept an enemy caravan or help an ally marked **Raiders nearby**. Guard the wagons to save their cargo.
+
+When a lord attacks your walls, choose **Raid engines then defend** to lead a mounted party outside. You can also try **Raid engines** in a custom Hold battle.
+
 Open **Company → Promotion tree** to train fit soldiers. Each recruit has two veteran paths and each veteran has two elite paths. Choose the destination directly, even if recruits remain in the source division.
 
 Choose **Field equipment** on Company, Captain or Custom battle. Select the captain, a companion or a division. In the campaign, use the **Rank** button to customize a division's veterans and elites. Each fighter carries four items and prepares two spells. A typical set is a sword, bow, ammunition and shield. Armor, horses and the pack have separate space. **Spell 1** and **Spell 2** show each spell's power requirement. Raise Focus or promote soldiers to unlock more spells. Choosing a spell enables automatic casting for that troop or companion.
@@ -49,6 +55,11 @@ Open the project with Unity Hub. Open [Briarwatch](Assets/Scenes/Briarwatch.unit
 | Show the map and orders | M |
 | Choose a troop group | G |
 | Charge, follow, hold, advance, back, retreat | F1 to F6 |
+| Charge through a division once and regroup behind the captain | Aim at an enemy and press F7. |
+| Volley with missiles and attack spells | F8 to prepare, F8 again to release. H returns to free fire. |
+| Gamepad with orders map open | Hold LB and press X for one pass or D-pad down for volley. |
+| Sabotage engines and escape | E next to an engine, then E at the gate. Reinforcements arrive after 14 seconds. |
+| Push or raise a wall ladder | E directly over it on the rampart, or E at the foot and stay nearby. |
 | Target an enemy division | Aim at a visible enemy and press F1. Aim at open ground and press F1 to clear the target. |
 | Hold the point under the crosshair | Z |
 | Formation shape, spacing | V, B. Choose Shieldwall with a movement or hold order to raise shields. |
@@ -64,6 +75,12 @@ On the campaign map, click a place, a banner or open ground to march there. If y
 In menus, a gamepad or the arrow keys move the selection, A or Enter confirms, and B or Escape goes back.
 
 On a gamepad, hold the left shoulder to give orders: X charge, A follow, B hold, Y advance, RB back, RT retreat. The D-pad sets the division, shape, spacing and fire control, Select splits a division, the left trigger turns it and Start hands over the command. Both triggers together kick or bash. A jumps, B crouches, and the left trigger with D-pad down changes the view. On a touch screen, **Orders** opens the same choices.
+
+### Field book and battle orders
+
+Open **Campaign → Company → Field book** to see service records, swear in distinguished soldiers, join a nearby lord for a day, review personal rivalries and check seasonal tournament standings. Deserters can turn up as hostile bands carrying their old kit.
+
+Pause a battle and choose **Field orders** for weapon preferences, a covering withdrawal or siege assignments. Use **E** near a fallen banner to recover it. Use **E** again while climbing a side ladder to fight on the wall. In larger towns, defenders can fall back to the inner gate after a breach. Friendly lords may attack the besiegers from behind.
 
 ## Develop
 

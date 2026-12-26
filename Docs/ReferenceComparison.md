@@ -121,6 +121,29 @@ Claude compared the game with the three references again at `ee110f1`, and the u
 | I | Peace with terms | Daily tribute, and land or prisoners as part of a deal (*Bannerlord*) | One payment in crowns for 20 days of peace | A sum, a daily tribute, a settlement and captured lords, proposed by either side |
 | J | Smaller things | Force supplies or volunteers from a village. Send a messenger to a lord. Spare horses speed up soldiers on foot. A report on income and costs | Only raiding, which also burns the village. Lords had to be found in person. Income and wages were each one number | All four |
 
+## Ideas from similar games
+
+The player selected all eight ideas below. The original notes describe the gaps before implementation. The implementation record and measurements follow the notes.
+
+On 25 December the user asked for good features of similar games, beyond the three references. Claude searched the web and checked in the code at `a3c7fe7` that each one is missing. Claude read the pages marked with a star. The other links could not be opened, so those statements come from search summaries. Left out: what the user called too much like an RPG, art, multiplayer, firearms, and gaps the user has already passed over.
+
+The user then set a rule: every idea must fit a battle like those in *Mount & Blade*, where you fight in person and soldiers mix in a melee. The list was changed to match. The user then asked for a prompt so that Codex builds all eight.
+
+| # | Idea | In the other game | Before these changes | Original proposal | Size |
+| --- | --- | --- | --- | --- | --- |
+| A | Cavalry charge from behind | Units lose courage when charged from the side or behind ([*Medieval: Total War*](https://forums.totalwar.org/wiki/index.php/MTW_Morale)) | A charge knocks down and hurts whoever it hits. The rest of the division does not react | Several riders at speed who hit the side or back of a division that is already fighting shake that division once. Single blows from behind never count, because they happen by chance in any melee | Medium |
+| B | Laying an ambush | An army hides in the woods and attacks whoever marches past ([*Total War*](https://totalwar.fandom.com/wiki/Ambush)) | Raiders ambush you, but you cannot ambush anybody | A normal battle with another start: the enemy is strung out on the road and you begin beside it | Medium |
+| C | Fighting on inside a town | Street fights with barricades ([*Total War: Warhammer III*](https://www.totalwar.com/?p=15524)) | One courtyard decides it. Only keeps have a last fight, in the hall | Once the wall falls, the defenders drop back to a barricaded street for a last fight. No towers to build and no points to collect | Large |
+| D | Stakes before a battle | Stakes, barricades and spike traps ([*Total War: Rome II*](https://r2enc.totalwar.com/en/manual/single-player/0077_enc_page_battle_play_phase_deployment)\*) | Only a ready-made camp of wagons and stakes, for one timber | If you wait for the enemy, place a few rows of stakes in front of your archers to stop riders | Small |
+| G | Calling up militia | Villages you freed send men, more when they prosper ([*Bellwright*](https://www.pcgamesn.com/bellwright/new-update-steam)\*) | Your land gives crowns, recruits and garrisons, but no men for a short campaign | Weak extra soldiers in your line for a few days. Otherwise only on the map | Small |
+| H | Sowing discord | Spies bribe knights, start revolts and set neighbors against each other ([*Knights of Honor II*](https://store.steampowered.com/app/736820/Knights_of_Honor_II__Sovereign/)\*) | Lords have rivals and quarrel, but you cannot stir it up in another house | Only on the map. Battles stay as they are | Small |
+| I | Challenging the enemy leader | Generals duel, and the loser's army loses courage ([*Total War: Three Kingdoms*](https://www.gamepressure.com/total-war-three-kingdoms/duels/z2c47d)\*) | Duels only in tournaments, practice and custom battles | Before the battle, not during it, since nobody gets a fair duel in a melee. Both leaders ride out between the lines, and the loser's side starts with less courage | Medium |
+| J | Ambitions of the company | You choose the next goal yourself, for renown and morale, and giving up costs morale ([*Battle Brothers*](https://www.moddb.com/news/dev-blog-89-ambitions)) | Stories of the houses, errands and a guide for beginners | Only on the map. Battles stay as they are | Small |
+
+Claude suggests this order: B, C, A, then the smaller ones.
+
+**Dropped because they do not fit:** less courage for each blow from behind, soldiers who tire, commanding from a camera above the battle, supply lines, and building a stronghold of your own.
+
 ## Gaps still open
 
 What is left of the second review, made at `a080716`. The user has seen these and has not chosen them. Everything else in that review has been closed or turned down. Linked statements come from search summaries of those pages; the rest is general knowledge.
@@ -142,3 +165,50 @@ One larger difference needs a decision of its own: **boats and naval battles** (
 * **Scale:** 24 settlements, 18 lords (and your own vassals) and 100 people a side. The reference games have more.
 
 See [rules and tuning](Skirmish.md) for Briarwatch-specific numbers and [test coverage](Playtesting.md) for what has been verified. The numerical values are local design choices.
+
+### Implementation record
+
+- B. Lie in wait in woodland or hills. Scouting and visibility affect discovery. A surprise attack begins beside a marching column and requires the captain in person.
+- C. Town defenders can fall back to a barricaded street, including on the player's side. A surviving company fights for the street even after the captain falls. Keeps still use their hall. See the matched SiegeProbe comparisons in [Playtesting.md](Playtesting.md).
+- A. A coordinated mounted charge against an occupied flank can shake nearby members of that division. The notice names the shaken division. Ordinary blows have no directional morale effect.
+- D. Set stakes lets a defending captain move three rows independently. Each side must avoid them. The fortified wagon camp retains its own cover rule.
+- I. A lord and captain may fight on foot before the armies meet. The result changes health and courage. The original battle and its rewards still follow.
+- G. Settlements can send their own recruits for a short campaign. Calling them interrupts local earnings and risks loyalty during the harvest and after heavy casualties.
+- H. Choose a rival pair, conquered settlement or foreign truce in Council. Payment, delay, risk of discovery and cooling-off time apply. Local political rules determine the consequences.
+- J. The Company page offers ambitions based on current opportunities. Progress begins on selection and completed goals retire. The house stories remain separate.
+
+In the first tests, Codex compared 48 town pairs and 48 cavalry pairs in the Editor. The street increased player victories from 25 to 32 across the town sample. The charge changed no battle outcomes and one allied loss across the cavalry sample. The idle captain is healed in these comparisons.
+
+Follow-up tests used a captain with normal health and scripted controls. All four historical timeouts ended within four seconds of turning off artificial healing. The tuned street rule changed six of 48 winners and raised player wins from 30 to 34. The cavalry rule triggered in one of 24 ordinary deployments and 16 of 24 rear approaches, with no winners changed. See [Playtesting.md](Playtesting.md) for the town results, the gate fix and the distinction between scripted and human play.
+
+## Seven selected field and siege features, 25 December 2026
+
+This selection uses a fresh set of letters. The captain commands and fights from the field in each case.
+
+| Selection | What the player can now do |
+| --- | --- |
+| A | Use actual kit to form a Vanguard and Reserve before deployment. |
+| B | Pick an enemy formation for one mounted pass, then commit the riders again after they reform. |
+| C | Prepare and release one ranged volley, including power-qualified magic. |
+| F | Ride out before the assault and destroy siege works with lasting effects on that fight. |
+| G | Push ladders from the rampart and raise them from below. |
+| H | Choose the approach to put high ground, cover or a crossing near a line. |
+| J | Fight over a road trader's finite cargo and preserve or capture it for the campaign economy. |
+
+These additions use the existing detachment limit, campaign traders and siege phases. See [rules and controls](Skirmish.md#field-commands-and-encounters).
+
+## Thirteen selected additions, 25 December 2026
+
+The [second selection](Agents/Thirteen.md) uses a separate letter list from the seven above. See the [mechanical rules](Skirmish.md#service-battles-and-sieges).
+
+| Selection | Briarwatch implementation |
+| --- | --- |
+| A and M | Individual service histories and battlefield recognition. Promote up to four distinguished soldiers to persistent field companions. |
+| B, C and E | Recover fallen standards, favor weapons actually carried, and cover a fighting withdrawal. |
+| G and H | Walk the walls and stairs, clear wall archers and give each division an assault assignment. |
+| I and J | Fall back through the inner gate of a large town. Nearby allied lords can strike the besiegers from behind. |
+| K and L | Fight a day's patrol in a lord's ranks. Former opponents remember defeat, captivity, public humiliation and mercy. |
+| N | Soldiers who desert can return as opponents with the ranks and equipment they left with. |
+| O | Best finishes across towns determine qualification for a seasonal championship. |
+
+The rivalry system leaves the existing ransom, release and prison choices intact. Family succession, executions, general map reinforcements and a separate pursuit phase remain outside this selection.

@@ -1,6 +1,6 @@
 # Project status
 
-Last updated 2026-12-25 by Claude.
+Last updated 2026-12-26 by Codex.
 
 ## Active work
 
@@ -8,19 +8,41 @@ Claim an area here before editing it; remove the row when done.
 
 | Agent | Area or files | Task | Since |
 | --- | --- | --- | --- |
-| | | None | |
 
 The [handover](HANDOVER.md) records the previous release. This page covers the latest changes. This repository is the only place to continue the work. Codex's old working copy, `Documents/ChatGPT/MBClone` under the user's home folder, lacks later fixes. Do not copy files from it over this repository.
 
 ## Current state
 
-**Playable in the Unity Editor.** Everything is committed on the local branch `briarwatch-v2`, including *Newest changes*. Nothing has been pushed or built.
+**Playable in the Unity Editor.** The `briarwatch-v2` branch includes the eight campaign additions, seven field and siege features and the [latest thirteen selections](Thirteen.md) together on top of `a3c7fe7`. Use this branch when resuming work. No player build.
+
+**Thirteen selections on 2026-12-25**
+
+- A and M add service histories, personal kills, battlefield recognition and promotion to field companion. See **Campaign → Company → Field book**. Old campaigns fill missing records when the company is mustered. Service before tracking began cannot be reconstructed.
+- B, C and E add recovery of fallen banners, weapon choices from carried gear and a fighting withdrawal. Look for **Field orders** on pause.
+- G, H, I and J add playable battlements and stairs, division siege duties, a large-town inner gate with a deliberate fallback and relief by an allied lord. These extend the live siege, including real losses and street reserves.
+- K, L, N and O add one-day army service under a lord, personal rivalries, deserter bands with retained soldiers and seasonal championships. See [rules](../Skirmish.md#service-battles-and-sieges), [manual checks](../Playtesting.md#manual-checks-for-the-thirteen) and the [implementation ledger](Thirteen.md). The prior letter list below is a separate selection.
+
+**Seven selections on 2026-12-25**
+
+- A, B and C use Formation to allocate the Vanguard and Reserve, F7 for one mounted pass and F8 twice for one ranged volley. Both orders have gamepad, touch and rebindable keyboard controls.
+- F and G add a mounted engine raid to incoming sieges and custom Hold battles, plus ladder pushes, falls and recovery. Assault equipment, losses and street reserves persist between phases.
+- H and J use the last approach to place tactical terrain and let the captain fight for real road traders' goods. Owned investment convoys retain their separate accounting. See [field commands and encounters](../Skirmish.md#field-commands-and-encounters).
+
+**Earlier eight additions**
+
+- On the open map, lie in wait in woods or hills. In an incoming fight, place three rows of stakes before deploying. A lord can challenge the captain, or the captain can challenge the lord.
+- In person, a town siege can end in a barricaded street. Four riders charging an engaged flank together may shake a division. Ordinary hits from the rear retain the existing combat rules.
+- On the map, open Holdings for militia, Council to sow discord, and Company for ambitions. Help, Chinese text, old-save repair and Play Mode coverage are included.
+
+The [test guide](../Playtesting.md) records the active and idle comparisons, preview flags and manual checks. Town reserves now defend the street even with a fallen captain or an empty courtyard. Idle ranged troops can help open the gate when the assault party dwindles. Stake rows look for clear ground on both sides of their chosen position. Cavalry notices identify the shaken division.
+
+The four historical timeouts came from healing an idle captain after everyone else had fallen. Both standard probe sets now finish. Use `-healAlone` only to reproduce the original condition.
 
 The user chose to keep the same captain for each campaign. Single-player and magic remain the focus. Art and builds are deferred.
 
 The [reference comparison](../ReferenceComparison.md) traces the changes to the three reference games and lists what still differs.
 
-**Newest changes**, finished and committed on 2026-12-25. They close gaps A to J of the fifth review, all chosen by the user:
+**Fifth review changes**, finished and committed on 2026-12-25. They close gaps A to J of the fifth review, all chosen by the user:
 
 - **Time and seasons:** battles have the light of the hour on the map, and you can wait for night or morning. Four seasons. See `Seasons.cs`.
 - **Morale** settles at a level with reasons. A page shows them, with income and costs. See `Spirits.cs`.
@@ -113,9 +135,29 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 | Check | Result | Source |
 | --- | --- | --- |
-| Play Mode suite | 277 tests: 265 passed, 0 failed, 12 optional ones skipped. Run in two halves at the same time, in two copies of the project. Unity 6000.3.2f1. | Verified by Claude on 2026-12-25, on the current code |
+| Pre-push verification on Unity 6000.3.2f1 | 354/354 expanded Play Mode tests and 23/23 follow-up checks passed, zero skips. All 13 standard battle scenarios finished. No player build. | Verified by Codex, 2026-12-26, PrePushFull26 and PrePushSecond26 |
+| Earlier full Unity 6000.3.2f1 Play Mode suite | 354 passed, zero failed, zero skipped. Includes 18 Thirteen tests, film, both preview sets, SiegeProbe and 24 staged cavalry comparisons. After duplicate translation cleanup another 23/23 passed. No player build. | Verified by Codex, 2026-12-25, EightThirteenFinal and EightThirteenSecond |
+| Thirteen additions, playtesting | All 13 standard trials ended in 63–157 seconds, eight wins and five losses. Staged cavalry comparisons had no timeouts or changed winners. Film reached victory at 62.4 seconds. Reviewed the field orders, battlements, inner gate, Field book and victory previews. See [results](../Playtesting.md#final-verification-on-25-december-2026). | Verified by Codex, 2026-12-25, EightThirteenDetail, EightThirteenFinal and EightThirteenSecond |
+| Earlier seven additions | All 336 tests passed with zero failures and zero skips, including 12 new checks, the campaign film, both preview flags, SiegeProbe and 24 cavalry pairs. Reviewed the new controls, help, formation, orders, raid and caravan previews. No player build. | Verified by Codex, 2026-12-25, EightSevenFinal |
+| Standard battles after the seven additions | All 13 ended in 63–157 seconds. Eight wins, five losses. The first expanded run stopped recording while the company pursued enemies across the ford. The final recording reached victory at 62.4 seconds. | Verified by Codex, 2026-12-25, EightSevenFull, EightSevenAll and EightSevenFinal |
+| Earlier eight additions and tuning | All 324 tests passed, zero failed and zero skipped. Includes the campaign film, previews, staged cavalry pairs and regular SiegeProbe. No player build. | Verified by Codex, 2026-12-25, EightTuneFinal |
+| Active town and cavalry comparisons | All 96 town and 96 cavalry battles finished. No skipped street reserves. Charge morale changed no winners. | Verified by Codex, 2026-12-25, EightTuneReserves, EightTuneWide, EightTuneAll and EightTuneWheel |
+| Campaign film and siege labels | The optional film missed its band in EightTuneWide. After directing the band along the road the film and all 11 other targeted checks passed. Reviewed the charge notices and street in English and Chinese and the breached town and keep objectives. | Verified by Codex, 2026-12-25, EightTuneFilm |
+| Standard probes after tuning | All 13 battles ended in 55–146 seconds. Eight wins and five losses. The four former timeouts ended in defeat. | Verified by Codex, 2026-12-25, EightTuneAll and EightTuneSecond |
+| First tuning suite | 313 passed, zero failed, 10 optional skips. Includes 24 pairs of normal cavalry deployments and the seven standard siege scenarios. | Verified by Codex, 2026-12-25, EightTuneAll |
+| Earlier SiegeProbe and second set | Both passed separately. Eight wins, one loss and four trials unresolved at 240 seconds with the idle captain alone. | Verified by Codex, 2026-12-25, EightCheck1 and EightCheck2 |
+| Initial full Play Mode suite with ambitions | 313 tests, 301 passed, zero failed and 12 optional skips in Unity 6000.3.2f1. Includes the old-save test and all new English and Chinese renders. | Verified by Codex, 2026-12-25, EightJ2 |
+| Screen review for the eight additions | Reviewed ambush, street, stakes, duel, deployment, militia, intrigue and ambitions at 1280 × 720 in English and Chinese. | Codex, 2026-12-25 |
+| Discord suite | 294 passed, zero failed, 12 optional skips. | Verified by Codex, 2026-12-25, EightH2 |
+| Militia suite | 290 passed, zero failed, 12 optional skips. | Verified by Codex, 2026-12-25, EightG2 |
+| Challenges suite | 285 passed, zero failed, 12 optional skips. Both leaders survive. | Verified by Codex, 2026-12-25, EightI3 |
+| Stakes suite | 280 passed including pathfinding, impact damage and deployment. Zero failed, 12 optional skips. | Verified by Codex, 2026-12-25, EightD3 |
+| Charge suite | 277 passed, zero failed, 11 optional skips. The 48 matched charges changed no outcomes. | Verified by Codex, 2026-12-25, EightA2 |
+| Town suite | 273 passed, zero failed, 10 optional skips with the closer SiegeProbe pairs. See Playtesting for both samples. | Verified by Codex, 2026-12-25, EightC2 |
+| Ambush suite | 269 passed, zero failed, 11 optional skips with company previews. Scouts spotted 23 of 80 small companies. | Verified by Codex, 2026-12-25, EightB4 |
+| Play Mode suite | 277 tests: 265 passed, 0 failed, 12 optional ones skipped. Run in two halves at the same time, in two copies of the project. Unity 6000.3.2f1. | Reported by Claude on 2026-12-25, before the eight additions |
 | Optional tests | `RulerPreviews` passed. The others were last run before the newest changes and not repeated | Verified by Claude on 2026-12-25 |
-| Battle balance | With an idle captain, even battles in the open are won about a third of the time with 12 a side and nearly always from 25 a side. Sieges are won, small keep defences mostly. See the first table in [Playtesting.md](../Playtesting.md). Not repeated since the newest changes, which barely touch battles | Measured by Claude on 2026-12-24 |
+| Earlier battle balance | With an idle captain, even battles in the open are won about a third of the time with 12 a side and nearly always from 25 a side. Sieges are won, small keep defences mostly. See the first table in [Playtesting.md](../Playtesting.md). Historical sample before the eight additions | Measured by Claude on 2026-12-24 |
 | Screen review | The newest pages in English and Chinese, the map in spring, autumn and a winter night, battles in three seasons, and a night siege through the open gate | Claude, on 2026-12-25, from screenshots |
 | Campaign balance | Simulated only: see *Balance* below | Measured by Claude, 2026-12-25, with temporary probes that are not in the project |
 | Windows x64 build, in `Builds/Briarwatch/` | **Out of date.** Built before the current changes. Do not rebuild until the user asks | |
@@ -128,6 +170,8 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 ## Known issues
 
 - Sending everybody forward at once loses even battles of 50 a side. That is intended, but nobody has tried how it feels.
+- In 48 active town pairs the street changed six winners. The player won 30 without it and 34 with it. Against the larger attackers the company lost all 12 defenses with the street. The simulated captain used no spells or blocking.
+- In the open sample the mounted side won every battle even with charge morale disabled. A qualifying charge was rare from normal deployments. In six duels the scripted starting captain lost to the same lord. Test other equipment, formations and opponents before changing damage.
 - All three keep defences of 82 against 96 or 97 were lost. Large defences may be too hard.
 - Defending your own banner against equal or slightly larger numbers was lost all 12 times with an idle captain. It is won against 19. An active captain has not been measured.
 - House Tide ends strongest in most simulated wars, with about 10 of 24 settlements after 300 days. Its corner of the map is easier to hold.
@@ -145,7 +189,7 @@ Rules and values: [Docs/Skirmish.md](../Skirmish.md). User decisions and directi
 
 ### Balance
 
-No manual playthrough has been recorded. These are Claude's simulation results from 2026-12-25, measured with the current rules.
+No manual playthrough has been recorded. These are Claude's simulation results from 2026-12-25 before the follow-up tuning.
 
 - **Growth:** a captain who wins a fight every day has 30 renown between days 11 and 18, 60 between days 18 and 25, and 100 between days 32 and 39.
 - **War:** in 300 days about 70 settlements change hands, with 325 battles between lords, 80 sieges (31 succeed) and 9 revolts. The houses end with about 10 (Tide), 6 (Thorn) and 8 (Ash) settlements. A house that loses all its land ends about half of the time.
@@ -157,11 +201,12 @@ Battles against walls depend on small differences; see [memory/siege-balance.md]
 
 ## Next steps
 
-Suggestions, not yet agreed with the user:
+Remaining manual checks and deferred work
 
 1. Play through the manual checks in [Playtesting.md](../Playtesting.md) and tune the balance. This is now the most useful step.
 2. Decide from play whether the ballista should shoot less often, and whether the new pace feels right: `Skirmish.Grind` sets it.
-3. All ten gaps of the fifth review are closed. On 2026-12-25 the user asked for good features of similar games. Wait for them to choose from that list, in [ReferenceComparison.md](../ReferenceComparison.md). They have already seen the older gaps there and did not pick them. Do not suggest what the user called "too rpg"; see [memory/product-direction.md](memory/product-direction.md).
-4. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
-5. Build the player, when the user asks.
-6. Real art, animation and sound. The user said the art can wait.
+3. Lead the eight additions through a continuing campaign. Try equally matched assaults, a garrison near 12 defenders, braced lines against cavalry, and duels with different equipment. Judge the horn and the time available to read a charge. Compare ambush opportunities, food costs and the pacing of plots and ambitions. Respect the [product direction](memory/product-direction.md).
+4. Try the [seven new actions](../Playtesting.md#seven-field-and-siege-additions) in a continuing campaign. Test a gamepad and a touch screen, and ask a fluent reader to check the Chinese.
+5. Play the [thirteen new features](../Playtesting.md#manual-checks-for-the-thirteen) in a continuing campaign. Check the tournament travel window and whether the inner gate gives a large defending force enough time to regroup.
+6. Build the player, when the user asks.
+7. Real art, animation and sound. The user said the art can wait.

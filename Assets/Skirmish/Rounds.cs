@@ -17,6 +17,7 @@ namespace Briarwatch
         // down: enemies struck down. kills: those by the captain. health: what the captain has left, in percent.
         public void BreakOff(Operation op,int down,int kills,Roster losses,int health)
         {
+            op=AfterContact(op);
             morale=Mathf.Max(0,morale-6);
             Opinion(Nature.Bold,-1);Feel(Act.Flight,6);
             int patients=Casualties(losses,op);
@@ -31,13 +32,14 @@ namespace Briarwatch
                     break;
                 case Operation.Ambush:
                     ambush=Mathf.Max(1,ambush-toll);
-                    if(raid>=0 && raid<bands.Count) bands[raid].men=ambush;
+                    if(raid>=0 && raid<bands.Count) bands[raid].Reduce(ambush);
                     break;
                 case Operation.Claim: case Operation.Raid: case Operation.Sortie:
                     Site.troops=Mathf.Max(1,Site.troops-toll);
                     break;
             }
             Gain(8*kills);
+            CheckGoal();
             message=$"You broke off the fight. Enemies down: {down}.   -6 morale"+(patients>0?$"   /   Wounded {patients}":"");
         }
 
@@ -60,17 +62,20 @@ namespace Briarwatch
         const float Contact=12;
         bool brokenOff;
 
-        public bool CanBreakOff=>OnExpedition && !Finished && !Leaderless && Player.Alive && Marches.Escapable(Plan.goal);
+        public bool CanBreakOff=>!InService && !Challenging && OnExpedition && !Finished && !Leaderless && Player.Alive && Marches.Escapable(Plan.goal);
         // An enemy this close would cut the captain down on the way out.
         public bool Pressed=>units.Exists(u=>u.Team==Company.Raider && u.Present && !u.Brain.Fleeing &&
             (u.Position-Player.Position).sqrMagnitude<Contact*Contact);
 
         public void BreakOff()
         {
-            if(!CanBreakOff || Pressed || brokenOff) return;
+            if(!CanBreakOff || Pressed || brokenOff || Withdrawing && !AtRear) return;
             int down=0;
             foreach(var u in units) if(u.Team==Company.Raider && !u.Alive && !u.Summoned) down++;
+            string cargo=World.ResolveCart(Plan,false,Field.LoadsLeft);
+            DeserterLosses(false);
             World.BreakOff(operation,down,Kills,Losses(),100*Player.Health/Player.MaxHealth);
+            if(cargo!=null)World.message+="   /   "+cargo;
             SaveWorld();
             brokenOff=true;
             Restart();

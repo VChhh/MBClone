@@ -24,13 +24,20 @@ namespace Briarwatch
             return Center.x+side*along;
         }
 
+        readonly Transform[] ladderFrames=new Transform[2];
+        public void TiltLadder(int side,float raised)
+        {
+            ladderFrames[side].localRotation=Quaternion.Euler(Mathf.Lerp(-89,10,raised),0,0);
+        }
         void RaiseLadders()
         {
             for(int side=-1;side<=1;side+=2)
             {
                 float x=12*side;
+                BuildStairs(side);
                 Ladders.Add((Point(x,1),Point(x,5.4f)));
                 var frame=Node(null,"Ladder",Point(x,1.25f));
+                ladderFrames[Ladders.Count-1]=frame;
                 frame.localRotation=Quaternion.Euler(10,0,0);
                 foreach(float dx in new[]{-.36f,.36f}) m.Part(frame,Hide,new(dx,2.4f,0),new(.1f,4.8f,.1f));
                 for(int i=1;i<11;i++) m.Part(frame,Wood,new(0,i*.43f,0),new(.72f,.08f,.08f));
@@ -124,6 +131,7 @@ namespace Briarwatch
         public Mangonel Engine {get;private set;}
         readonly float[] ladderFree=new float[3];
         int salvo;
+        bool needCover;
 
         // Siege: the captain's company storms the wall. Hold: the enemy does.
         public Company Stormers=>Plan.goal==Goal.Hold?Company.Raider:Company.Guard;
@@ -139,12 +147,27 @@ namespace Briarwatch
 
         void UpdateSiege(float dt)
         {
-            if(!Plan.Walled || InHall) return;
+            if(!Plan.Walled || InLastStand) return;
+            BringRelief(dt);
+            UpdateLadders(dt);
             UpdateStones(dt);
             Unbar(dt);
             Relieve(dt);
             for(int i=0;i<ladderFree.Length;i++) ladderFree[i]-=dt;
             UpdateEngines(dt);
+            if(Field.Closed)
+            {
+                // A lone soldier can spend minutes chopping through the gate. Once
+                // the assault thins out, idle archers and mages join in as well.
+                int outside=0;
+                foreach(var u in units)
+                {
+                    if(!u.Present || u.Team!=Stormers || u==Player || u.Summoned || u.Climbing || u.Perched ||
+                       u.Brain.Fleeing || Field.Inside(u.Position) || CoversAssault(u))continue;
+                    if(++outside==2)break;
+                }
+                needCover=outside>=2;
+            }
             int crew=0;
             if(Ram!=null) foreach(var u in units)
                 if(u.Present && u.Team==Stormers && !u.Mounted && !u.Climbing && (u.Position-Ram.Position).sqrMagnitude<11) crew++;
@@ -178,7 +201,7 @@ namespace Briarwatch
 
         public void HitGate(int power)
         {
-            if(Field.GateHP<=0) return;
+            if(InLastStand || Field.GateHP<=0) return;
             Field.Batter(power);
             projectiles.Burst(Field.Door+Vector3.up*1.4f,1);
             cues.Play("Gate",Field.Door,.8f);
@@ -227,7 +250,7 @@ namespace Briarwatch
         {
             if(!Field.Closed) return -1;
             for(int i=0;i<Field.Ladders.Count;i++)
-                if(ladderFree[i]<=0 && Vector3.ProjectOnPlane(Field.Ladders[i].foot-from,Vector3.up).sqrMagnitude<2.6f) return i;
+                if(!LadderDown(i) && ladderFree[i]<=0 && Vector3.ProjectOnPlane(Field.Ladders[i].foot-from,Vector3.up).sqrMagnitude<2.6f) return i;
             return -1;
         }
 
@@ -235,12 +258,17 @@ namespace Briarwatch
         {
             ladderFree[ladder]=ladder==2?.7f:1.5f;
             u.StartClimb(Field.Ladders[ladder].foot,Field.Ladders[ladder].landing);
+            if(ladder<2 && u.Team==Company.Guard && u!=Player && Orders(u.Under).Post is AssaultPost.Left or AssaultPost.Right)
+                u.BoardWall=true;
         }
+
+        static bool CoversAssault(Fighter u)=>u.CanShoot && u.Job is Role.Archer or Role.Mage;
 
         // Splits the storming party between the ram, the ladders and the gate.
         // Returns true when the soldier has started to climb.
         bool SiegeDuty(Fighter u,out Vector3 destination,out string intent)
         {
+            if(u.Team==Company.Guard && AssignedPost(u,out destination,out intent,out bool busy))return busy;
             int post=lookouts.IndexOf(u);
             if(post>=0 && u.Shots>0 && Tower.Docked)
             {
@@ -250,7 +278,7 @@ namespace Briarwatch
                 u.StartClimb(Field.Ladders[2].foot,Tower.Deck(post));
                 return true;
             }
-            if(u.CanShoot && u.Job is Role.Archer or Role.Mage)
+            if(CoversAssault(u) && (needCover || u.Target && !Field.Blocked(u.Chest,u.Target.Chest)))
             {
                 destination=Field.Point((u.Slot%8-3.5f)*2.3f,-7-u.Slot/8*2);intent="Cover";
                 return false;
@@ -280,9 +308,16 @@ namespace Briarwatch
 
         string SiegeReach()
         {
-            if(!Plan.Walled || InHall || Player.Mounted || Player.Climbing) return null;
-            if(AtBallista) return Scorpion.Reload>0?$"Ballista   {Scorpion.Reload:0} s":"Loose the ballista";
-            if(Plan.goal==Goal.Hold) return Player.Perched?"Leave the wall":Stairs()>=0?"Man the wall":null;
+            if(Raiding)return RaidReach();
+            if(Plan.Walled && !InLastStand && Player.Climbing && (Player.OnLadder(Field.Ladders[0].foot) || Player.OnLadder(Field.Ladders[1].foot)))
+                return Player.BoardWall?"Cross to courtyard":"Land on battlements";
+            if(!Plan.Walled || InLastStand || Player.Mounted || Player.Climbing) return null;
+            if(PushSide()>=0)return "Push ladder";
+            if(FallenLadder()>=0)return "Raise ladder";
+            if(AtBallista && Plan.goal==Goal.Hold) return Scorpion.Reload>0?$"Ballista   {Scorpion.Reload:0} s":"Loose the ballista";
+            if(Player.Perched)return "Leave the wall";
+            if(Field.Inside(Player.Position) && Stairs()>=0)return "Man the wall";
+            if(Plan.goal==Goal.Hold)return null;
             if(FreeLadder(Player.Position)>=0) return "Climb";
             if(Engine!=null && (Engine.Position-Player.Position).sqrMagnitude<9)
                 return Engine.Reload>0?$"Mangonel   {Engine.Reload:0} s":"Loose the mangonel";
@@ -291,21 +326,26 @@ namespace Briarwatch
 
         bool SiegeUse()
         {
-            if(!Plan.Walled || InHall || Player.Mounted || Player.Climbing) return false;
-            if(AtBallista){if(Scorpion.Reload<=0) LooseBallista(projectiles.AimPoint(Player,chase.Aim));return true;}
-            if(Plan.goal==Goal.Hold)
+            if(Raiding)return RaidUse();
+            if(Plan.Walled && !InLastStand && Player.Climbing && (Player.OnLadder(Field.Ladders[0].foot) || Player.OnLadder(Field.Ladders[1].foot)))
             {
-                if(Player.Perched)
-                {
-                    Player.Descend(Field.Ladders[Player.Position.x<Field.Center.x?0:1].landing+Vector3.forward);
-                    Physics.SyncTransforms();
-                    return true;
-                }
-                int stair=Stairs();
-                if(stair<0) return false;
+                Player.BoardWall=!Player.BoardWall;
+                Announce(Player.BoardWall?"Land on battlements":"Cross to courtyard");return true;
+            }
+            if(!Plan.Walled || InLastStand || Player.Mounted || Player.Climbing) return false;
+            int side=PushSide();
+            if(side>=0){PushLadder(side,Player);return true;}
+            side=FallenLadder();
+            if(side>=0){lifting=side;Announce("Stay by the ladder");return true;}
+            if(AtBallista && Plan.goal==Goal.Hold){if(Scorpion.Reload<=0) LooseBallista(projectiles.AimPoint(Player,chase.Aim));return true;}
+            if(Player.Perched){LeaveParapet(Player);Physics.SyncTransforms();return true;}
+            int stair=Stairs();
+            if(stair>=0 && Field.Inside(Player.Position))
+            {
                 Player.Station(Field.Point(stair==0?-10.2f:10.2f,2.65f),Battlefield.WallTop);
                 return true;
             }
+            if(Plan.goal==Goal.Hold)return false;
             int ladder=FreeLadder(Player.Position);
             if(ladder>=0){Scale(Player,ladder);return true;}
             if(Engine==null || (Engine.Position-Player.Position).sqrMagnitude>=9) return false;

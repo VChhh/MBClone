@@ -224,23 +224,16 @@ namespace Briarwatch.Tests
         [UnityTest]
         public IEnumerator SiegeProbe()
         {
-            if(!System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-siegeProbe"))
+            if(!Probe("-siegeProbe"))
                 Assert.Ignore("Optional balance report. Pass -siegeProbe.");
-            bool second=System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-second");
-            foreach(var (name,goal,friends,enemies) in second?new[]{
-                ("bare-medium",Goal.Siege,new Roster(12,5,2,1),new Roster(10,6,1,1)),
-                ("bare-strong",Goal.Siege,new Roster(24,8,3,2),new Roster(10,6,1,1)),
-                ("field-even",Goal.Rout,new Roster(12,5,2,1),new Roster(12,5,3,1)),
-                ("field-bows",Goal.Rout,new Roster(12,5,2,1),new Roster(9,9,1,2)),
-                ("field-riders",Goal.Rout,new Roster(12,5,2,1),new Roster(10,4,6,1)),
-                ("field-large",Goal.Rout,new Roster(27,12,6,4),new Roster(28,12,6,4))}:new[]{
-                ("small",Goal.Siege,new Roster(4,1),new Roster(4,2)),
-                ("medium",Goal.Siege,new Roster(12,5,2,1),new Roster(10,6,1,1)),
-                ("large",Goal.Siege,new Roster(24,12,6,4),new Roster(22,14,4,4)),
-                ("hold-small",Goal.Hold,new Roster(4,3),new Roster(9,3,0,1)),
-                ("hold-medium",Goal.Hold,new Roster(9,7,1,1),new Roster(17,7,2,2)),
-                ("hold-even",Goal.Hold,new Roster(9,7,1,1),new Roster(10,6,1,1)),
-                ("hold-large",Goal.Hold,new Roster(18,12,3,3),new Roster(30,12,4,4))})
+            if(Probe("-streetPairs"))
+            {
+                yield return PairedBattles(Probe("-closePairs"));
+                yield break;
+            }
+            if(Probe("-timeoutProbe")){yield return ReplayTimeouts();yield break;}
+            bool second=Probe("-second");
+            foreach(var (name,goal,friends,enemies) in ProbeArmies(second))
             {
                 yield return Reload();
                 game.Plan.goal=goal;game.Plan.friends=friends;game.Plan.enemies=enemies;
@@ -248,20 +241,26 @@ namespace Briarwatch.Tests
                 game.Begin(false);
                 var climbed=new System.Collections.Generic.HashSet<Fighter>();
                 float gone=0,arrive=0;int soaked=0;
+                bool heal=true,always=Probe("-healAlone");
                 string State()=>$"{game.Elapsed:0}s gate {game.Field.GateHP} guards {game.Count(Company.Guard)} raiders {game.Count(Company.Raider)} "+
-                    $"perched {game.Units.Count(u=>u.Present && u.Perched)} fleeing {game.Units.Count(u=>u.Present && u.Brain!=null && u.Brain.Fleeing)} fled {game.Units.Count(u=>u.Alive && !u.Present)} climbed {climbed.Count} ram {(game.Ram==null?"none":(game.Field.Door.z-game.Ram.Position.z).ToString("0.0"))} {game.OpponentPlan}";
+                    $"perched {game.Units.Count(u=>u.Present && u.Perched)} fleeing {game.Units.Count(u=>u.Present && u.Brain!=null && u.Brain.Fleeing)} waiting {game.Waiting(Company.Raider)} fled {game.Units.Count(u=>u.Routed)} climbed {climbed.Count} ram {(game.Ram==null?"none":(game.Field.Door.z-game.Ram.Position.z).ToString("0.0"))} {game.OpponentPlan}";
                 for(int i=0;i<240 && game.Playing;i++)
                 {
                     for(int k=0;k<60 && game.Playing;k++)
                     {
-                        Tick(1);soaked+=game.Player.MaxHealth-game.Player.Health;game.Player.Heal(200);
+                        int before=game.Player.Health;
+                        Tick(1);
+                        soaked+=Mathf.Max(0,before-game.Player.Health);
+                        // Stop the test's artificial healing when no other soldier can fight.
+                        if(heal && !always && game.Count(Company.Guard)+game.Waiting(Company.Guard)<=1 && game.Plan.support==null)heal=false;
+                        if(heal)game.Player.Heal(200);
                         foreach(var u in game.Units) if(u.Climbing) climbed.Add(u);
                     }
                     if(gone==0 && game.Field.GateHP==0) gone=game.Elapsed;
                     if(arrive==0 && game.Ram!=null && game.Ram.Arrived) arrive=game.Elapsed;
                     if(i%15==14) Debug.Log($"## {name} {State()}");
                 }
-                Debug.Log($"## {name} END {game.State} ram there {arrive:0}s gate down {gone:0}s / {State()} captain took {soaked} fled {game.Units.Count(u=>u.Alive && !u.Present && u.Team==Company.Raider)} hold {game.Units.Count(u=>u.Present && u.Team==Company.Guard && u.Brain!=null && u.Brain.Intent=="Contest")}");
+                Debug.Log($"## {name} END {game.State} ram there {arrive:0}s gate down {gone:0}s / {State()} captain took {soaked} fled {game.Units.Count(u=>u.Routed && u.Team==Company.Raider)} hold {game.Units.Count(u=>u.Present && u.Team==Company.Guard && u.Brain!=null && u.Brain.Intent=="Contest")}");
             }
         }
     }

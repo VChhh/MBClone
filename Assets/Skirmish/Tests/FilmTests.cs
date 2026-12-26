@@ -130,10 +130,11 @@ namespace Briarwatch.Tests
             gear.field.opening=Art.Ember;gear.field.reserve=Art.Float;
             w.here=0;w.afield=false;w.quietUntil=0;
             w.bands.Clear();
-            // Raiders wait beside the road to Eelbank.
-            var road=Marches.Map[System.Array.FindIndex(w.places,p=>p.name=="Eelbank")]-Marches.Map[0];
-            var post=Marches.Map[0]+road.normalized*150+Vector2.Perpendicular(road.normalized)*45;
-            w.bands.Add(new Band{At=post,tx=post.x,ty=post.y,men=29});
+            // Put the band on the same road heading towards us. A band already at
+            // its destination chooses a new route on its first map tick.
+            var start=Marches.Map[0];
+            var end=Marches.Map[Array.FindIndex(w.places,p=>p.name=="Eelbank")];
+            w.bands.Add(new Band{At=Vector2.Lerp(start,end,.7f),tx=start.x,ty=start.y,men=29});
             foreach(var l in w.lords) l.At=Marches.Map[l.at];
             Press("Marches");
 
@@ -265,7 +266,10 @@ namespace Briarwatch.Tests
                 Assert.IsFalse(me.Bow);
                 var route=new UnityEngine.AI.NavMeshPath();
                 int blows=0;
-                yield return Roll(1000,()=>
+                // The approach to Eelbank crosses a ford. After the camp is
+                // secure the company can still be chasing archers on the far bank.
+                // Record through the result, with a finite cap for a stalled fight.
+                yield return Roll(75*Film.Rate,()=>
                 {
                     var foe=Nearest();
                     if(!foe) return;

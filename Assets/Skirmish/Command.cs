@@ -44,6 +44,17 @@ namespace Briarwatch
                 int tier=roster.TierAt(i);
                 int sort=CompanySetup.Index(role);
                 House? folk=ally && Plan.mix!=null?roster==Plan.friends?People(sort,seen[sort]++):Plan.allied:null;
+                int recruit=i-roster.foot+Plan.volunteers.Count;
+                bool call=ally && role==Role.Infantry && roster==Plan.friends && recruit>=0;
+                Loadout plain=null;
+                var deserter=!ally && roster==Plan.enemies && Plan.runaways!=null?Plan.runaways.deserters[i]:null;
+                if(deserter!=null){plain=deserter.arms;folk=deserter.house;}
+                if(call)
+                {
+                    folk=Plan.volunteers[recruit];
+                    plain=new Loadout{helm=false,head=0,legs=0,boots=false};
+                    HouseArms.Issue(plain,role,folk.Value,0,recruit);
+                }
                 if(role==Role.Archer || role==Role.Mage) z+=3.6f;
                 if(role==Role.Cavalry) x+=(i%span>=width*.5f ? 4 : -4);
                 if(ally && Mathf.Abs(x)<1.35f && Mathf.Abs(z-front-4)<2) x-=1.75f;
@@ -68,9 +79,11 @@ namespace Briarwatch
                     origin=Field.Clamp(d.Point+d.Offset(slots[kind+1],roster[kind]));
                 }
                 var spawn=ClearSpawn(origin);
-                var u=Spawn(team,role,spawn.x-Field.Center.x,spawn.z-Field.Center.z,tier:tier,folk:folk);
+                var u=Spawn(team,role,spawn.x-Field.Center.x,spawn.z-Field.Center.z,plain,tier:tier,folk:folk);
                 u.transform.rotation=Quaternion.Euler(0,south?0:180,0);
-                if(ally && Trainer(setup,out int taught)==Officer.Protector)u.Train(14+taught);
+                if(deserter!=null){u.Runaway=deserter;u.Title=deserter.Name;}
+                if(call)u.Train(-18);
+                else if(ally && Trainer(setup,out int taught)==Officer.Protector)u.Train(14+taught);
                 if(ally && OnExpedition)u.Courage=Mood(u);
                 u.Slot=slots[(int)u.Division]++;
                 if(!ally && Plan.difficulty==Temper.Elite) u.Train(15);
@@ -103,7 +116,7 @@ namespace Briarwatch
             Vector3 p=origin;
             for(int i=0;i<240;i++)
             {
-                bool crowded=Field.Blocked(p+Vector3.up,p+Vector3.up+Vector3.forward*.12f,.83f)
+                bool crowded=Plan.rows!=null && Field.Spiked(p) || Field.Blocked(p+Vector3.up,p+Vector3.up+Vector3.forward*.12f,.83f)
                     || (Horse.Root.position-p).sqrMagnitude<2.7f;
                 if(!crowded)
                     foreach(var u in units)
@@ -135,10 +148,12 @@ namespace Briarwatch
 
         public void Issue(Group group,Order instruction,Vector3 point,Group target=Group.All)
         {
+            Withdrawing=false;
             TakeBack();
             foreach(var o in troopOrders)
             {
                 if(group!=Group.All && o!=Orders(group)) continue;
+                o.CancelSpecial();
                 o.Order=instruction;
                 o.Watch=o.Led=false;
                 o.Priority=instruction==Order.Charge?target:Group.All;
@@ -159,16 +174,24 @@ namespace Briarwatch
         void UpdateCommand(float dt)
         {
             NoticeLeft-=dt;
+            if(UnderOrders){FollowOrders();return;}
             int present=0;
             foreach(var u in units) if(u.Present && u.Team==Company.Raider) present|=1<<(int)u.Division;
             foreach(var d in troopOrders)
                 if(d.Priority!=Group.All && (present&(1<<(int)d.Priority))==0) d.Priority=Group.All;
             var c=Controls;
             if(c.Tactics) Tactical=!Tactical;
+            if(c.Pad && c.Commanding && Tactical)
+            {
+                if(c.Command==0){c.Command=-1;c.PassOrder=true;}
+                if(c.FireOrder){c.FireOrder=false;c.Salvo=true;}
+            }
             if(c.GroupNext) {Selected=NextGroup(Selected); Announce(Selected.ToString());}
             if(c.Split) Split(Selected);
             if(c.Lead) HandOver(Selected);
             if(c.Face) Face(Selected);
+            if(c.PassOrder) RideThrough(Selected,AimDivision(chase.Aim));
+            if(c.Salvo) Volley(Selected);
             if(c.Order) Issue(Group.All,Regroup?Order.Charge:Order.Follow,Player.Position);
             if(c.Command>=0 || c.Focus)
             {
@@ -193,12 +216,13 @@ namespace Briarwatch
                     if(Selected!=Group.All && o!=d) continue;
                     if(c.Formation)o.Shape=next;
                     if(c.Spacing)o.Gap=gap;
-                    if(c.FireOrder)o.HoldFire=hold;
-                    if(c.RideOrder)o.OnFoot=walk;
+                    if(c.FireOrder){o.HoldFire=hold;o.VolleyAt=0;o.Release=false;}
+                    if(c.RideOrder){o.OnFoot=walk;o.PassUntil=0;o.Regrouping=false;}
                 }
                 Announce(c.FireOrder ? hold?"Hold fire":"Fire at will" : c.RideOrder ?
                     walk?"Dismount":"Remount" : $"{Selected}   /   {d.Shape}   /   {d.Interval:0.0} m");
             }
+            SpecialOrders();
             Counsel(dt);
             Captaincy(dt);
             Direct(dt);
@@ -212,7 +236,7 @@ namespace Briarwatch
             if(planTimer>0) return;
             planTimer=2;
             attackFlanks=Count(Company.Guard)>1 && Plan.difficulty!=Temper.Recruit;
-            OpponentPlan=Commanded && Stance!=Stance.Press?StanceName:Plan.goal==Goal.Hold?"Storm the walls":InHall?"Last stand":Plan.goal==Goal.Siege && Field.Closed?"Guard gate":
+            OpponentPlan=Commanded && Stance!=Stance.Press?StanceName:InLastStand?"Last stand":Plan.goal==Goal.Hold?"Storm the walls":Plan.goal==Goal.Siege && Field.Closed?"Guard gate":
                 Plan.goal==Goal.Defend || Plan.goal==Goal.Control?"Contest standard":
                 Commanded?StanceName:attackFlanks?"Pin and flank":"Pursue";
         }
@@ -222,13 +246,15 @@ namespace Briarwatch
             var ai=u.Brain;
             ai.ThinkAbout(u,this,dt);
             var enemy=u.Target;
+            if(Field.InnerHP>0 && FightAtGate(u,dt))return;
             if(u.Climbing){u.Move(Vector3.zero,Vector3.zero,dt,Field);return;}
             // Mages in a ritual stand still until it is over.
             if(Chanting(u)){u.Blocking=false;u.Move(Vector3.zero,Vector3.ProjectOnPlane(rites[(int)u.Team].Target-u.Position,Vector3.up).normalized,dt,Field);return;}
 
-            bool allied=u.Team==Company.Guard, storming=Plan.Walled && u.Team==Stormers, led=allied || Commanded;
+            bool allied=u.Team==Company.Guard, storming=!Raiding && Plan.Walled && u.Team==Stormers, led=allied || Commanded;
             var order=allied?Orders(u.Under):foeOrders[(int)u.Division];
-            bool holdFire=allied && order.HoldFire;
+            bool specified=allied && order.Weapons!=ArmOrder.Automatic && !u.Perched && PreferredBlade(u,order.Weapons);
+            bool holdFire=allied && (order.HoldFire || specified);
             if(ai.Charging>0)
             {
                 if(!enemy || u.Flash>0 || u.Stagger>0 || holdFire || ai.Fleeing || order.Order==Order.Retreat ||
@@ -246,6 +272,8 @@ namespace Briarwatch
                     return;
                 }
             }
+            if(allied && order.VolleyAt>0 && AimVolley(u,enemy,dt))return;
+            if(u.Perched && WallCombat(u,dt))return;
             if(u.Perched)
             {
                 if(u.Shots>0){if(!holdFire) HoldRampart(u,enemy,dt);return;}
@@ -262,7 +290,7 @@ namespace Briarwatch
                     u.Move(approach,approach,dt,Field);return;
                 }
             }
-            if(!InHall && (ai.Fleeing || led && order.Order==Order.Retreat))
+            if(!InLastStand && (allied && Withdrawing && (u.Health*2<u.MaxHealth || u.Job==Role.Archer) || ai.Fleeing || led && order.Order==Order.Retreat))
             {
                 var exit=Field.Exit(u.Position,allied!=(Plan.goal==Goal.Hold));
                 if((exit-u.Position).sqrMagnitude<6) {u.Rout();return;}
@@ -273,23 +301,25 @@ namespace Briarwatch
             var toward=enemy ? enemy.Position-u.Position : Vector3.forward*100;
             toward.y=0;
             float distance=toward.magnitude;
-            bool engage=distance<2.5f;
+            bool returning=allied && order.Regrouping && (u.Position-order.Point).sqrMagnitude>25;
+            bool engage=!returning && distance<2.5f;
             var face=toward.normalized;
             Vector3 destination=enemy ? enemy.Position : Field.Objective;
             string intent="Press";
             bool ordered=false;
             bool behindWall=enemy && Field.Blocked(u.Chest,enemy.Chest);
             bool guardGate=Field.Closed && !storming && behindWall;
+            bool reliefFight=u.ReliefFor>=0 || enemy && enemy.ReliefFor>=0 && distance<16 && u.Slot%2==0;
             // When only a few are left on both sides, the mages close in as well, or it takes minutes until somebody wins.
             bool shouldShoot=(u.Loaded || u.Job==Role.Mage && u.Gear.field.Offensive && (Count(u.Team)>3 || enemy && Count(enemy.Team)>3)) &&
                 distance>3.1f && !holdFire && !behindWall;
             if(u.Swing<=0)
             {
                 u.Bow=shouldShoot && u.Loaded;
-                if(!shouldShoot && enemy && u.CanAttack)ChooseBlade(u,enemy);
+                if(!specified && !shouldShoot && enemy && u.CanAttack)ChooseBlade(u,enemy);
             }
             // A division that holds a place defends it together, and then goes back. A shieldwall never opens.
-            if(!engage && allied && enemy && order.Order==Order.Hold && order.Shape!=Rank.Shieldwall && !u.Bow && !behindWall)
+            if(!engage && allied && enemy && order.Order==Order.Hold && !order.Regrouping && order.Shape!=Rank.Shieldwall && !u.Bow && !behindWall)
             {
                 float ground=u.Mounted?16:9;
                 engage=distance<ground && Vector3.ProjectOnPlane(enemy.Position-order.Point,Vector3.up).sqrMagnitude<ground*ground;
@@ -306,11 +336,16 @@ namespace Briarwatch
                 ordered=true;
                 intent="Form";
             }
+            else if(!allied && Plan.robbers!=null && !engage && !shouldShoot && u.Slot%2==0 &&
+                Field.NextWagon(u.Position,out var cart) && distance>4)
+            {
+                destination=cart;intent="Raid wagon";ordered=true;
+            }
             else if(storming && Field.Closed && Field.Inside(u.Position) && !engage && u.Slot%2==0 && (!enemy || distance>5))
             {
                 destination=Field.Door+Vector3.forward*2;intent="Unbar";ordered=true;
             }
-            else if(Field.Closed && (storming ? !Field.Inside(u.Position) : !enemy || behindWall || distance>14))
+            else if(!reliefFight && !Raiding && Field.Closed && (storming ? !Field.Inside(u.Position) : !enemy || behindWall || distance>14))
             {
                 destination=Field.Door+new Vector3((u.Slot%9-4)*1.2f,0,6.5f-Mathf.Abs(u.Slot%9-4)*.6f+u.Slot/9*1.4f);
                 intent="Hold gate";
@@ -323,7 +358,7 @@ namespace Briarwatch
                     if(u.CanAttack) u.StartSwing();
                 }
             }
-            else if(!InHall && (!allied || order.Priority==Group.All || !enemy || enemy.Division!=order.Priority) &&
+            else if(!reliefFight && !Raiding && !InLastStand && (!allied || order.Priority==Group.All || !enemy || enemy.Division!=order.Priority) &&
                 (Plan.goal is Goal.Control or Goal.Siege or Goal.Defend or Goal.Hold) && !engage &&
                 (!shouldShoot || !enemy || distance>19) && (!Plan.Walled || storming || distance>9) && (u.Slot%2==0 || !enemy))
             {
@@ -342,7 +377,7 @@ namespace Briarwatch
             }
             if(!holdFire && SoldierSpell(u,enemy,behindWall,distance) && ai.Charging>0)return;
             // Riders in the open never stand still in front of the enemy.
-            if(!ordered && u.Mounted && !behindWall && (!holdFire && Harry(u,enemy,distance,dt) || Gallop(u,enemy,distance,dt))) return;
+            if(!ordered && !order.Regrouping && u.Mounted && !behindWall && (order.PassUntil==0 && !holdFire && Harry(u,enemy,distance,dt) || Gallop(u,enemy,distance,dt))) return;
             float range=shouldShoot?Bowshot(u,enemy):u.Reach*.76f;
             // Soldiers hurry over open ground and slow down before they meet the enemy.
             float speed=u.Mounted?9+u.Gear.riding*.67f:ordered || Field.Open && distance>16?3.9f:2.7f;

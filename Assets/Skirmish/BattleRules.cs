@@ -23,13 +23,15 @@ namespace Briarwatch
         public bool Finished => State==Phase.Won || State==Phase.Lost;
         int reserves;
         Line pending=Line.Right;
-        public string Mission => State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
+        public string Mission => UnderOrders?ServiceOrder:Field.InnerHP>0?InnerMission:Withdrawing?WithdrawalGoal:Plan.caravan!=null?CartMission:Raiding?RaidMission:Challenging ? $"Duel on foot   /   {Mathf.CeilToInt(45-duelTime)} s" : State==Phase.Practice ? "Destroy the training target" : Plan.goal switch {
             Goal.Control => $"Control the ring   {Progress:0} / 15 s",
             Goal.Defend => $"Protect the banner   {Mathf.Max(0,Watchtime-Elapsed):0}s   |   Breach {Progress:0} / 12",
+            Goal.Siege when InStreet => $"Clear the street   {Count(Company.Raider)+Waiting(Company.Raider)} left",
+            Goal.Hold when InStreet => $"Hold the street   {Count(Company.Raider)+Waiting(Company.Raider)} left",
             Goal.Siege when InHall => $"Clear the great hall   {Count(Company.Raider)+Waiting(Company.Raider)} left",
             Goal.Hold when InHall => $"Last stand in the great hall   {Count(Company.Raider)+Waiting(Company.Raider)} left",
-            Goal.Siege => Field.Closed ? $"Break the gate   {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   or the old wall   {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"Secure the keep   {Progress:0} / 10",
-            Goal.Hold => Field.Closed ? $"Hold the keep   Gate {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   Old wall {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"They are inside   Breach {Progress:0} / 12",
+            Goal.Siege => Field.Closed ? $"Break the gate   {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   or the old wall   {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"{(Plan.town?"Secure the courtyard":"Secure the keep")}   {Progress:0} / 10",
+            Goal.Hold => Field.Closed ? $"{(Plan.town?"Hold the town":"Hold the keep")}   Gate {Mathf.CeilToInt(100f*Field.GateHP/Field.GateFull)}%   Old wall {Mathf.CeilToInt(100f*Field.WallHP/Field.WallFull)}%" : $"They are inside   Breach {Progress:0} / 12",
             Goal.Duel => Plan.arena ? Plan.waves==0?"Practice bout":$"Tournament   Round {Wave} / {Plan.waves+1}" : "Defeat the challenger", _ => reserves>0 ? $"Break their ranks   Wave {Wave} / {Plan.waves+1}" : "Defeat the raiders and survive"
         };
 
@@ -62,7 +64,8 @@ namespace Briarwatch
             if(!Player.Preparing) ReadyPower=0;
             if(Player.Aloft) Handy=null;
             else {Gather();Handy=Reachable();}
-            if(c.Mount && !Player.Aloft && UseNearby()) {}
+            if(Challenging && c.Mount)Announce("Duel on foot");
+            else if(c.Mount && !Player.Aloft && UseNearby()) {}
             else if(c.Mount && !Dummy && Plan.goal==Goal.Duel && Plan.lists!=Lists.Mounted) Announce("Duel on foot");
             else if(c.Mount) ToggleMount();
             if(c.CycleArt && CastTime<=0) {SelectArt(Player.Gear.field.Other(Spell)); Announce(Spell.ToString());}
@@ -71,10 +74,10 @@ namespace Briarwatch
                 if(c.Sword || c.CycleWeapon)
                 {
                     int next=Player.Bow?0:Player.NextBlade();
-                    if(c.CycleWeapon && next==0 && !Player.Bow && Player.HasLauncher)Player.Bow=true;
+                    if(!Challenging && c.CycleWeapon && next==0 && !Player.Bow && Player.HasLauncher)Player.Bow=true;
                     else Player.Draw(next,Arsenal);
                 }
-                if(c.Bow)
+                if(c.Bow && !Challenging)
                 {
                     if(Player.HasLauncher)Player.Bow=true;
                     else Announce("No ranged weapon equipped.");
@@ -140,7 +143,8 @@ namespace Briarwatch
             }
             if((c.Kick || c.Heavy && c.Aim && !Player.Bow) && Shove(Player)) return;
             if(!Player.CanAttack) return;
-            if(c.Attack && CanDrop){DropStone();return;}
+            if(c.Attack && CanDrop && !WallOpponent(Player,3)){DropStone();return;}
+            if(Challenging && c.Fire){Announce("Duel on foot");return;}
             if(c.Fire && Spell==Art.Float && Player.Floating) Alight("You sink to the ground");
             else if(c.Fire)
             {
@@ -207,11 +211,12 @@ namespace Briarwatch
         void Strike(Fighter unit)
         {
             cues.Play("Swing",unit.Position,unit==Player?.5f:.3f);
+            if(StrikeInner(unit))return;
             Fighter closest=null;
             float best=float.PositiveInfinity;
             Zone zone=Zone.Torso;
             bool sweep=unit==Player && (unit.Mounted || unit.Heavy) || unit.Gear.weapon.Has(Trait.Sweeps);
-            if(Field.GateHP>0 && unit.Team==Stormers &&
+            if(!Raiding && !InLastStand && Field.GateHP>0 && unit.Team==Stormers &&
                 !Field.Inside(unit.Position) && (unit.Position-Field.Door).sqrMagnitude<15 && unit.transform.forward.z>.25f)
             {
                 HitGate(unit==Player?unit.Heavy?34:16:2);
@@ -220,6 +225,7 @@ namespace Briarwatch
             bool met=false;
             foreach(var other in units)
             {
+                if(Challenging && other!=Player && other!=rival)continue;
                 if(!Armory.Contact(unit,other,out var where,Plan.friendlyFire) || Field.Blocked(unit.Chest,other.Chest)) continue;
                 if(sweep){Melee(unit,other,where);met=true;}
                 else
@@ -245,12 +251,13 @@ namespace Briarwatch
             var pattern=Weaponry.Of(unit.Gear.weapon);
             int before=target.Health;
             Damage(unit,target,Worn(unit,target,Armory.Force(unit,target)*Opening(unit,target)),type,where,unit.Cut,pattern.track,trait:pattern.trait);
-            Aftereffect(unit,target,before-target.Health);
+            if(!Challenging)Aftereffect(unit,target,before-target.Health);
         }
 
         public void Damage(Fighter attacker,Fighter target,int amount,Wound kind=Wound.Cut,
             Zone zone=Zone.Torso,Line? incoming=null,int track=-1,bool distant=false,Trait trait=Trait.None)
         {
+            if(Challenging && (target!=rival && target!=Player || attacker!=Player && attacker!=rival))return;
             if(!Playing || InTown || !target.Present || attacker==target ||
                 (target.Team==attacker.Team && !Plan.friendlyFire)) return;
             if(zone==Zone.Mount && target.Mounted)
@@ -270,7 +277,7 @@ namespace Briarwatch
             if(target==Player) amount=Mathf.Max(1,Mathf.RoundToInt(amount*Plan.harm));
             if(Plan.camp) amount=Mathf.Max(1,Mathf.CeilToInt(amount*Behind(attacker,target)));
             // Battlements cover the archers who stand on them.
-            if(target.Perched) amount=Mathf.CeilToInt(amount*.3f);
+            if(target.Perched && !attacker.Perched) amount=Mathf.CeilToInt(amount*.3f);
             // Shooting down from the wall adds force.
             else if(attacker.Perched && kind==Wound.Pierce) amount=Mathf.RoundToInt(amount*1.6f);
             if(distant) Alarm(target);
@@ -310,7 +317,7 @@ namespace Briarwatch
                 Subdue(attacker,target,kind);
                 Unhorse(target);
                 LeaveBehind(target);
-                if(target.Title!=null) Mourn(target);
+                if(target.Title!=null && !Plan.arena && target.Runaway==null) Mourn(target);
                 if(target.Team==Company.Guard) LostGuard++;
                 if(target.Team==Company.Raider) RaiderLoss++;
                 // One death matters less to a larger army.
@@ -349,6 +356,7 @@ namespace Briarwatch
                 }
                 else
                 {
+                    if(first && Plan.flankShock && Field.Open && rider.Speed>=6)FlankContact(rider,victim);
                     if(rider==Player) rideSpeed*=Shoved; else rider.Slow(Shoved);
                     Damage(rider,victim,Worn(rider,victim,rider.Speed*(lance?rider.Gear.Has(Perk.Lancer)?8.75f:7:first?2:1)),lance?Wound.Pierce:Wound.Blunt,track:lance?Weaponry.Of(rider.Gear.weapon).track:-1);
                     victim.Stun(.62f,true);
@@ -363,13 +371,18 @@ namespace Briarwatch
 
         void ResolveBattle(float dt)
         {
+            if(Raiding)
+            {
+                if(Player.Alive)return;
+                EndRaid();
+            }
             if(!Player.Alive && !CarryOn()){End(false);return;}
             if(State==Phase.Practice)
             {
                 if(!Dummy.Alive) End(true);
                 return;
             }
-            if(InHall){ResolveHall(dt);return;}
+            if(InLastStand){ResolveHall(dt);return;}
             Relieve();
             if(Count(Company.Raider)==0)
             {

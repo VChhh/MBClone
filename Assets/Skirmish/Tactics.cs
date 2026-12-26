@@ -6,6 +6,8 @@ namespace Briarwatch
     public sealed class Directive
     {
         public Order Order;
+        public ArmOrder Weapons;
+        public AssaultPost Post;
         public Group Priority;
         public float Interval=>Shape==Rank.Shieldwall?1.1f:Gap;
         public Rank Shape;
@@ -17,6 +19,14 @@ namespace Briarwatch
         public bool Led;
         public Stance Advice;
         public float AdviceTime;
+        public float PassUntil, VolleyAt;
+        public bool Regrouping, Release;
+        public void CancelSpecial()
+        {
+            if(VolleyAt>0)HoldFire=false;
+            PassUntil=VolleyAt=0;
+            Regrouping=Release=false;
+        }
 
         public Vector3 Offset(int i,int count)
         {
@@ -67,7 +77,7 @@ namespace Briarwatch
         {
             Think-=dt; Defend-=dt; Retaliate-=dt; Repath-=dt; Magic-=dt; Kick-=dt; Cover-=dt;
             // Nobody runs from the last fight in a hall.
-            if (unit.Courage<18 && !Fleeing) Fleeing=!game.InHall;
+            if (unit.Courage<18 && !Fleeing) Fleeing=!game.InLastStand;
             if (unit.Courage>=50) Fleeing=false;
             if(Think>0 && unit.Target && unit.Target.Present) return;
             Think=.23f;

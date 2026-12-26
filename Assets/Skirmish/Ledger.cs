@@ -9,6 +9,7 @@ namespace Briarwatch
     public sealed class Tally
     {
         public int won, lost, fled, downed, buried, conquered, captured, champion, bouts, work;
+        public int outnumbered,trained,tenure;
     }
 
     // The campaign's record, books, and bouts in the practice yard.
@@ -65,6 +66,7 @@ namespace Briarwatch
             if(!won){message="You were helped up, and somebody bought you a drink.";return;}
             tally.bouts++;crowns+=sparPay[sparring];
             message=$"The yard cheered.   +{sparPay[sparring]} crowns";
+            CheckGoal();
         }
 
         // Work that takes patience rather than soldiers.
@@ -111,8 +113,11 @@ namespace Briarwatch
 
         bool Recorded()
         {
+            if(!RollValid())return false;
+            NewSeason();
             tally??=new();
             tally.won=Mathf.Max(tally.won,wins);
+            RestoreGoals();
             library&=255;studied&=library;
             if(reading>=Books.Length || reading>=0 && (!Owns(reading) || Knows(reading))) reading=-1;
             leafed=Mathf.Clamp(leafed,0,BookDays);sparring=Mathf.Clamp(sparring,0,2);
@@ -149,6 +154,7 @@ namespace Briarwatch
             Line("Tournaments won",t.champion);
             Line("Practice bouts won",t.bouts);
             Line("Contracts fulfilled",t.work);
+            if(!battle.InTown)Button(r,"Ambitions",Top,0,-551,315,AmbitionPage,w.ambition!=Ambition.None);
             Write(r,-500,"Somebody has to write it down. Most of it is true.",16,Quiet);
         }
 

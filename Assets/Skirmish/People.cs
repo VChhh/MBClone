@@ -88,7 +88,18 @@ namespace Briarwatch
                     else Talk(who,World.message);
                 },row==1),Mathf.Min(56,step-4));
             }
-            Button(card,"Farewell",Top,0,-514,300,()=>Leave(-1));
+            var t=who>=Marches.RoadBase?World.Folk(who-Marches.RoadBase):null;
+            if(World.CanFightForCart(t))
+            {
+                Button(card,World.Ally(t.house)?"Defend caravan":"Intercept caravan",Top,-170,-514,320,()=>
+                {
+                    battle.Depart(Operation.Caravan,false,t.id);
+                    if(battle.Playing)Overlay=false;
+                    else Talk(who,World.message);
+                },true);
+                Button(card,"Farewell",Top,170,-514,300,()=>Leave(-1));
+            }
+            else Button(card,"Farewell",Top,0,-514,300,()=>Leave(-1));
         }
 
         void Leave(int joined)
@@ -138,7 +149,12 @@ namespace Briarwatch
             Write(card,-46,title.ToUpperInvariant(),30);
             Write(card,-88,World.crowns+" crowns",16,Quiet);
             Wrap(card,-140,about,18,Cream,680,64);
-            for(int i=0;i<choices.Length;i++) Button(card,choices[i].text,Top,0,-208-i*60,660,choices[i].act,i==0);
+            for(int i=0;i<choices.Length;i++)
+            {
+                bool six=choices.Length==6;
+                var button=Button(card,choices[i].text,Top,0,-208-i*(six?51:60),660,choices[i].act,i==0);
+                if(six)Slim(button,47);
+            }
             Button(card,"Leave",Top,0,more?-522:-460,300,Dismiss);
         }
         void Tavern(string news=null)

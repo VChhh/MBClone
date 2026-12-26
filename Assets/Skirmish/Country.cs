@@ -76,16 +76,38 @@ namespace Briarwatch
         }
 
         // Hills and groves, away from the middle, where the armies meet, and from water.
+        float waterline;
         void Survey(BattlePlan plan)
         {
+            // Positive z is ahead of the company. The road and map determine
+            // the key terrain, then the normal survey fills in its surroundings.
+            if(plan.vantage!=0)
+            {
+                float sign=plan.vantage>0?1:-1;
+                float front=sign>0?North:-South;
+                if(plan.region==Region.Ford)waterline=front*.5f;
+                else if(plan.region==Region.Orchard)
+                {
+                    groves.Add(new Vector2(9,front-sign*6));
+                    groves.Add(new Vector2(-12,front-sign*5));
+                }
+                else
+                    hills.Add(new Hill{at=new Vector2(0,front),radius=18,height=plan.region==Region.Quarry?4.8f:3.2f});
+            }
+            if(plan.waylay)
+            {
+                South=15;North=5;
+                groves.Add(new Vector2(-12,-21));groves.Add(new Vector2(12,-21));
+            }
             float share=bound/Widest;
             int Many(int n)=>Mathf.Max(1,Mathf.RoundToInt(n*share*share));
-            bool Dry(Vector2 p,float room)=>plan.region!=Region.Ford || Mathf.Abs(p.y)>room+Bank+1;
+            bool Dry(Vector2 p,float room)=>plan.region!=Region.Ford || Mathf.Abs(p.y-waterline)>room+Bank+1;
             int most=Many(plan.region switch {Region.Quarry=>5,Region.Hamlet=>3,_=>4});
             for(int i=0;i<90 && hills.Count<most;i++)
             {
                 float r=Range(13,19),a=Range(0,2*Mathf.PI),d=Range(r+13,bound-r*.5f);
                 var at=new Vector2(Mathf.Cos(a),Mathf.Sin(a))*d;
+                if(plan.vantage!=0 && (at-new Vector2(0,plan.vantage>0?-South:North)).magnitude<r+3)continue;
                 if(!Dry(at,r) || hills.Exists(o=>(o.at-at).magnitude<(o.radius+r)*.85f)) continue;
                 hills.Add(new Hill{at=at,radius=r,height=r*Range(.17f,.25f)});
             }

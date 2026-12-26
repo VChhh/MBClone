@@ -96,7 +96,13 @@ namespace Briarwatch.Tests
             for(int i=0;i<4;i++) w.heroes[i].level=2+i;
             Press("Company");
             yield return Shot("company");
-            Press("Companions");
+            Press("Field book");yield return Shot("records");
+            Press("Army service");yield return Shot("service");
+            w.lords[3].Grudge(3);
+            Press("Rivalries");yield return Shot("rivals");
+            w.lords[3].Grudge(-3);
+            Press("Championship");yield return Shot("championship");
+            Press("Back");Press("Companions");
             yield return Shot("companions");
             w.Entrust(2);w.crowns=900;
             Press("Back");Press("Companions");Press("Bram");
@@ -207,6 +213,11 @@ namespace Briarwatch.Tests
             Press("Marches");Press("Whole map");
             yield return Shot("map");
             Press("Close view");
+            var savedSpot=w.Spot;
+            bool roaming=w.afield;
+            w.afield=true;w.x=-350;w.y=25;Press("Marches");
+            yield return Shot("hide");
+            w.x=savedSpot.x;w.y=savedSpot.y;w.afield=roaming;
             Press("Camp");
 
             // A tournament ground for each event, and the smith's second counter.
@@ -265,6 +276,31 @@ namespace Briarwatch.Tests
                 Options.Language=1;Options.Text=1.2f;
                 yield return Reload();
                 yield return Tour(_=>missing.UnionWith(Words.Missing));
+                foreach(Ambition goal in System.Enum.GetValues(typeof(Ambition)))Words.Say(Marches.GoalName(goal));
+                foreach(string text in new[]{
+                    "Kellan 1","Swear in","Field companion","Returns on day 4","Deserters   /   3 former soldiers",
+                    "Field orders","Cover withdrawal","Left ladder","Ram crew","Engine lost","The inner gate has fallen",
+                    "Land on battlements","Charge with the line","Your rival demands a rematch!","Season champion","Enter the final",
+                    "One pass   /   Bows","Volley fire   /   7","Prepare volley   /   Press again to fire",
+                    "F7  One pass      F8  Volley fire","LB + X   One pass     LB + ↓   Volley fire",
+                    "Raid engines then defend","Alarm in   14 s   /   Wreck engines and return to the gate",
+                    "Push ladder","Raise ladder","Stay by the ladder","Ladder pushed away","Ladder raised",
+                    "Raid engines    /    On","Protect the left wagon","Protect the right wagon","D-pad ↓  Volley fire",
+                    "Bridge near your line","They hold high ground","Sabotage   /   The ram   /   320",
+                    "Defend caravan   /   Loads left   /   2 / 4","Intercept caravan","Raiders nearby",
+                    "Loads captured   /   3   /   timber","Loads saved   /   1","Raiders took a load",
+                    "Find woods or hills to lay an ambush.","Wait until tomorrow to hide again.","A day passed without a target.",
+                    "Their scouts spotted you.","You let them go.","Our cavalry shook their line!   /   Foot","Enemy cavalry shook our line!   /   Reserve",
+                    "Secure the courtyard   5 / 10","Hold the town   Gate 55%   Old wall 100%",
+                    "The enemy gives up the street","Hold the street   8 left","Clear the street   12 left",
+                    "Chance of acceptance   /   42%","Challenge","The lord refused to duel","You refused the challenge.   -3 morale",
+                    "Duel won!   +3 renown   +2 honor","Duel lost! Your line is shaken","The battle follows even if the lord refuses.",
+                    "The militia cannot answer.","Militia returned home   /   5 men","Heavy militia losses   /   -8 loyalty",
+                    "Return here when it is safe to call them up.","No rival pair in a hostile house","No restless conquered settlement",
+                    "No truce between other houses","Target lost","The plot lost its target.","The truce is broken.","The rivals came to blows.",
+                    "Unrest spreads.","Plot exposed   /   -10 regard   /   -4 honor","Ambition fulfilled   /   +8 renown   +10 morale",
+                    "No new ambition is available.","Ambition abandoned   /   -5 morale","Company ambition"
+                })Words.Say(text);
                 foreach(string notice in new[]{"The ram is destroyed","The mangonel is destroyed","The siege tower is destroyed","The ballista is destroyed","The wall is cracking","The wall is breached","No stones left","Their last men stand in the great hall",
                     "Hold the great hall. There is nowhere left to go","The enemy gives up the hall","Drop a stone   /   7 left","Clear the great hall   7 left","Last stand in the great hall   7 left","Break the gate   50%   or the old wall   40%","They are inside   Breach 3 / 12","Last stand",
                     "A ritual needs two mages near you","A spirit joins you","Company shielded","No room for a wall of ice","No room to land","Nobody there to strike","Not under a roof","The enemy begins a ritual. Strike their mages","The enemy ritual is broken","The mages must rest first","The ritual begins   /   Mages 4","The ritual is broken","Too far away","Your spirits are still here","Ritual",

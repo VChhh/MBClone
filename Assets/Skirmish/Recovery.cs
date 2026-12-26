@@ -14,8 +14,8 @@ namespace Briarwatch
     {
         // Only fit soldiers live in troops. A patient still takes a place, pay and rations.
         public List<Patient> wounded=new();
-        public int ReadyCount=>troops.Total+1;
-        public int Size=>ReadyCount+wounded.Count;
+        public int ReadyCount=>troops.Total+1+SwornCount(true);
+        public int Size=>troops.Total+1+wounded.Count+SwornCount();
         public int Wages
         {
             get
@@ -76,25 +76,28 @@ namespace Briarwatch
                     others0-=part;Fall(home,k,part);
                 }
                 others+=others0;
-                int recruits=field.Recruits(k),veterans=field.veterans[k];
+                int[] left={field.Recruits(k),field.veterans[k],field.elites[k]};
                 for(int i=0;i<mine;i++)
                 {
-                    int tier=i<recruits?0:i<recruits+veterans?1:2;
+                    int tier=CasualtyTier(k,left);
+                    left[tier]--;
                     if(tier==2) troops.elites[k]--;
                     if(tier==1) troops.veterans[k]--;
                     troops[k]--;
                     if(++fallen%3!=0)
                     {
-                        if(rescue==0){buried[k*3+tier]++;continue;}
+                        if(rescue==0){FallenRecord(k,tier,0);buried[k*3+tier]++;continue;}
                         rescue--;
                     }
-                    wounded.Add(new Patient{kind=k,tier=tier,returns=day+(Perked(Perk.Splints)?2:3)});
+                    int until=day+(Perked(Perk.Splints)?2:3);
+                    FallenRecord(k,tier,until);
+                    wounded.Add(new Patient{kind=k,tier=tier,returns=until});
                     patched[k*3+tier]++;survived++;
                 }
             }
             int graves=0;foreach(int n in buried) graves+=n;
             if(graves>=4 && graves*5>=Size) Feel(Act.Mourning,8);
-            Mourn(others);
+            Mourn(others);CountMilitiaLosses();
             return survived;
         }
     }

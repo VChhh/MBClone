@@ -85,7 +85,7 @@ namespace Briarwatch
             }
             if(Strength(group)==0){Announce("Nobody is left to lead");return;}
             TakeBack();
-            o.Led=true;o.Advice=Stance.Line;o.AdviceTime=0;
+            o.CancelSpecial();o.Led=true;o.Advice=Stance.Line;o.AdviceTime=0;
             o.Priority=Group.All;o.HoldFire=o.OnFoot=o.Watch=false;
             leadTimer=0;
             Announce(group+"   /   "+(Chief(group) is {} chief?chief.Title+" leads":"The sergeants lead"));

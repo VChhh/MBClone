@@ -70,6 +70,7 @@ namespace Briarwatch
             }
             foreach(var (home,sent) in kin)
                 if(Paid(home) is {} hired) for(int k=0;k<4;k++){mix[hired.people*4+k]+=sent[k]*8;mix[(int)side*4+k]-=sent[k]*8;}
+            mix[(int)side*4]-=plan.volunteers.Count*8;
             plan.mix=mix;
         }
 

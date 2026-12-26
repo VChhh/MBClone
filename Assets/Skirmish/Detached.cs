@@ -94,7 +94,9 @@ namespace Briarwatch
             if(n==0) return;
             if(room<=0){message=give?$"No more than {most} fit into {name}.":Full;return;}
             n=Mathf.Min(n,room);
+            RollCall();
             Shift(from,give?other:troops,kind,tier,n);
+            RollCall();
             message=give?$"{n} joined {name}.":$"{n} came back from {name}.";
         }
 
@@ -113,6 +115,7 @@ namespace Briarwatch
                 Shift(troops,p.men,most,troops.Recruits(most)>0?0:troops.veterans[most]>0?1:2,1);
             }
             parties.Add(p);
+            RollCall();
             message=Notables.Pal(companion)+" now leads four soldiers. Send more along, and give orders.";
         }
         public void Direct(int companion,Duty duty,int post)
@@ -149,9 +152,10 @@ namespace Briarwatch
         } }
         void Desert()
         {
-            foreach(var r in Array.ConvertAll(posted,p=>p)) if(troops.Total==0 && r.Total>0){Fall(r,1);return;}
-            for(int i=0;i<4;i++) if(troops[i]>0){troops[i]--;return;}
-            foreach(var p in parties) if(p.men.Total>1){Fall(p.men,1);return;}
+            if(troops.Total>0){LeaveRanks(troops,0,Spot);return;}
+            for(int i=0;i<posted.Length;i++)
+                if(posted[i].Total>0){LeaveRanks(posted[i],i+1,Map[i]);return;}
+            foreach(var p in parties)if(p.men.Total>1){LeaveRanks(p.men,-p.hero-1,p.At);return;}
         }
 
         void Ride(float hours)
@@ -202,7 +206,7 @@ namespace Briarwatch
             }
             else
             {
-                if(lord!=null) lord.men=Mathf.Max(3,lord.men-Mathf.RoundToInt(ours*.4f)); else band.men=Mathf.Max(2,band.men-Mathf.RoundToInt(ours*.4f));
+                if(lord!=null) lord.men=Mathf.Max(3,lord.men-Mathf.RoundToInt(ours*.4f)); else band.Reduce(Mathf.Max(2,band.men-Mathf.RoundToInt(ours*.4f)));
                 Fall(p.men,Mathf.CeilToInt(p.men.Total*.6f));
             }
             int home=Rejoin(p.men);

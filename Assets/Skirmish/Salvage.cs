@@ -79,11 +79,11 @@ namespace Briarwatch
             (Nearest==null || (weaponNear.At-Player.Position).sqrMagnitude<(Nearest.Root.position-Player.Position).sqrMagnitude);
 
         // The use key prefers siege works, then a weapon on the ground, then the horse.
-        string Reachable()=>SiegeReach() ?? (NearestIsWeapon?"Take the "+Arsenal.weapons[(int)weaponNear.Arm].name.ToLowerInvariant():null);
+        string Reachable()=>StandardNear(Player)>=0?"Recover banner":SiegeReach() ?? (NearestIsWeapon?"Take the "+Arsenal.weapons[(int)weaponNear.Arm].name.ToLowerInvariant():null);
 
         bool UseNearby()
         {
-            if(SiegeUse()) return true;
+            if(PickUpStandard(Player) || SiegeUse())return true;
             if(!NearestIsWeapon || !Player.CanAttack) return false;
             var found=weaponNear;
             var kit=Player.Gear.Copy();

@@ -48,7 +48,7 @@ namespace Briarwatch
         public int WallFull {get;private set;}
         public bool Breached=>WallFull>0 && WallHP<=0;
         // Nobody walks in while this holds, except over the wall.
-        public bool Closed=>!indoors && GateHP>0 && !Breached;
+        public bool Closed=>!indoors && !streetFight && GateHP>0 && !Breached;
         public Vector3 Weak=>Point(BreachX,3);
         GameObject stretch;
         Bounds stretchBounds;
@@ -95,7 +95,7 @@ namespace Briarwatch
             }
         }
         // Loose stones slow whoever climbs through.
-        bool Rubble(Vector3 p)=>Breached && !indoors && Mathf.Abs(p.x-Center.x-BreachX)<BreachWidth*.5f && Mathf.Abs(p.z-Center.z-3)<1.9f;
+        bool Rubble(Vector3 p)=>Breached && !indoors && !streetFight && Mathf.Abs(p.x-Center.x-BreachX)<BreachWidth*.5f && Mathf.Abs(p.z-Center.z-3)<1.9f;
 
         // The great hall stands far above the field, so that nothing outside shows through its walls.
         const float HallLift=60;
@@ -114,7 +114,7 @@ namespace Briarwatch
         // Weapons and spells against engines. Only the other side's blows count.
         public void Wreck(Vector3 at,float reach,int force,Company by)
         {
-            if(!Plan.Walled || InHall || force<=0) return;
+            if(!Plan.Walled || InLastStand || force<=0) return;
             if(by==Stormers)
             {
                 if(Scorpion!=null && Scorpion.Near(at,reach) && Scorpion.Hit(force)){Mourn(Scorpion);Scorpion=null;}
@@ -157,7 +157,7 @@ namespace Briarwatch
         // An engine within reach of a swing that met nobody.
         bool Chop(Fighter unit)
         {
-            if(!Plan.Walled || InHall || unit.Mounted) return false;
+            if(!Plan.Walled || InLastStand || unit.Mounted && !Raiding) return false;
             var at=unit.Position+unit.transform.forward*1.1f;
             var mark=unit.Team==Stormers?null:Ram!=null && Ram.Near(at,.5f)?Ram:Engine!=null && Engine.Near(at,.5f)?Engine:Tower!=null && Tower.Near(at,.5f)?(Siegework)Tower:null;
             if(mark==null) return false;
@@ -169,7 +169,7 @@ namespace Briarwatch
 
         public void HitWall(int power)
         {
-            if(!Plan.Walled || InHall || Field.WallHP<=0) return;
+            if(!Plan.Walled || InLastStand || Field.WallHP<=0) return;
             int half=Field.WallFull/2;
             bool sound=Field.WallHP>half;
             bool open=Field.Crack(power);
@@ -183,14 +183,14 @@ namespace Briarwatch
             foreach(var u in units) if(u.Brain!=null) u.Brain.Think=u.Brain.Repath=0;
         }
         // A blow that lands on the old stretch.
-        public bool OnWall(Vector3 at)=>Plan.Walled && Field.WallHP>0 && Field.OnBreach(at.x) && Mathf.Abs(at.z-Field.Center.z-3)<2.6f;
+        public bool OnWall(Vector3 at)=>Plan.Walled && !InLastStand && Field.WallHP>0 && Field.OnBreach(at.x) && Mathf.Abs(at.z-Field.Center.z-3)<2.6f;
 
         // Stones for whoever stands under the wall.
         public const int StonePile=14;
         public const float StoneReach=7;
         public int Stones {get;private set;}=StonePile;
         float heave=4;
-        public bool CanDrop=>Plan.Walled && !InHall && Player.Perched && Player.Team!=Stormers && !Player.Bow;
+        public bool CanDrop=>Plan.Walled && !InLastStand && Player.Perched && Player.Team!=Stormers && !Player.Bow;
 
         void UpdateStones(float dt)
         {
@@ -252,7 +252,7 @@ namespace Briarwatch
         Roster Garrison()
         {
             household=null;
-            if(Plan.goal!=Goal.Siege || !Plan.hall || Plan.enemies.foot<6) return Plan.enemies;
+            if(Plan.town || Plan.goal!=Goal.Siege || !Plan.hall || Plan.enemies.foot<6) return Plan.enemies;
             var yard=Plan.enemies.Copy();
             int n=Mathf.Clamp(yard.Total/4,2,8);
             household=new Roster(0,0);
@@ -265,26 +265,30 @@ namespace Briarwatch
         {
             int n=0;
             foreach(var u in units) if(u.Away && u.Alive && u.Team==team) n++;
-            if(!InHall && team==Company.Raider && household!=null) n+=household.Total;
+            if(!InLastStand && team==Company.Raider && household!=null) n+=household.Total;
             return n;
         }
 
         // False when the fight ends in the courtyard.
         bool LastStand()
         {
-            if(!Plan.hall || InHall || Leaderless || !Player.Alive) return false;
-            bool foes=household!=null;
+            if(InLastStand || (Plan.town ? streetGuard==0 : !Plan.hall || Leaderless || !Player.Alive)) return false;
+            // Street reserves are real soldiers, even when nobody survived the courtyard.
+            bool foes=Waiting(Company.Raider)>0;
             foreach(var u in units) if(u.Present && u.Team==Company.Raider && !u.Summoned && !u.Brain.Fleeing) foes=true;
             if(!foes) return false;
             bool ours=Stormers==Company.Guard;
             // One captain cannot hold a hall alone.
-            if(!ours && Count(Company.Guard)<3) return false;
+            if(!ours && Count(Company.Guard)+Waiting(Company.Guard)<3) return false;
             if(Player.Mounted) Player.Mount(false);
             Horse.Root.gameObject.SetActive(false);
             foreach(var s in strays) s.Root.gameObject.SetActive(false);
             strays.Clear();
             foreach(var d in drops) Destroy(d.Root.gameObject);
             drops.Clear();weaponNear=null;
+            foreach(var f in fallenFlags)Destroy(f.flag.gameObject);
+            fallenFlags.Clear();
+            Field.Ladders.Clear();
             for(int side=0;side<2;side++) if(rites[side]!=null){Destroy(rites[side].Sign.gameObject);rites[side]=null;}
             CastTime=0;
             foreach(var u in units)
@@ -296,8 +300,12 @@ namespace Briarwatch
                 if(u.Ride!=null){u.Ride.Root.gameObject.SetActive(false);u.Ride=null;}
                 u.StepOut();
             }
-            InHall=true;
-            Field.EnterHall(BattlePlan.Color(ours?Plan.opposing:Plan.allied));
+            InStreet=Plan.town;
+            InHall=!InStreet;
+            string banner=BattlePlan.Color(ours?Plan.opposing:Plan.allied);
+            if(Player.Perched)Player.Descend(Field.Point(0,9));
+            if(InStreet)Field.EnterStreet(banner,LargeTown);
+            else Field.EnterHall(banner);
             if(household!=null)
             {
                 foreach(var u in units) if(u.Lord<0 && u.Team==Company.Raider && u.Alive && u.Away) lastGuard.Add(u);
@@ -312,16 +320,21 @@ namespace Briarwatch
                 household=null;
             }
             hallFoes=Waiting(Company.Raider);
-            foreach(var o in troopOrders){o.Order=Order.Charge;o.Priority=Group.All;o.Watch=o.OnFoot=o.HoldFire=false;}
+            foreach(var o in troopOrders){o.CancelSpecial();o.Order=Order.Charge;o.Priority=Group.All;o.Watch=o.OnFoot=o.HoldFire=false;}
             TakeBack();
-            Player.Teleport(Field.Point(0,ours?-2.4f:2.2f),ours?0:180);
+            if(Player.Alive)
+            {
+                Player.Teleport(Field.Point(0,InStreet?(ours?-8:8):ours?-2.4f:2.2f),ours?0:180);
+                Player.Crouch(false);
+            }
             chase.Face(ours?0:180);
-            Player.Crouch(false);
-            for(int i=0;i<HallSide;i++){Admit(Company.Guard,i);Admit(Company.Raider,i);}
+            for(int i=0;i<LastSide;i++){Admit(Company.Guard,i);Admit(Company.Raider,i);}
+            if(Leaderless) NextWatched();
             Physics.SyncTransforms();
             doorway=5;Progress=0;
             hud.SetScreen(State);
-            Announce(ours?"Their last men stand in the great hall":"Hold the great hall. There is nowhere left to go");
+            if(InStreet)Announce(ours?"They defend the street":"Hold the street");
+            else Announce(ours?"Their last men stand in the great hall":"Hold the great hall. There is nowhere left to go");
             cues.Play("Horn");
             return true;
         }
@@ -329,7 +342,7 @@ namespace Briarwatch
         // The next one through the door: leaders first, then the strongest.
         bool Admit(Company team,int place)
         {
-            if(Count(team)>=HallSide) return false;
+            if(Count(team)>=LastSide) return false;
             Fighter next=null;
             float best=float.MinValue;
             foreach(var u in units)
@@ -343,6 +356,11 @@ namespace Briarwatch
             float x=(place%5-2)*1.25f,z=(south?-4.2f:3)+(place/5)*(south?1.1f:-1.1f);
             // The captain's own people stand to the left and right, so the view stays clear.
             if(team==Company.Guard){x=(place%6<3?place%6-3.5f:place%6-1.5f)*1.2f;z=(south?-2.6f:2.4f)+(place/6)*(south?-1.2f:1.2f);}
+            if(InStreet)
+            {
+                x=(place%8-3.5f)*1.8f;
+                z=(south?-1:1)*(9+2*(place/8));
+            }
             // Keep clear of the seat at the far end and of whoever already stands there.
             var at=Field.Point(x,z);
             for(int i=0;i<12;i++)
@@ -370,7 +388,7 @@ namespace Briarwatch
             int left=Count(Company.Raider)+Waiting(Company.Raider);
             if(left==0){End(true);return;}
             // Attackers who lose two thirds of their number at the door go home.
-            if(Stormers==Company.Raider && hallFoes>=6 && left*3<=hallFoes){Announce("The enemy gives up the hall");End(true);return;}
+            if(Stormers==Company.Raider && hallFoes>=6 && left*3<=hallFoes){Announce(InStreet?"The enemy gives up the street":"The enemy gives up the hall");End(true);return;}
             if(!Player.Alive && Count(Company.Guard)+Waiting(Company.Guard)==0) End(false);
         }
     }

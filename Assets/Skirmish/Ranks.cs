@@ -33,6 +33,7 @@ namespace Briarwatch
 
         void ColorsLost(Fighter bearer)
         {
+            DropStandard(bearer);
             foreach(var u in units)
                 if(u.Present && u.Team==bearer.Team && (u.Position-bearer.Position).sqrMagnitude<FlagReach*FlagReach) u.Courage-=8;
             Announce(bearer.Team==Company.Guard?"One of your banners has fallen":"An enemy banner has fallen");

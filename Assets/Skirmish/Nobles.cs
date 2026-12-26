@@ -22,7 +22,7 @@ namespace Briarwatch
         public int JoinPrice(int lord)=>(NatureOf(lord) switch {Nature.Greedy=>260,Nature.Proud=>200,_=>150})/(Claims(lords[lord].house)?2:1);
         public int JoinFavor(int lord)=>(NatureOf(lord) switch {Nature.Greedy=>18,Nature.Proud=>40,_=>30})-(Claims(lords[lord].house)?16:0)-Esteem(lord)-Kinship(lord)+(Crowned?Mathf.Clamp((50-right)/5,-8,8):0);
         // A bold lord attacks at odds that others would wait out.
-        bool Dares(int lord,int men)=>NatureOf(lord)==Nature.Bold?men*2>Size:men*3>Size*2;
+        bool Dares(int lord,int men)=>lords[lord].Rivalry?3*men>Size:NatureOf(lord)==Nature.Bold?men*2>Size:men*3>Size*2;
         static string Greeting(int lord,bool ally)=>NatureOf(lord) switch {
             Nature.Kind=>ally?"You look tired. Sit down before you tell me the news.":"We are not enemies today. I would like it to stay that way.",
             Nature.Bold=>ally?"Tell me you have found us a fight.":"Pity about the truce. I would have liked to see you ride.",
@@ -40,6 +40,7 @@ namespace Briarwatch
         {
             if(prisoner<0) return;
             var l=lords[prisoner];
+            l.humiliated++;l.Grudge(3);
             l.cell=1;l.kept=0;l.held=9;l.favor-=10;Regard(l.house,-4);Echo(prisoner,-8);
             Opinion(Nature.Kind,-3);
             message=l.name+" rides with you in chains.   -10 favor, and kind lords think less of you";
@@ -64,13 +65,13 @@ namespace Briarwatch
             var l=lords[lord];
             if(l.cell<=0) return;
             int paid=KeptValue(lord);
-            crowns+=paid;l.favor-=5;Unchain(l,5);message=$"{l.name}'s family paid {paid} crowns.";
+            crowns+=paid;l.Grudge(1);l.favor-=5;Unchain(l,5);message=$"{l.name}'s family paid {paid} crowns.";
         }
         public void FreeLord(int lord)
         {
             var l=lords[lord];
             if(l.cell<=0) return;
-            l.favor+=12;renown+=2;Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,3);Honor(2);Echo(lord,8);
+            l.Freed();l.favor+=12;renown+=2;Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,3);Honor(2);Echo(lord,8);
             Unchain(l,2);message=l.name+" is free to go.   +12 favor, +2 renown";
         }
         static void Unchain(Lord l,int rest){l.cell=0;l.kept=0;l.held=Mathf.Max(1,rest);}

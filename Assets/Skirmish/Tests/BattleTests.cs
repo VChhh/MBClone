@@ -300,9 +300,9 @@ namespace Briarwatch.Tests
         [UnityTest]
         public IEnumerator Preview()=>Render(ReviewFrames);
 
-        IEnumerator Render(System.Func<IEnumerator> review)
+        IEnumerator Render(System.Func<IEnumerator> review,string flag="-battlePreviews")
         {
-            if (!System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == "-battlePreviews"))
+            if (!System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == flag))
                 Assert.Ignore("Optional rendered review. Pass -battlePreviews with a graphics device.");
             // Manual off-screen renders in a batch Editor lack a normal presentation
             // loop to release BatchRendererGroup jobs. Use a private pipeline copy.

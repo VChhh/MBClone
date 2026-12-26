@@ -12,7 +12,7 @@ namespace Briarwatch
     {
         readonly Skirmish battle;
         readonly Camera camera;
-        readonly RectTransform safe, play, markerLayer;
+        readonly RectTransform safe, play, markerLayer, noticePlate;
         readonly Font font;
         readonly Image health, mana, hurt;
         readonly Text counts, status, prompt, hp, crosshair, goal;
@@ -54,6 +54,8 @@ namespace Briarwatch
             status.lineSpacing=1.2f;
             crosshair = Label(play,Middle,0,0,70,70,28,Cream);
             crosshair.gameObject.AddComponent<Shadow>().effectDistance = new(1,-1);
+            noticePlate=Box(play,Bottom,0,67,548,54,"11252ED9");
+            noticePlate.gameObject.SetActive(false);
             prompt = Label(play,Bottom,0,67,640,58,18,Cream);
             prompt.gameObject.AddComponent<Outline>().effectColor = Tint("11252EE6");
             BuildTacticalMap();
@@ -210,11 +212,11 @@ namespace Briarwatch
             }
             Hold("Jump",178,()=>c.Jump=c.Rising=true,()=>c.Rising=false);
             Hold("Crouch",244,()=>c.Crouch=c.Sinking=true,()=>c.Sinking=false);
-            var orders=Box(play,new(0,.5f),350,40,356,460,Panel);
-            string[] names={"Charge","Follow","Hold","Advance","Back","Retreat","Division","Shape","Spacing","Fire control","Mounts","Split","Face","Hand over","Map"};
+            var orders=Box(play,new(0,.5f),350,40,356,514,Panel);
+            string[] names={"Charge","Follow","Hold","Advance","Back","Retreat","Division","Shape","Spacing","Fire control","Mounts","Split","Face","Hand over","One pass","Volley fire","Map"};
             Action[] acts={()=>c.Command=0,()=>c.Command=1,()=>c.Command=2,()=>c.Command=3,()=>c.Command=4,()=>c.Command=5,
-                ()=>c.GroupNext=true,()=>c.Formation=true,()=>c.Spacing=true,()=>c.FireOrder=true,()=>c.RideOrder=true,()=>c.Split=true,()=>c.Face=true,()=>c.Lead=true,()=>c.Tactics=true};
-            for(int i=0;i<15;i++) Slim(Button(orders,names[i],Top,i==14?0:i%2==0?-87:87,-34-i/2*56,166,acts[i],i<6),50);
+                ()=>c.GroupNext=true,()=>c.Formation=true,()=>c.Spacing=true,()=>c.FireOrder=true,()=>c.RideOrder=true,()=>c.Split=true,()=>c.Face=true,()=>c.Lead=true,()=>c.PassOrder=true,()=>c.Salvo=true,()=>c.Tactics=true};
+            for(int i=0;i<names.Length;i++) Slim(Button(orders,names[i],Top,i==names.Length-1?0:i%2==0?-87:87,-34-i/2*56,166,acts[i],i<6),50);
             orders.gameObject.SetActive(false);
             Button(play,"Orders",bottomLeft,96,434,128,()=>orders.gameObject.SetActive(!orders.gameObject.activeSelf));
             Button(play,"Sprint",bottomLeft,96,500,128,()=>c.Sprint=!c.Sprint);
@@ -228,11 +230,12 @@ namespace Briarwatch
         {
             if(!hints) return;
             var c=battle.Controls;
-            string key=(c.Pad?"p":"k")+c.Commanding+battle.InTown;
+            string key=(c.Pad?"p":"k")+c.Commanding+battle.InTown+battle.Tactical;
             if(key==shown) return;
             shown=key;
             string K(string id,string text)=>c.Name(id)+"   "+text+"        ";
             hints.text=battle.InTown?(c.Pad?"Left stick   Walk        ":"")+K("Sprint","Run")+K("Ride","Speak, trade or enter")+(c.Pad?"START":"ESC")+"   Pause or leave":
+                c.Commanding && battle.Tactical?"X  One pass     D-pad ↓  Volley fire     A  Follow     B  Hold     Y  Advance     RB  Back     RT  Retreat":
                 c.Commanding?"X  Charge     A  Follow     B  Hold     Y  Advance     RB  Back     RT  Retreat     D-pad  Division, shape, spacing, fire     L3  Mounts     R3  Hold there     SELECT  Split     LT  Face     START  Hand over":
                 (K("Jump","Jump")+K("Crouch","Crouch")+K("Dodge","Dodge")+K("Attack","Strike")+K("Guard","Guard")+K("Heavy","Heavy")+K("Ranged","Ranged")+K("Art","Spell")+K("Spell","Cast")+K("Ride","Ride")+
                     (c.Pad?"LB   Orders        ":K("Map","Orders"))+(c.Pad?"START":"ESC")+"   Pause").Replace("        ","     ");
@@ -250,14 +253,21 @@ namespace Briarwatch
                 safe.anchorMax = safeArea.max / size;
             }
             if (!battle.Playing) return;
+            bool notice=!battle.InTown && !battle.Learning && battle.NoticeLeft>0;
+            if(noticePlate.gameObject.activeSelf!=notice)
+            {
+                noticePlate.gameObject.SetActive(notice);
+                prompt.rectTransform.sizeDelta=notice?new Vector2(528,52):new Vector2(640,58);
+            }
             if (battle.InTown) { RefreshVisit(); return; }
             var player = battle.Player;
             hurt.color = new Color(.92f,.17f,.05f,player.Flash*1.8f);
             hp.text = $"{(battle.OnExpedition?World.captain:"CAPTAIN")}    {player.Health} / {player.MaxHealth} HP       {battle.Mana:0} MP";
             health.rectTransform.localScale = new((float)player.Health/player.MaxHealth,1,1);
             mana.rectTransform.localScale = new(battle.Mana/100,1,1);
+            int Headcount(Company team)=>battle.Count(team)+(battle.Raiding?0:battle.Waiting(team));
             counts.text = battle.Dummy ? $"PRACTICE    /    TARGET   {battle.Dummy.Health} HP" :
-                $"{battle.Plan.allied.ToString().ToUpperInvariant()}    {battle.Count(Company.Guard)+battle.Waiting(Company.Guard)}        /        {battle.Count(Company.Raider)+battle.Waiting(Company.Raider)}    {battle.Plan.opposing.ToString().ToUpperInvariant()}";
+                $"{battle.Plan.allied.ToString().ToUpperInvariant()}    {Headcount(Company.Guard)}        /        {Headcount(Company.Raider)}    {battle.Plan.opposing.ToString().ToUpperInvariant()}";
             goal.text=battle.Learning?$"Lesson {battle.LessonNumber} of {Skirmish.LessonCount}":battle.Mission;
             RefreshHints();
             string stance=player.Blocking ? "Guard  "+player.GuardLine : player.Preparing ? "Ready  "+player.ReadyLine :
@@ -271,9 +281,9 @@ namespace Briarwatch
             crosshair.text = battle.Leaderless ? "" : battle.HitMarker > 0 ? "X" : "+";
             crosshair.color = Tint(battle.HitMarker > 0 ? Accent : Cream);
             string use=battle.Controls.Name("Ride");
-            prompt.text = battle.Learning ? battle.Lesson : battle.NoticeLeft>0 ? battle.Notice : battle.Leaderless ?
+            prompt.text = battle.Learning ? battle.Lesson : notice ? battle.Notice : battle.Leaderless ?
                 $"{battle.Controls.Name("Attack")}   Watch another soldier       {battle.Controls.Name("Sprint")}   Faster" : player.Preparing ?
-                $"Release   /   {battle.ReadyPower:P0}       {battle.Controls.Name("Guard")}   Cancel" : player.Mounted ? use+"    Dismount" :
+                $"Release   /   {battle.ReadyPower:P0}       {battle.Controls.Name("Guard")}   Cancel" : battle.Raiding && battle.Handy!=null ? use+"    "+battle.Handy : player.Mounted ? use+"    Dismount" :
                 player.Floating ? $"{battle.Controls.Name("Jump")}   Rise       {battle.Controls.Name("Crouch")}   Sink"+(battle.Spell==Art.Float?$"       {battle.Controls.Name("Spell")}   Land":"") :
                 battle.Handy != null ? use+"    " + battle.Handy+(battle.CanDrop?$"       {battle.Controls.Name("Attack")}   Drop a stone   /   {battle.Stones} left":"") : battle.Nearest != null ? use+(battle.Nearest==battle.Horse?"    Mount Rowan":"    Mount this horse") :
                 battle.Dummy ? "Approach and strike, or aim with the bow" : "";

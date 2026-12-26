@@ -422,3 +422,120 @@ Single-player only, with no firearms. All art is procedural and can be replaced 
 The code contains only English. Every label is a `Caption`, which looks its text up in `Resources/Languages/<code>.txt` when the text is set. Each line there is `English = translation`, with `#` for a number and `@` for a name from the `[names]` section. `#2` or `@2` picks one by position when the order changes. A phrase without a translation stays in English and is added to `Words.Missing`; two tests fail if there are any. To add a language, add a file and an entry in `Words.Languages`. Chinese characters come from a font on the player's computer.
 
 No match state is static, apart from the campaign slot to reopen after a battle. Pause stops the simulation clock and releases the pointer.
+
+## Campaign and battle additions
+
+### Laying an ambush
+
+On the open map in woods or hills, Lie in wait runs the hourly campaign for up to 24 hours. Only a passing hostile free lord or active raiding band within contact distance qualifies. Detection risk is 24 plus half the company size rounded down and two per spare horse, less four per scouting rank, scout help, six for the scout companion, twelve at night and nine in fog. Clamp to 5–95 percent. The page shows current conditions and the roll uses conditions on contact. Once a target passes, wait until tomorrow to hide again.
+
+A spotted company meets the enemy normally. Otherwise the captain can let the enemy pass or lead Operation.Waylay personally. The enemy marches across the field beside the trees and has no commander orders for ten seconds. Individuals still defend themselves. The normal encounter owns all casualties, rewards, prisoners and pursuit. Withdrawal spends surprise and a saved opportunity preserves the original target.
+
+### Support at the gate
+
+In a town or keep, archers and mages normally give covering fire. When fewer than two ordinary assault troops remain outside the closed gate, shooters without a clear target move up and strike the gate. A hold or retreat order still takes priority. This applies whichever side storms the wall.
+
+### Town street
+
+For a walled town with at least 12 ordinary defenders, reserve a quarter rounded down, clamped to 4–12. Keep those fighters alive and away from the courtyard, including when defending a friendly town. Pick evenly spaced entries through the ordinary garrison so the gate keeps a share of its front ranks and veterans. Losing the courtyard moves the survivors to an open street with two lines of barricades and two gaps per line. Even if the entire courtyard guard has fallen, the attackers must face the reserve. If the captain is down, the company fights on and the camera follows a surviving ally. At most 16 per side fight at once. The first vacancies fill after five seconds, then one per side every 2.2 seconds. Defending captains may drive off attackers by reducing a force of six or more to one third. Keeps retain the eight-a-side hall.
+
+`InLastStand` stops work on the walls, fleeing and attempts to contest the courtyard. Only `InHall` restricts magic under a roof and accelerates damage between soldiers. The street retains weather and outdoor damage. The normal campaign casualty list contains the reservists exactly once. The captain leads a siege in person.
+
+### Cavalry and morale
+
+An open-field charge checks the first impact of each run at speed six or higher. At least two fighters in the struck division must already have opponents within five metres. The mean direction to those opponents must be coherent and the approach must be from the side or rear. A braced pike facing the charge within four metres blocks that impact. Four different riders, including a mounted captain, must arrive from a similar direction within two seconds and 15 metres of the final contact.
+
+The division loses 15 courage within 15 metres, scaled by `Firmness` for leaders and banners. Its cooldown lasts 20 seconds. Detachments use their actual order group. If a fighter switches targets to an incoming rider between impacts, the previous opponent can still establish the front for up to two seconds while alive, present, within five metres and in clear view. A horn sounds and the message identifies the cavalry's side and the shaken division. Timed battle notices appear on a dark panel between the health and equipment displays. Individual swings, arrows, spells, and incidental rear hits never call this rule. The ordinary casualty effect is unchanged.
+
+### Stakes before battle
+
+When a lord or band attacks, or when defending a village, choose Set stakes on the map. The three seven-metre rows start in front of the bow sector. Choose left, centre or right for each. Only starting the fight spends a timber. A row checks both directions for the nearest clear ground around a house or tree in one-metre steps. Stakes give no missile protection. Horses on either side moving at speed three or more take 45 damage, stop and stagger for 0.8 seconds. Paths leave extra clearance for a turning horse.
+
+The ordinary fortified camp remains a separate choice. Neither sending the company nor withdrawing buys stakes. A withdrawal spends the original timber and leaves the surviving enemy in the usual state. `attacked` records an incoming lord contact across a save. An old save without that evidence still allows the normal meeting.
+
+### A challenge before battle
+
+Approaching a hostile lord in the open now shows the meeting first. A free, present lord can be challenged once. Bold lords issue their own challenge on 35 percent of rolls. Refusing costs three morale. With enough renown the acceptance chances for bold, proud, kind and greedy lords are 94, 88, 50 and 18 percent. A following of 20 soldiers sets the fame benchmark at 40 renown. Every two points short reduce acceptance by one point, up to 35, with a four percent floor. There is no separate lord renown stat.
+
+Accepting or issuing a challenge commits to leading the field battle. A refusal by the lord starts battle immediately. During a duel only the two leaders move and exchange melee attacks. Stepping beyond eight metres forfeits the duel. At one fifth of starting health a leader yields. At 45 seconds compare remaining health percentages, with a tie favoring the lord. Both leaders survive. The loser returns wounded and the losing side loses 20 courage. A losing lord starts at 65 percent health. A losing captain loses 35 points of daily vigor, down to a floor of 20. Winning earns three renown and two honor.
+
+The meeting remembers a response when saving and withdrawing. Before committing to a duel, the ordinary encounter options remain available after answering an incoming challenge. Neither delegated combat nor withdrawal resolves a duel. The captain can break off once the field battle begins.
+
+### Militia
+
+Visit a fief and open Holdings, then Militia. A marshal or ruler can do the same at any friendly settlement they rule. A settlement sends three recruits plus two per prosperity level for eight days, once in 20 days. The settlement loses four loyalty, or nine during autumn. Losing half the recruits costs another eight once. The survivors return at the end of their service or when their side loses the settlement. The recruits represent civilians and do not increase the returning garrison.
+
+Recruits have 62 health, ordinary local arms and no promotions. They join through `Muster` and share losses as a borrowed roster, including on withdrawal or when sent without the captain. Their projected strength in delegated combat is three quarters of ordinary foot. They eat with the company, without wages or permanent places. While they are away the settlement pays no tax or workshop income. Save repair restores valid rolls and their separate per-settlement cooldowns.
+
+### Sow discord
+
+Council → Sow discord lists eligible targets. One plot runs for three days. The upfront price and the chance shown at payment are fixed. Scouting adds three percentage points per rank and Trade adds two, with a total chance capped at 85 percent. The results appear in Council news. After any result the company waits six days. Discovery costs four honor and ten regard with each targeted house.
+
+- Spend 90 crowns to start a fight between two free rival lords of a hostile house. The chance starts at 43 plus half the magnitude of their rivalry. Their bond falls by 27 in total. Normal rules decide who loses men or leaves the house. This does not clear a quarrel at home.
+- Spend 70 to stir a conquered settlement under hostile rule with loyalty below 45. The chance starts at 78 less loyalty. Success subtracts 24 loyalty. Daily unrest still checks garrisons and sieges before allowing revolt.
+- Spend 180 to break a current truce between two other surviving houses. The chance starts at 37 percent. Success ends their pact without declaring war on the captain's side.
+
+Recheck eligibility on resolution. If the target is gone, no longer hostile where required or otherwise ineligible, the courier returns empty-handed. No extra penalty applies.
+
+### Company ambitions
+
+On Company or Captain → Record, choose one of three eligible goals. Current fiefs, troop strength, renown, town events and contracts shape the list. When fewer than three eligible goals remain, only the unfinished ones appear. The eight goals are to win while outnumbered, win a tournament, capture a lord, promote ten soldiers to elite, hold at least one fief for seven consecutive days, fulfil three contracts, win four practice bouts or strike down twenty enemies in person.
+
+Selection stores the relevant `Tally` total. Only the increase counts. Promotions on either branch count, and losing the last fief breaks the streak. Outnumbered uses the armies in the plan before casualties, including leaders, heroes and reinforcements. Victories and captures can count when delegated. A withdrawal can add personal takedowns but never a victory. The house stories neither advance nor reset an ambition.
+
+Success earns eight renown and ten morale up to the normal cap. That ambition is retired for the campaign. Giving up costs five morale, clears progress and delays the next choice by four days. These are campaign choices only. The saved tally, baseline, completion mask and cooldown are repaired through `Recorded`.
+
+## Field commands and encounters
+
+### Equipment and orders
+
+Open Formation in the campaign or custom setup. The final column selects one Foot filter and one Riders filter. Shields require a usable shield. Pikemen carry a bracing weapon in any slot. Heavy cavalry have chain or plate and no usable loaded launcher. Horse archers carry a loaded bow or another non-throwing launcher usable on horseback. Applying deployment assigns eligible rank and file to Vanguard and Reserve on open fields, except prepared ambushes. Named leaders stay at their posts. Cycle with G and rejoin with N. The two detachments share the same limit as manual splits.
+
+Aim at a visible division on an open field and press **F7**. Selected mounted divisions make one pass, ride through contact and hold five metres behind the captain's position at recall. The first breakthrough starts a 1.65 second withdrawal countdown. Losing the mark or spending 15 seconds on approach also recalls the division. New movement orders take precedence.
+
+**F8** prepares the selected missile troops and offensive spellcasters. Press it again to release once, together, after at least 1.15 seconds of preparation. Each soldier checks readiness, ammunition or spell cooldown, distance and cover. Close melee takes priority. They hold fire afterwards. Use H to resume. On the orders map, LB with X and LB with D-pad down give the two orders. Touch has One pass and Volley fire on Orders.
+
+### A raid before the assault
+
+Choose Raid engines then defend when an enemy lord comes to friendly walls, or turn on Raid engines in a custom Hold battle. Up to four regulars ride with the captain, borrowing horses as necessary. The enemy posts up to five guards. The rest arrive after 14 seconds. E next to an engine deals 180 damage every 1.5 seconds at most. Melee and destructive spells also work. E back at the gate begins the assault. A fallen captain leaves the survivors to defend. Siege works keep their exact health and destroyed engines stay destroyed. The tower appears against the defending player when at least 30 attackers deploy. Street reserves stay in reserve.
+
+On the rampart, stand within 1.1 metres of an occupied ladder's centre and use E to push. For an empty ladder, stand within 45 centimetres. Move aside before using E to leave the wall. Climbers take 45 base blunt damage and fall for 1.4 seconds. After a second on the ground, keep a soldier by the foot for 2.5 seconds to raise the ladder. Attacking captains can use E there and stay nearby. A defending archer needs 1.5 uninterrupted seconds close to a busy ladder. A raised ladder gets 14 seconds of protection against automatic pushes. The tower has its own access.
+
+### Where the armies meet
+
+In open campaign encounters the last march direction and nearest landmark determine which line holds the main hill, starts by the trees or is closer to the ford and bridges. Roads retain travel speed across woodland and water. The field uses real slopes, cover and wading penalties. Old saves without a bearing can use a nearby hostile lord or band. Sieges and prepared ambushes keep their layouts.
+
+Hail a loaded trader within normal contact range. An enemy caravan brings five guards plus two per load before difficulty adjustments. A friendly caravan can be defended against a real active band within 120 map units. Watch the orange trader markers. These encounters use road traders. The player's workshop and investment routes continue their existing operations.
+
+Wagons and pack animals block movement. Stay within five metres of the wagons. A band uncontested there for six seconds takes a load. During interception unguarded loads start escaping after 35 seconds, one per exposed wagon every six seconds. The tactical map marks exposed carts red. Winning a defense removes the band and the saved goods continue to market with the trader. Losing or withdrawing forfeits them. Interception fills free cargo space with the actual commodity on victory. An escaping merchant keeps the remaining cargo. No caravan can pay twice for the same goods.
+
+## Service, battles and sieges
+
+The [thirteen-feature ledger](Agents/Thirteen.md) tracks acceptance and test runs. These rules extend the existing single-player campaign and custom battles. The same captain remains in play.
+
+### Field book
+
+Open **Company → Field book** outside a visit. The book has four pages.
+
+- **Service records (M, A)**. A soldier keeps a number, date joined, rank, battles, kills, last field kit and the commanders served under. One year is four 14-day seasons. Only actual deployments and enemy takedowns earn personal credit. New identities fill gaps in old saves. Rank changes carry a soldier's history forward. In a personally fought battle a known fallen soldier takes priority within their arm. Unattributed losses still take recruits first. A patient keeps their record and slot.
+- Three kills, or at least two kills over at least two deployments, earn a name. Use **Swear in** on a fit, distinguished soldier with field kit. Up to four field companions retain the last issued gear, receive 25 extra health, fight in their old division and recover for three days after falling. Each replaces one regular and still occupies one company place. They stay behind on small lair, rescue and fugitive missions. They are separate from the twelve story companions and their offices.
+- **Army service (K)**. A free allied lord with four or more troops can hire the captain for one day. An independent captain without a contract may serve a non-hostile lord in good standing. Meet them in the same settlement or within 42 map units. Their men and issued kit take the field. The company stays behind and continues normal upkeep. The lord rides against a real band within 120 map units when possible, otherwise a local patrol. Hold with the line until the charge at six seconds. The captain earns command after surviving three victories. Foot soldier, veteran and officer pay is 18, 28 and 42 crowns for victory, half on defeat. Re-enlist for another patrol from the same page.
+- **Rivalries (L)**. A lord remembers wins, losses, captures, humiliation and mercy. Defeating a lord adds two grudge points. Capture or ransom adds one each. Winning a personal duel or putting a prisoner in chains adds three. Mercy removes five. The range is zero to ten. At three, a hostile rival hunts from 145 map units instead of 85 and risks facing a force less than three times their size. An eligible rival demands a rematch. Resolving or refusing a challenge sets a four-day delay for the special demand. Truces, safe time after battle, siege restrictions and ordinary challenges still apply.
+- **Championship (O)**. The best round count in each town contributes up to three points per season. Five returning contenders appear on foot, mounted or as opposing team leaders. Score in at least two towns, collect four points and rank in the top four. Enter the final in a welcoming town from the book or lists. The strongest three opponents fight in ascending order on foot, each with 28 extra health. One attempt per season. Victory pays 240 crowns, 12 renown and 90 experience. Town cooldowns and wagers are separate. The table resets at the start of each season. Titles persist.
+
+### Deserters (N)
+
+Low morale below 24 and unpaid wages can put former soldiers on the map. They leave their actual roster, keep their ranks and field gear, and can join other deserters within 65 map units. They have one day to get away before the daily lord sweep can catch them. Deserters do not gain generic band recruits. Intercept them like raiders. A battle fields the people in the band without multiplying their numbers for difficulty. A retreat preserves surviving opponents. Victory removes the party.
+
+### Orders and standards (B, C, E)
+
+- **Recover banner** with the interact binding (E by default) within two metres of friendly fallen colors. A nearby allied foot soldier can take them after three seconds. The standard restores its existing local morale effect and can fall again.
+- Pause and choose **Field orders**. Select a division or all troops. Choose automatic, polearms, shields, sidearms or blunt weapons. A matching item must be carried. A shield needs a compatible weapon and remaining durability. Soldiers without a match keep their normal choices. Armor, mounts and the two magic slots remain separate.
+- In an escapable open campaign fight, **Cover withdrawal** holds the selected division at the captain's position. All defaults to infantry. Archers, anyone below half health and other divisions head for safety. The captain can fight with the rearguard. Reach the southern exit within six metres without a nearby enemy to break off. Ordinary withdrawal losses, injuries, enemy attrition, remaining health and the six-point morale cost still apply. Cancel to regroup.
+
+### Siege changes (G, H, I, J)
+
+- Attackers can interact again during the ascent of a side ladder to land on the parapet. Otherwise the climb continues to the yard. Walk along either wall to fight the archers and clear the end platform. The gatehouse and a collapsed section interrupt the walk. Inside, use the stairs near each ladder or interact at the landing. Interact on the wall to descend. Push and ballista prompts still take priority when available.
+- **Siege duty** cycles a division between automatic, ram, left or right ladder, tower and covering fire. Assigned crews dismount. A lost engine sends its crew back to automatic duties. Ladder parties clear defenders before descending. The captain can fight alongside them.
+- A town with a street reserve and at least 24 defenders on the plan has an inner gate. When the outer gate opens, defending captains can select **Fall back to the inner gate**. The existing last-stand transition brings forward survivors and reserves. The inner gate has 360 health. Soldiers inflict 8 per blow, the attacking captain 22 or 40 with a heavy strike. The final street fight starts once it breaks.
+- In a campaign defense, a free allied lord outside the settlement and within 110 map units can appear behind the attackers. Arrival takes nine seconds plus one tenth of the starting distance in seconds. Up to 12 soldiers arrive with the lord subject to space. Count their losses against that lord. A lord already present cannot arrive again.

@@ -150,7 +150,7 @@ namespace Briarwatch
         public Vector3 Point(float x, float z) => Ground(Center + new Vector3(x,0,z));
         public Vector3 Ground(Vector3 p)
         {
-            if (indoors) { p.y = floorLevel; return p; }
+            if (indoors || streetFight) { p.y = floorLevel; return p; }
             p.y = terrain.SampleHeight(p) + terrain.transform.position.y;
             return p;
         }
@@ -165,6 +165,7 @@ namespace Briarwatch
         {
             var d = p - Center;
             d.y = 0;
+            if(streetFight)return Point(Mathf.Clamp(d.x,-8.6f,8.6f),Mathf.Clamp(d.z,-14.6f,14.6f));
             // South of a wall the field goes on in a straight line.
             var axis = new Vector3(0, 0, Mathf.Clamp(d.z, -apron, 0));
             return Ground(Center + axis + Vector3.ClampMagnitude(d - axis, bound));

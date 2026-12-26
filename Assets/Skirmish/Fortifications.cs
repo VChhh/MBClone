@@ -80,7 +80,7 @@ namespace Briarwatch
                     Wall(i*14,-9,3,4,1.5f);
                 }
             }
-            if (plan.region==Region.Ford) Flood(plan.Walled?-7:0);
+            if (plan.region==Region.Ford) Flood(plan.Walled?-7:waterline);
             if (plan.region==Region.Hamlet)
                 foreach(var (x,z) in plan.town?new[]{(-15f,-9f),(17f,-10f),(-19f,14f),(19f,14f),(-11f,21f),(11f,21f)}:plan.Walled?new[]{(-15f,-9f),(17f,-10f)}:new[]{(-9f,3f),(9f,-3f),(-17f,-6f),(17f,6f),(-15f,12f),(15f,-13f)})
                     House(x,z);
@@ -117,6 +117,8 @@ namespace Briarwatch
                     m.Part(null,"+FFD984",p+Vector3.up*.038f,new(.53f,.065f,.09f)).rotation=rot;
                 }
             }
+            if(plan.caravan!=null)ParkWagons(plan);
+            if(plan.rows!=null)SetRows(plan.rows);
             if(walls.Count!=0) Bake();
         }
 
@@ -128,12 +130,12 @@ namespace Briarwatch
                 shape=NavMeshBuildSourceShape.Box, size=scale,
                 transform=Matrix4x4.Translate(p), area=area
             });
-            float level=indoors?floorLevel:Center.y;
+            float level=indoors || streetFight?floorLevel:Center.y;
             float wide=2*bound+2,deep=wide+apron;
             var middle=new Vector3(Center.x,level,Center.z-apron*.5f);
             Box(middle+Vector3.down*.5f,new(wide,1,deep),0);
             foreach(var wall in walls)
-                Box(new Vector3(wall.center.x,level+1,wall.center.z),new(wall.size.x,4,wall.size.z),1);
+                Box(new Vector3(wall.center.x,level+1,wall.center.z),new Vector3(wall.size.x,4,wall.size.z)+(standingRows && wall.size.y<1?new Vector3(2.8f,0,2.4f):Vector3.zero),1);
             var settings=NavMesh.GetSettingsByIndex(0);
             // Open country has no narrow doors, so a coarser mesh is good enough there.
             if(Open){settings.overrideVoxelSize=true;settings.voxelSize=.3f;}

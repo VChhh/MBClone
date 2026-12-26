@@ -65,8 +65,13 @@ namespace Briarwatch
             }
             Write(card,-181,$"{battle.Kills} defeats    /    {battle.DamageDealt} damage    /    {battle.Elapsed:0.0} s",19);
             Write(card,-222,$"Allied losses   {battle.LostGuard}       Enemy losses   {battle.RaiderLoss}",17,Quiet);
-            Write(card,-274,paused?battle.Leaderless?"You are down. The company can finish this without you.":battle.CanBreakOff?battle.Pressed?"The enemy is too close to break off. Giving up counts as a defeat.":"Break off to keep your survivors. You can fight on from the map.":battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
-            if(paused) Button(card,"Resume",Top,0,-350,450,battle.TogglePause,true);
+            Write(card,-274,paused?battle.Withdrawing?battle.WithdrawalGoal:battle.Leaderless?"You are down. The company can finish this without you.":battle.CanBreakOff?battle.Pressed?"The enemy is too close to break off. Giving up counts as a defeat.":"Break off to keep your survivors. You can fight on from the map.":battle.OnExpedition?"Leaving counts as a defeat.":"Orders and combat are frozen.":battle.Report,16,Accent,65);
+            if(paused && battle.OrdersAvailable)
+            {
+                Button(card,"Resume",Top,-115,-350,220,battle.TogglePause,true);
+                Button(card,"Field orders",Top,115,-350,220,FieldOrdersPage);
+            }
+            else if(paused) Button(card,"Resume",Top,0,-350,450,battle.TogglePause,true);
             else Button(card,battle.OnExpedition?"Return to the map":"Return to camp",Top,0,-350,450,battle.Restart,true);
             if(paused && battle.CanBreakOff)
             {
@@ -150,7 +155,9 @@ namespace Briarwatch
             Pick(kit,2,"Ranged    /    "+hero.ranged,()=>hero.ranged=Next(hero.ranged));
             Pick(kit,3,"Armor    /    "+hero.mail,()=>hero.mail=Next(hero.mail));
             Pick(kit,4,"Crest    /    "+new[]{"Sun","Ivory","Night"}[hero.crest],()=>hero.crest=(hero.crest+1)%3);
-            Button(kit,"Field equipment",Top,0,-398,322,()=>KitPage(false));
+            bool hold=plan.goal==Goal.Hold;
+            if(hold)Button(kit,"Raid engines    /    "+(plan.raidWorks?"On":"Off"),Top,85,-398,166,()=>{plan.raidWorks=!plan.raidWorks;Setup();});
+            Button(kit,"Field equipment",Top,hold?-85:0,-398,hold?166:322,()=>KitPage(false));
             Button(panel,"Camp",Top,-512,-612,104,()=>{plan.Store();Camp();});
             Button(panel,"12 vs 12",Top,-396,-612,118,()=>Preset(6,3,1,1));
             Button(panel,"50 vs 50",Top,-272,-612,118,()=>Preset(27,12,6,4));
@@ -171,7 +178,7 @@ namespace Briarwatch
             Box(minimap,Top,0,-163,290,290,"29444A");
             Box(minimap,Top,0,-163,1,290,"58716E");
             Box(minimap,Top,0,-163,290,1,"58716E");
-            orderText=Label(minimap,Top,0,-405,335,184,15,Cream);
+            orderText=Label(minimap,Top,0,-405,335,184,14,Cream);
             minimap.gameObject.SetActive(false);
         }
 
@@ -195,6 +202,15 @@ namespace Briarwatch
             foreach(var h in battle.Field.Hills) Dot(battle.Field.Center+new Vector3(h.at.x,0,h.at.y),"4B6A55",h.radius*1.5f*scale);
             foreach(var g in battle.Field.Groves) Dot(battle.Field.Center+new Vector3(g.x,0,g.y),"1E3A34",9*scale);
             if(battle.Plan.goal is Goal.Siege or Goal.Hold or Goal.Control or Goal.Defend) Dot(battle.Field.Objective,Accent,19);
+            foreach(var cart in battle.Field.Wagons)
+                Dot(cart.at,cart.loads==0?"625348":cart.danger>0?"FF684B":"FFCD60",14);
+            if(battle.Raiding)
+            {
+                Dot(battle.Field.Door,Accent,15);
+                if(battle.Ram!=null)Dot(battle.Ram.Position,"FFCD60",14);
+                if(battle.Tower!=null)Dot(battle.Tower.Position,"FFCD60",14);
+                if(battle.Engine!=null)Dot(battle.Engine.Position,"FFCD60",14);
+            }
             var d=battle.Orders(battle.Selected);
             foreach(var u in battle.Units)
             {
@@ -208,7 +224,8 @@ namespace Briarwatch
             string K(string id)=>battle.Controls.Name(id);
             orderText.text=$"{battle.Selected}  /  {d.Order}  /  {d.Shape}  /  {d.Interval:0.0}m\n"+
                 $"{K("Cohort")}  Group     {K("Ranks")}  Shape     {K("Gap")}  Spacing\n{K("Order0")}  Charge    {K("Order1")}  Follow    {K("Order2")}  Hold here\n{K("Order3")}  Advance    {K("Order4")}  Back    {K("Order5")}  Retreat\n{K("Volley")}  Fire control      {K("Saddle")}  Mounts      {K("Split")}  Split\n{K("Face")}  Face this way      {K("Lead")}  {(battle.Delegated?"Take command back":"Hand over command")}\n"+
-                (battle.Delegated || d.Led?"Your lieutenant commands":d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan+"\n"+
+                (battle.Controls.Pad?"LB + X   One pass     LB + ↓   Volley fire":$"{K("RideThrough")}  One pass      {K("Salvo")}  Volley fire")+"\n"+
+                (battle.PreparingVolley(battle.Selected)?"Volley ready":battle.Delegated || d.Led?"Your lieutenant commands":d.HoldFire?"Hold fire":"Fire at will")+"   /   "+battle.OpponentPlan+"\n"+
                 (d.Priority==Group.All?"Aim at a division to charge it":"Target   /   "+d.Priority);
         }
     }

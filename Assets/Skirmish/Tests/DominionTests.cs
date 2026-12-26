@@ -264,7 +264,9 @@ namespace Briarwatch.Tests
                 yield return Fresh();
                 Press("Options");Press("Controls");
                 yield return null;
-                Assert.AreEqual(35,game.Controls.Binds.Count);
+                Assert.AreEqual(37,game.Controls.Binds.Count);
+                Assert.IsTrue(game.Controls.Binds.Any(b=>b.Id=="Salvo"));
+                Assert.IsTrue(game.Controls.Binds.Any(b=>b.Id=="RideThrough"));
                 var charge=game.Controls.Binds.First(b=>b.Id=="Order0");
                 game.Controls.Assign(charge,"<Keyboard>/y");
                 Assert.AreEqual("Y",game.Controls.Name("Order0"));

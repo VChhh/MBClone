@@ -22,7 +22,7 @@ namespace Briarwatch
         {
             if(menu && menu.name=="Custom kit"){Setup();return;}
             if(World!=null && World.Marching && Charting){World.Stop();World.message="You halted.";battle.SaveWorld();WorldPage();}
-            else if(World!=null && menu && menu.name is "Conversation" or "Campaigns" or "Guide" or "Guild" or "Forge" or "Prices" or "Warehouse" or "Proficiency" or "Promotions" or "Campaign kit") WorldPage();
+            else if(World!=null && menu && menu.name is "Conversation" or "Campaigns" or "Guide" or "Guild" or "Forge" or "Prices" or "Warehouse" or "Proficiency" or "Promotions" or "Campaign kit" or "Stake placement" or "Challenge" or "Militia" or "Intrigue" or "Ambitions") WorldPage();
             else Camp();
         }
 

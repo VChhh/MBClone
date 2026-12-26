@@ -62,17 +62,17 @@ namespace Briarwatch
         // How the company's chances look against a number of enemies.
         public string Outlook(int foes)
         {
-            float edge=Company()/Mathf.Max(1,Might(Army(House.Tide,Odds(foes))));
+            float edge=(Company()+MilitiaCount*.75f)/Mathf.Max(1,Might(Army(House.Tide,Odds(foes))));
             return edge>=1.5f?"good odds":edge>=1.05f?"fair odds":"poor odds";
         }
         // The captain stays behind. It is quicker, costs more soldiers and earns less renown.
         public bool Send(Operation op)
         {
             var plan=new BattlePlan();
-            if(!CanSend(op)){message="You have to lead this one yourself.";return false;}
+            if(challenge || stakeRows!=null || !CanSend(op)){message="You have to lead this one yourself.";return false;}
             if(!Plan(op,plan)) return false;
             plan.Validate();
-            float ours=Company()+Might(plan.friends)-Might(troops)+(plan.support==null?0:Might(plan.support))+helpers.Count*3,theirs=Might(plan.enemies)*(1+.6f*plan.waves)+(plan.relief==null?0:Might(plan.relief))+plan.lords.FindAll(l=>l.foe).Count*3;
+            float ours=Company()+Might(plan.friends)-Might(troops)-plan.volunteers.Count*.25f+(plan.support==null?0:Might(plan.support))+helpers.Count*3,theirs=Might(plan.enemies)*(1+.6f*plan.waves)+(plan.relief==null?0:Might(plan.relief))+plan.lords.FindAll(l=>l.foe).Count*3;
             ours*=.85f+Chance(400+day)*.003f;
             bool won=ours>=theirs;
             float cost=won?Mathf.Clamp(1-Mathf.Sqrt(1-Mathf.Pow(theirs/ours,2)),.04f,.8f)*.8f:.45f+.3f*Mathf.Min(1,theirs/Mathf.Max(1,ours)-1);

@@ -78,14 +78,14 @@ namespace Briarwatch
             for(int i=0;i<c.Binds.Count;i++)
             {
                 var bind=c.Binds[i];
-                int column=i/12,row=i%12;
+                int column=i/13,row=i%13;
                 RectTransform button=null;
-                button=Button(r,bind.Label+"    /    "+bind.Name,Top,-388+388*column,-132-row*39,366,()=>
+                button=Button(r,bind.Label+"    /    "+bind.Name,Top,-388+388*column,-132-row*37,366,()=>
                 {
                     button.GetComponentInChildren<Text>().text=bind.Label+"    /    Press a key";
                     c.Rebind(bind,()=>OptionsPage(back));
                 });
-                Slim(button,36);
+                Slim(button,34);
             }
             Button(r,"Reset controls",Top,0,-628,300,()=>{c.ResetBinds();OptionsPage(back);});
         }

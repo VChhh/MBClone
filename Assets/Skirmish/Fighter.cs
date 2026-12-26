@@ -71,10 +71,11 @@ namespace Briarwatch
         // 0 recruit, 1 veteran, 2 elite. Companions carry their number and a name.
         public int Tier, Champion=-1, Lord=-1;
         public string Title;
+        public Soldier Service,Runaway;
         public bool Sheathed;
         // Carries the colors of the army on the back. Everyone nearby stands firmer for it.
         public bool Bearer { get; private set; }
-        public void TakeColors() { Bearer=true; if (view!=null) { view.Remove(); view=new FighterView(this,art); } }
+        public void TakeColors(bool carry=true) { Bearer=carry; if (view!=null) { view.Remove(); view=new FighterView(this,art); } }
         // Shouting with a raised weapon, in seconds. For show only.
         public float Cheer;
         // A spirit belongs to whoever called it and fades after a while.
@@ -83,10 +84,13 @@ namespace Briarwatch
         public bool Summoned => Master is not null;
         public bool Perched { get; private set; }
         public bool Climbing => climb>0;
+        public bool OnLadder(Vector3 foot)=>Climbing && climbFoot==foot;
         float climb;
+        public bool BoardWall,StormingWall;
+        public int ReliefFor=-1;
         Vector3 climbFoot, climbLanding;
 
-        // Stand on a rampart. Perched soldiers turn and shoot but do not walk.
+        // Stand on a rampart. The captain and a boarding party can move along the parapet.
         public void Perch(float height)
         {
             Perched=true;
@@ -113,7 +117,7 @@ namespace Briarwatch
         }
         public void Descend(Vector3 ground)
         {
-            Perched=false;
+            Perched=BoardWall=StormingWall=false;
             transform.position=ground+Vector3.up*.04f;
             body.enabled=true;
         }
@@ -187,7 +191,7 @@ namespace Briarwatch
         }
         public void StepOut()
         {
-            Away=true;climb=0;Perched=false;
+            Away=true;climb=0;Perched=BoardWall=StormingWall=false;
             body.enabled=false;
             gameObject.SetActive(false);
         }
@@ -203,6 +207,7 @@ namespace Briarwatch
         public void StartClimb(Vector3 foot, Vector3 landing)
         {
             Crouch(false);
+            BoardWall=false;
             climbFoot=foot; climbLanding=landing;
             climb=.001f;
             velocity=Vector3.zero;
@@ -219,6 +224,13 @@ namespace Briarwatch
             p.y=climb<.5f ? climbFoot.y+top*climb*2 : climb<.75f ? climbFoot.y+top :
                 Mathf.Lerp(climbFoot.y+top,climbLanding.y+.04f,(climb-.75f)*4);
             Speed=2;
+            if(BoardWall && climb>=.63f)
+            {
+                climb=0;
+                BoardWall=false;StormingWall=true;
+                Station(climbFoot+Vector3.forward*1.65f,Battlefield.WallTop);
+                return;
+            }
             if (climb>=1) { climb=0; p=climbLanding+Vector3.up*.04f; }
             transform.position=p;
             transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(climbLanding-climbFoot,Vector3.up));
@@ -326,6 +338,15 @@ namespace Briarwatch
         public bool Sheltered => shell>0 && shellTime>0;
         public void Shelter(int amount,float seconds){shell=Mathf.Max(shell,amount);shellTime=seconds;}
 
+        public bool Sparing;
+        public void FinishDuel(int vigor)
+        {
+            Sparing=Blocking=Preparing=impactPending=lunging=Aloft=false;
+            Stagger=Fallen=DodgeTime=Swing=Charge=Cooldown=Chill=Flash=0;
+            body.detectCollisions=true;
+            Crouch(false);
+            Tire(vigor);
+        }
         public void Heal(int amount)
         {
             if (Present) Health=Mathf.Min(MaxHealth,Health+Mathf.Max(0,amount));
@@ -422,10 +443,15 @@ namespace Briarwatch
                 transform.rotation = Quaternion.RotateTowards(transform.rotation,
                     Quaternion.LookRotation(facing), dt * (Mounted ? 138 : 720));
 
+            if(Job==Role.Captain && field.WalkStairs(this,desired.z,dt))
+            {
+                Speed=Mathf.Abs(desired.z)*.65f;
+                return;
+            }
             if (Perched)
             {
                 Speed=0;
-                if (Job!=Role.Captain || Stagger>0) return;
+                if (Job!=Role.Captain && !StormingWall || Stagger>0) return;
                 float x=field.RampartStep(Position.x,desired.x*dt*.6f);
                 Speed=Mathf.Abs(x-Position.x)/Mathf.Max(.001f,dt);
                 transform.position=new Vector3(x,transform.position.y,transform.position.z);
@@ -435,6 +461,7 @@ namespace Briarwatch
             desired *= field.Footing(Position);
             if (DodgeTime>1.2f) desired=velocity;
             if (Stagger > 0) desired = Vector3.zero;
+            if(Mounted && Job!=Role.Captain)field.SteerPastStakes(Position,ref velocity,ref desired);
             if (Mounted) desired *= field.SpeedFactor(Position,desired);
             // There is little to push against in the air.
             velocity = Vector3.MoveTowards(velocity, desired, dt * (Floating ? 20 : Aloft ? 6 : Mounted ? 10 : 38));
@@ -528,7 +555,7 @@ namespace Briarwatch
                 shell-=soaked;damage-=soaked;
                 if (damage==0) { Flash=.08f; return 0; }
             }
-            int taken = Mathf.Min(Health, damage);
+            int taken = Mathf.Min(Sparing?Health-1:Health, damage);
             Health -= taken;
             Flash = .16f;
             if (Job != Role.Captain && damage >= 48)

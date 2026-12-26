@@ -14,7 +14,7 @@ namespace Briarwatch
         // True when a barricade stands between the two, close in front of the second one.
         public bool Sheltered(Vector3 from,Vector3 to)
         {
-            if(stakes.Count==0) return false;
+            if(stakes.Count==0 || standingRows) return false;
             var way=from-to;way.y=0;
             float far=way.magnitude;
             if(far<.01f) return false;
@@ -84,6 +84,14 @@ namespace Briarwatch
         // Whether the company can fight from behind its own wagons, and the timber that costs.
         public const int StakeTimber=1;
         [NonSerialized] public bool entrench;
+        [NonSerialized] public Lane[] stakeRows;
+        public bool attacked;
+        public bool CanPlace(Operation op)=>!concealed && (op switch {
+            Operation.Ambush=>ambush>0 && !hunted && duty<0,
+            Operation.Meet=>attacked && foe>=0 && Fray==null && !(Shielded && Fortified),
+            Operation.Guard=>!afield && Shielded && !Fortified && !Barred,
+            _=>false
+        });
         public bool CanEntrench=>ambush>0 || foe>=0 && !(Shielded && Fortified);
         bool Stake(BattlePlan plan,Operation op)
         {
@@ -91,6 +99,16 @@ namespace Briarwatch
             entrench=false;
             // Besiegers already have a camp when the garrison comes out.
             plan.camp=op==Operation.Sortie;
+            plan.rows=null;
+            if(stakeRows!=null)
+            {
+                var rows=stakeRows;stakeRows=null;
+                if(wanted || rows.Length!=3 || !CanPlace(op) || plan.waylay)return false;
+                if(cargo[(int)TradeGood.Timber]<StakeTimber){message="Stakes need a load of timber.";return false;}
+                cargo[(int)TradeGood.Timber]-=StakeTimber;
+                plan.rows=(Lane[])rows.Clone();
+                return true;
+            }
             if(!wanted || op is not (Operation.Meet or Operation.Ambush) || !CanEntrench) return true;
             int wood=(int)TradeGood.Timber;
             if(cargo[wood]<StakeTimber){message="Stakes need a load of timber.";return false;}
@@ -110,7 +128,12 @@ namespace Briarwatch
         // Horses of the enemy that gallop onto the stakes are hurt and stop.
         void Impale(Fighter rider)
         {
-            if(!Plan.camp || rider.Team==Company.Guard || rider.Speed<3 || rider.Stagger>0 || !Field.Spiked(rider.Position)) return;
+            if(Plan.rows==null && (!Plan.camp || rider.Team==Company.Guard) || rider.Speed<3 || rider.Stagger>0 || !Field.Spiked(rider.Position)) return;
+            if(Plan.rows!=null)
+            {
+                rider.Slow(0);rider.CollisionDelay=.8f;
+                if(rider==Player)rideSpeed=0;
+            }
             rider.Ride.Hit(45);
             rider.Stun(.8f);
             projectiles.Burst(rider.Position+Vector3.up,.8f);

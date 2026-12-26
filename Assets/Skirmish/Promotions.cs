@@ -19,6 +19,7 @@ namespace Briarwatch
             int points=tier+1;
             if(drill<points){message=$"Requires {points} training point{(points>1?"s":"")}. Win battles to earn them.";return false;}
             if(!Pay(Tuition(tier)))return false;
+            PromoteRecord(from,tier,to);
             drill-=points;
             // The roster indexer clamps higher ranks on removal, so explicitly
             // consume the chosen veteran first. Patients are outside this roster.
@@ -26,7 +27,9 @@ namespace Briarwatch
             troops[from]--;
             troops.Add(to,1,tier==0?1:0,tier==1?1:0);
             Learn(Lesson.Train);
+            if(tier==1)tally.trained++;
             message="A soldier rose to "+RankName(Kin(to),to,tier+1)+".";
+            CheckGoal();
             return true;
         }
     }

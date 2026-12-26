@@ -2,6 +2,16 @@
 
 ## Verification record
 
+**26 December 2026.** Codex verified the combined feature sets before publication on `briarwatch-v2`. All 354 tests passed in the expanded Play Mode run (`PrePushFull26`), including the campaign film, both preview sets, the regular siege probe and 24 staged cavalry pairs. The follow-up (`PrePushSecond26`) passed 23 of 23 with the alternate probe, language checks and Thirteen tests. Neither run had failures or skips. The 13 standard scenarios took 63–157 simulated seconds with 8 wins and 5 losses. No player build.
+
+**Seven field and siege features, 25 December 2026.** Codex ran Unity 6000.3.2f1 Play Mode with `-screen-width 1280 -screen-height 720 -companyPreviews -battlePreviews -siegeProbe -chargePairs`. All 336 passed with zero failures or skips. `Logs/EightSevenFinal.xml` includes 12 new tests. The [probe results](#probe-results-on-25-december-2026) include both standard battle sets. No player build was made.
+
+**25 December 2026, Codex.** Unity 6000.3.2f1 passed all 324 Play Mode tests in one run with zero failures and zero skips. The report is `Logs/EightTuneFinal.xml`. The run used `-screen-width 1280 -screen-height 720 -companyPreviews -battlePreviews -siegeProbe -chargePairs`. It included the campaign recording, regular siege cases and 24 staged cavalry pairs. The second probe set and active comparisons ran separately. No player build was made.
+
+Codex ran the full Play Mode suite after each of the eight additions on 25 December 2026. The original implementation run, `Logs/EightJ2.xml`, passed 301 of 313 tests with zero failures and 12 optional skips. See [follow-up playtests](#follow-up-playtests-on-25-december-2026) for the timeout investigation, scripted controls, town and cavalry comparisons, save checks and revised results. No player build was made.
+
+### Earlier fifth review
+
 Claude ran the Unity 6000.3.2f1 Play Mode suite on 25 December 2026, after closing gaps A to J of the fifth review. Of 277 tests, 265 passed and the 12 optional ones were skipped. `RulerPreviews` passed in a separate run. The other optional tests were not repeated for these changes. No player build was run. **Nobody has recorded a manual playthrough yet.** Who ran what is in [STATUS.md](Agents/STATUS.md).
 
 **Wars and growth since gaps A to J of the fifth review.** 25 December. Battles themselves were not measured again: only their hour, the season, the starting courage and a bribed gate changed.
@@ -57,7 +67,7 @@ The automated checks use temporary save slots and a process-specific preferences
 
 Before the siege rework, a one-off probe ran Rout, Control, Defend and Siege on all three maps, plus a duel, with the captain idle and healed every step. Eleven of the thirteen finished within two minutes. The other two, the duel and Control in the orchard, ran for the full four minutes because nobody fought back. A 50 vs 50 battle averaged 0.9 ms per simulation step on the development PC, which excludes rendering. Measured again on 2026-12-24 after `aa86c48`, with a temporary test: 0.98 ms for 50 a side, 1.98 for 100, 3.50 for 150 and 5.33 for 200 in the open, and 1.64 ms for 50 and 5.09 for 100 in a siege. These are averages over 30 s, while people fall. Drawing one 1920 x 1080 picture took 7 to 14 ms in the same test.
 
-`SiegeProbe` runs sieges and keep defences with the captain idle and healed every step. "Unfinished" means that only this captain was left, who would have died in a real battle. Latest results, 2026-12-24, with the great hall, stones and the old wall:
+The historical `SiegeProbe` runs healed the idle captain every step. In the following runs only that captain remained in each unfinished battle. Add `-healAlone` to reproduce that healing rule. These results are from 2026-12-24 with the great hall, stones and the old wall.
 
 | Battle | Your side vs enemy | Gate broken | Result | Your side left |
 | --- | --- | --- | --- | --- |
@@ -312,3 +322,191 @@ $run.ExitCode
 48. As a ruler, make several laws, settle a quarrel between two lords, and make peace for land or a tribute. Note whether the other side's demands make sense.
 49. Send messengers for a lord and for news, demand food from a village, and buy spare horses. Note whether each is worth its price.
 50. Record the platform, screen size, input device, win or loss, battle duration and any point where targeting or controls felt unclear. These checks assess gameplay feel beyond the automated assertions.
+
+## Eight campaign additions
+
+Run the Play Mode suite with `-companyPreviews` and a graphics device at 1280 × 720 for paired English and Chinese screenshots under `Logs/Previews`. Suffix 0 is English and 1 is Chinese. The campaign tests use temporary slots.
+
+1. In woods or hills, check the risk on the Marches page, then lie in wait. Compare a small patrol with a herd in daylight and fog. Let a target go, save another opportunity and fight, then withdraw. The column and command delay should only occur on the surprise attack. Screens are `hide`, `chance` and `column`. WaylayTests also varies 80 campaign seeds and checks a whole day without a passing target.
+2. Storm and defend a town. Hold soldiers near the courtyard to watch who falls back, then leave both gaps free and watch the reserves replace casualties. Check rain, spells and camera height in the street. With fewer than twelve ordinary defenders the courtyard alone decides the siege. Screens are `street0` and `street1`. Run `SiegeProbe` with `-siegeProbe -streetPairs` to compare the same town layouts and deployments with the fallback disabled and enabled.
+
+**Town measurements, Codex, 25 December.** EightC1 and EightC2 use 60 steps per second, an idle captain healed after each step, 240 seconds maximum, and stop counting a trial when only the captain remains. All figures show old then new. Each row uses 12 matched pairs. Add `-closePairs` for the last two rows.
+
+| Player's role | Wins | Captain alone | Timed out | Streets reached |
+| --- | --- | --- | --- | --- |
+| Attack with engines | 12 → 12 | 0 → 0 | 0 → 0 | 12 |
+| Defend against a larger army | 0 → 0 | 1 → 11 | 0 → 1 | 12 |
+| Attack without engines | 7 → 11 | 3 → 0 | 2 → 1 | 11 |
+| Defend against a smaller force | 6 → 9 | 1 → 3 | 0 → 0 | 10 |
+
+Other trials ended in defeat. Both extreme matchups kept their win counts. The second phase favors a continually healed captain in the closer fights. Try a human captain on both sides before changing the 12-person threshold or the 16 places. A solitary captain is an unresolved trial, not a recorded victory.
+
+3. Run `ChargeProbe` with `-chargePairs`, then with `-chargePairs -strongLine`. The 24 pairs per mode are matched by army, target and initial contact. Riders approach an engaged line from behind, with the same impact damage in both versions. Only the division morale rule changes. Play stops at 150 seconds or when only the constantly healed captain remains.
+
+| 12 pairs per row | Player wins before → after | Alone | Timed out | Allied deaths before → after |
+| --- | --- | --- | --- | --- |
+| Facing four riders | 0 → 0 | 12 | 0 | 159 → 158 |
+| Leading four riders | 12 → 12 | 0 | 0 | 17 → 17 |
+| Stronger line facing four riders | 12 → 12 | 0 | 0 | 75 → 75 |
+| Leading four riders against a stronger line | 3 → 3 | 7 | 2 | 153 → 153 |
+
+EightA1 and EightA2, Codex, 25 December. The 48 charges all triggered with the rule on. No pair changed outcome. Check how often four riders make contact in ordinary play, whether the horn is audible and whether 15 courage matters when morale is already low.
+
+4. Compare Set stakes on a village defense and on the road with a fortified camp. Move a row away from the bows and watch both sides choose a path. Ride into a row yourself. Check `placement` and `stakes` in both languages. StakeTests also checks no timber, a pursuit, withdrawal, a clear shot and an AI rider and infantryman getting around all three rows.
+5. Challenge a lord and answer a bold lord's challenge. Try a refusal and watch the morale line. Check `challenge` and `duel` in both languages. Strike with a heavy weapon, try to ride away and let the timer run. A fallen duelist must take part in the ensuing battle, with no kill credit or prisoner awarded for the duel. Save and reload a meeting after refusing and after withdrawing.
+
+EightI3 sampled 100 seeds per temperament with renown 70. Bold lords fought 95 times, initiating 36 of those challenges. Proud lords accepted 88 times, kind lords 49 and greedy lords 18. The test also checks that a less-known captain sees worse odds.
+
+6. Compare Holdings → Militia at an owned village in spring and in autumn. Verify that the projected ration cost matches the service page, the map's company count stays unchanged and soldiers return after eight days. Check the cooldown even after a disastrous loss. Compare the `militia` and `service` screens in both languages.
+7. Try each of the Council plots. Switch targets, save with a plot pending and let a target disappear. Check the Council news after three days and the disabled choices for six days. Check `discord` and `plot`. The 50 untrained truce trials in EightH1 produced 19 wars against a displayed 37 percent chance. Plots resolve on campaign days independently of the way battles are led.
+8. Open Company → Ambitions. Compare the choices early on, with a prosperous company and with a fief. Promote a veteran on each branch after choosing the elite goal. Reload during progress, then give up and verify the four-day delay. Check that winning a tournament before choosing does not count. Screens are `companyGoals`, `goals`, `goal` and `defer`.
+
+### Regression probes before tuning
+
+Codex ran the original `SiegeProbe` with `-siegeProbe` and again with `-siegeProbe -second` after all eight additions. Both Play Mode tests passed. These trials simulate the original layouts without the staged charges or the town option. Each scenario was run once. They do not support a win rate estimate.
+
+| Probe | Victories and elapsed seconds | Defeats | Unresolved after 240 seconds |
+| --- | --- | --- | --- |
+| EightCheck1 | Medium siege 79, large siege 114, even keep defense 109 | Small keep defense 91 | Small siege, medium and large keep defense |
+| EightCheck2 | Medium siege without engines 146, strong siege without engines 55, even field 70, field against bows 85, large field 89 | None | Field against riders |
+
+In all four unresolved trials, the idle captain was alone and kept healing. The follow-up below isolates that effect.
+
+The tests ran in Unity 6000.3.2f1 with transient save slots. Codex inspected the requested English and Chinese screenshots at 1280 × 720. A manual campaign, a fluent Chinese language review, listening to cues and physical controller testing remain outstanding.
+
+## Follow-up playtests on 25 December 2026
+
+### Why four battles reached the time limit
+
+Codex replayed all four original lineups at 60 steps per second in Unity Play Mode. `EightTuneTrace` used `-testFilter SiegeProbe -siegeProbe -timeoutProbe`. In the first replay, the only change at 240 seconds was to stop restoring the captain's health. The two other replays started with ordinary health and used either no input or scripted movement, light attacks and heavy attacks. These are separate fights. Times are in simulated seconds.
+
+| Original case | Captain alone at | Damage restored in final 15 s | Defeat after healing stopped | Idle from start | Active from start |
+| --- | ---: | ---: | ---: | --- | --- |
+| Small siege | 83.3 | 738 | 3.52 | Lost 87.74 | Won 66.82 |
+| Medium keep defense | 82.4 | 1,789 | 1.35 | Lost 55.80 | Lost 56.25 |
+| Large keep defense | 105.2 | 1,888 | 1.49 | Lost 55.75 | Lost 55.72 |
+| Field against riders | 74.9 | 3,228 | 0.82 | Lost 74.32 | Lost 59.03 |
+
+The attackers were still landing blows in all four. Both defenses were in the great hall, with eight enemies inside and seven or seventeen waiting. In the active small siege the captain fell and the company won. The standard probe now stops healing when the captain has no other guards, reserves or incoming support. The game has no new time limit or forced result. For direct comparisons with the older tables add `-healAlone`.
+
+### Matched battles with an active captain
+
+Use `-fieldTrials` in addition to the flags below. `FootCaptain` follows a route to the gate, objective or nearest enemy using regular controls. The script fights on foot without spells, blocks or extra health. It cannot judge a human player's timing, tactics or ability to notice cues. These trials log the remaining combatants at 240 and 300 seconds and fail if still running at 360. The game keeps its existing option to settle a battle after the captain falls.
+
+- Towns use `-testFilter SiegeProbe -siegeProbe -streetPairs`. Add `-closePairs` for attacks without engines and defenses against smaller forces.
+- Cavalry use `-testFilter ChargeProbe -chargePairs`. Add `-rearRanks` to place the mounted group beyond the enemy line and order a charge. The AI still chooses targets, approaches, braces and lands hits. Without that flag the armies use ordinary starting positions. Neither variant injects a hit.
+- Each pair matches the armies and terrain. Only the street or charge morale rule changes. Allied deaths count the captain when down and exclude summons. Log lines beginning with `## play` show individual fights and `## survey` gives totals.
+
+### Town findings
+
+When reviewing the screenshots, check that a breached town says “Secure the courtyard” and a breached keep says “Secure the keep”. A defending town begins with “Hold the town”.
+
+In the initial close sample (`EightTuneBase`), seven attacks and seven defenses bypassed a waiting garrison after the captain fell. `EightTuneStreet` fixed that transition. All 19 captured courtyards with street reserves then led to a street fight. The two fights still running at 240 seconds finished at 241.7 and 269.1. One was already in the street and the other was still contested at the gate in a courtyard-only control.
+
+Taking the first infantry for the street left a gap on one wing. In 12 attacks the company lost 100 soldiers with this reserve and 192 without a street. Taking a cross-section of the same garrison kept more defenders at the gate. This exposed a different problem in `EightTuneMix`. With the gate at 12 percent and no clear shot, the last six ranged troops were all waiting to provide cover at 360 seconds. The corrected orders let idle shooters help when fewer than two assault troops remain outside. In `EightTuneReserves` that attack reached the street at 292.9 seconds and lost at 317.0.
+
+| Lineups, 12 pairs each | Wins without → with street | Allied deaths | Captain down | Entered street | Winners changed |
+| --- | --- | --- | --- | --- | --- |
+| Attack without engines | 9 → 11 | 192 → 127 | 9 → 3 | 12 | 2 |
+| Defend against smaller forces | 8 → 11 | 97 → 105 | 3 → 7 | 5 | 3 |
+| Attack with engines | 12 → 12 | 55 → 71 | 3 → 0 | 12 | 0 |
+| Defend against larger forces | 1 → 0 | 133 → 219 | 11 → 12 | 12 | 1 |
+
+All 96 battles in `EightTuneReserves` and `EightTuneWide` finished and no captured courtyard bypassed its reserve. The street itself lasted 13.5–61.8 seconds in 41 visits. Wins rose from 30 to 34 over 48 pairs. Five close pairs changed in the player's favor and one larger attack took the town from the player. Two of the three changed close defenses ended at the wall, where the reserve also changes which troops are available. Only one changed close defense reached the street. Against larger attacks the street-enabled lineups lost 86 more allies across 12 fights. Compare retreat options and human-led defense before reducing the 12-soldier threshold or the 16 places.
+
+### Cavalry findings
+
+| 12 pairs each | Player wins without → with morale shock | Allied deaths | Shocks |
+| --- | --- | --- | --- |
+| Ordinary enemy deployment | 0 → 0 | 305 → 305 | 0 |
+| Ordinary allied deployment | 12 → 12 | 27 → 27 | 1 |
+| Enemy rear approach | 2 → 2 | 160 → 156 | 4 |
+| Allied rear approach | 12 → 12 | 51 → 52 | 12 |
+
+`EightTuneAll` used six to twelve riders against a mixed line with one rider. `EightTuneWheel` used five to eight riders and eight to ten infantry against 15–20 foot soldiers. The different armies make these two samples unsuitable for isolating the effect of starting position. Within each pair the rosters were identical. All 96 battles finished and no winner changed. The side with more riders already won all 24 ordinary deployments with the shock disabled. Test other army compositions, including pikes, before changing cavalry damage.
+
+An earlier rider can draw the attention of the defenders. While their original opponents are still close and visible, the division retains that evidence of a melee for the same two-second window. A targeted test turns the whole front onto the first rider, then repeats after the foot opponents withdraw. Only the ongoing melee qualifies. This correction preserved the same trigger totals in the two matched samples. The four-rider threshold, 15 courage, bracing and 20-second cooldown remain in place. Check the new notice with `charge0` and `charge1` and listen for the horn during a human-led charge.
+
+### Other six features
+
+- **Ambush.** In 100 encounters per setting with a band already on a route into contact, 29 companies were spotted in daylight, 15 at night, 48 with ten spare horses and 17 with scouting three. This measures detection on contact. How often a worthwhile target passes on its own remains a campaign question.
+- **Stakes.** Before the placement change, houses shifted three flank choices to within two metres of the center. The same choices now find clear ground 16 metres out on the selected side. Nine rows across three village layouts cleared the houses and the units at deployment. The scripted company lost all three defenses in 30.8–36.1 seconds. The tests also exercise a rider and a foot soldier navigating the rows.
+- **Challenge.** Against the same bold lord, the unguarded captain yielded at 5.9, 4.8 and 2.6 seconds starting at 100, 65 and 30 vigor. Guarding before the swing and attempting to counter gave 11.6, 10.5 and 2.4 seconds. The captain lost all six and rejoined at 65, 30 and 20 vigor respectively. Use more equipment and human timing before adjusting the injury or difficulty.
+- **Militia, discord and ambitions.** A single campaign in a temporary slot combined a levy of nine, a foreign truce plot and a fief ambition. It reloaded on days three and eight. The plot resolved on day four and the ambition paid once on day eight. The levy ate an extra ration each day for eight days, wages held at five and the fief produced no income while the militia were away. Service ended on day nine. The next plot and call were available from days ten and 21 respectively.
+
+### Standard probes after tuning
+
+In `EightTuneAll` and `EightTuneSecond`, all 13 lineups finished within 240 seconds under the revised healing rule. The eight previous wins and one previous defeat held. Four formerly unfinished trials ended in defeat. No balance conclusion follows from one run of each lineup.
+
+| Trial set | Wins in seconds | Losses in seconds |
+| --- | --- | --- |
+| Regular | Medium siege 79, large siege 114, even keep defense 109 | Small siege 84, small keep defense 91, medium keep defense 84, large keep defense 107 |
+| `-second` | Medium without engines 146, strong without engines 55, even field 70, field against bows 85, large field 89 | Field against riders 77 |
+
+### Campaign recording
+
+The expanded run `EightTuneWide` found a failure in the optional `CampaignFilm` test. A band placed at its own destination chose another route before the company met it. The film now sends the same 29 raiders toward Saltmere along the Eelbank road. Encounter rules and the victory assertion are unchanged. All 12 checks in `EightTuneFilm` passed, including the recorded ambush, town and keep objectives, charge notices and language tests. The silent recording is under `Logs/Previews/campaign-battle.mp4`. It shows a fortified camp battle, separate from the town and charge comparisons.
+
+## Seven field and siege additions
+
+Use the same Unity Editor Play Mode command with `-companyPreviews`. The new tests are in [FieldOrdersTests.cs](../Assets/Skirmish/Tests/FieldOrdersTests.cs). To check only the new behavior, use the following filter together with the preview flag.
+
+```text
+-testFilter "SpecialistRanks;SinglePass;VolleyWaits;EngineRaid;RaidFromCampaign;LadderPush;AttackersCanRaise;ApproachReverses;OrdersAndMarch;CaravanIntercept;CaravanDefense;CommandAndRoad;KeepsAreDefended;TheGameCanBeShown;TheNewPagesCanBeShown"
+```
+
+The render test writes six 1280 × 720 previews to `Logs/Previews/seven-*.png`. Review the controls, formation filters, tactical map, starting raid, trader conversation and caravan defense. The harness isolates campaign saves and settings. The mechanical checks use simulated inputs, positioned units and controlled damage. They do not measure human reaction time.
+
+### Play by hand
+
+1. Equip veterans with pikes and recruits with shields. Give one cavalry rank bows and ammunition. Select formation filters before deploying, cycle to Vanguard and Reserve, issue different orders and rejoin each group. Repeat after loading a saved campaign.
+2. Aim at a visible division and press F7. Move during the approach. Check the withdrawal line behind the captain at recall, repeat, then interrupt with Follow. Press F8 twice to release at a moving cavalry line and H to resume fire. Repeat behind cover and while out of ammunition. Check the orders map with LB plus X and LB plus D-pad down.
+3. Set a custom Hold battle with at least 30 attackers. Enable Raid engines. Sabotage the ram three times with E, leave the tower partly damaged, then return to the gate. Repeat after reinforcements arrive and once with the captain down. Verify the town reserve still fights in the street.
+4. Walk along the rampart and push a busy ladder. Move away from the centre and descend. As an attacker, wait out the knockdown, raise the ladder and cross before another push. Confirm the tower route still works.
+5. Enter the same hill, wood or river crossing from opposite directions. Compare the map hint to deployment, lines of sight and speed in water. Repeat after saving on a road.
+6. Hail a threatened friendly trader and leave one wagon exposed. Win and follow the remaining goods to market. Intercept a hostile caravan with a nearly full pack, then try withdrawing. Check the manifest, cargo limit, band, saved game and repeat encounters.
+
+### Probe results on 25 December 2026
+
+Codex ran both standard sets with the new geography and ladder rules. The first set in `EightSevenFinal` and second in `EightSevenFull` finished all 13 fights. The times below are in simulated seconds. Each is one run. The biggest change from the prior sample was 11 seconds more for the medium assault without engines. In the 24 staged cavalry pairs, morale triggered in each enabled case, with no winner changes and no timeouts.
+
+| Set | Wins in seconds | Losses in seconds |
+| --- | --- | --- |
+| Regular | Medium siege 85, large siege 117, even keep defense 109 | Small siege 84, small keep defense 91, medium keep defense 84, large keep defense 107 |
+| Second | Medium without engines 157, strong without engines 63, even field 70, field against bows 85, large field 89 | Field against riders 77 |
+
+The first full run caught an accidental push while trying to descend and a test expecting the old binding count. Both passed after the interaction and controls fixes. The first expanded run passed 335 of 336 tests. The optional campaign recording stopped with seven opponents still fighting across the new ford. It now allows up to 75 seconds in the melee phase and stops at the result. The original 29 raiders, combat inputs and victory requirement are unchanged.
+
+The final expanded run, `EightSevenFinal`, passed 336 of 336. The recording reached victory at 62.4 seconds with 56 seconds of combat. Codex checked its final frame and the controls, deployment, orders, raid, caravan and revised help previews. Physical controller, touch and human balance checks remain manual.
+
+## Thirteen selected additions
+
+Use [the recovery ledger](Agents/Thirteen.md) for scope and interrupted work. The real-scene tests in [ThirteenTests](../Assets/Skirmish/Tests/ThirteenTests.cs) use isolated saves. Run the Play Mode command above with `-testFilter "Thirteen;TheNewPages;LanguageTests;KeepsAreDefended"` and `-companyPreviews` for a quick check. Remove the filter and supply `-companyPreviews -battlePreviews -siegeProbe -chargePairs` for the expanded suite. Never run two Editors against the same project.
+
+### Manual checks for the thirteen
+
+1. Start in Saltmere and open **Company → Field book**. Sign up with Wyla while available. Hold, then charge on the lord's signal. Check issued gear, pay and the return of your original kit. Win three patrols while standing to gain command. Compare the first patrol and the first one as an officer.
+2. Check a veteran's name, battles, commander list and kills across a promotion, a wound, a save and a second deployment. Swear in a distinguished soldier, check their original kit and confirm the company size stays the same. Unpaid soldiers should leave as a real party you can hunt.
+3. Defeat, capture and release a lord. Repeat with imprisonment. Check the grudge, subsequent road encounter and challenge. Try a truce with a rival nearby. Confirm a truce still takes precedence.
+4. Score four or more points across at least two town tournaments in a season. Read the table, enter a final and check the opponents, payout and next season. Also try a loss, then reload.
+5. On the field, recover a banner or remain nearby for an ally to pick it up. Ask a mixed division for shields and blunt weapons. Start a covering withdrawal, let archers retreat, try leaving with an enemy nearby and then make a clean break. Repeat with gamepad and touch.
+6. On either wall, try a ladder landing, a continuous stair climb, a melee exchange and the end platform. Assign different assault routes, lose an engine and reassign its crew. Defend a town with 24 or more soldiers on the plan, an allied lord close outside the settlement and a reserve. Let relief arrive and choose an early fallback. Try both sides of the inner gate and fight until the last street reserves enter.
+
+### Implementation checks on 25 December 2026
+
+Codex ran the real-scene tests in the Unity Editor. The early suite caught camera facing on the rampart, an ally removing newly formed deserters during the daily sweep and a literal number in a translation. Rendered review also exposed sideways movement at the top stair and a missing mixed-origin translation. These were corrected. The attacking inner-gate test now verifies that all street reserves enter before victory. The focused `EightThirteenDetail` run passed 22 of 22. Its captures include `thirteen-orders`, `thirteen-rampart` and `thirteen-inner` under `Logs/Previews`. The Field book pages use the `page-records`, `page-service`, `page-rivals` and `page-championship` names and the usual large-text and Chinese variants.
+
+### Final verification on 25 December 2026
+
+Codex ran Unity 6000.3.2f1 in Play Mode. `EightThirteenFinal` passed **354 of 354** in 326.3 seconds, including all 18 Thirteen tests, the campaign film, previews, charge pairs and siege probe. No skips or failures. After removing two duplicate Chinese entries, `EightThirteenSecond` passed **23 of 23** in 42.8 seconds with the Thirteen tests, page language tour, translation checks, wall defense and the second probe set. No player build.
+
+The recorded captain won at 62.4 seconds, including 56 seconds in combat. The result screen listed six allied losses, 24 enemy losses and two wounded. Checked the final frame, field orders, wall and gate, and the Field book pages in normal and enlarged layouts, including Chinese. The 24 staged cavalry pairs completed without timeout. The morale effect triggered in all 24 enabled trials and changed no winners. The charging side won each staged fight in both versions.
+
+| Probe group | Outcome and simulated seconds |
+| --- | --- |
+| Siege, small through large | Lost 84, won 88, won 114 |
+| Hold, small, medium, even and large | Lost 91, lost 84, won 109, lost 101 |
+| Assault without engines, medium and strong | Won 157, won 63 |
+| Open field, even, bows, riders and large | Won 70, won 85, lost 88, won 89 |
+
+All 13 trials ended within 240 seconds. Winners matched the previous seven-feature sample. The mounted field encounter lasted 11 seconds longer. Each result is a single run with the probe captain. The large-town fallback and gate tests separately drive the captain and selected troops through scripted steps. Their success establishes that the phases work. A continuing campaign and human balance checks remain useful, particularly in large defenses.

@@ -44,10 +44,12 @@ namespace Briarwatch
             }
         }
 
-        public void Depart(Operation mission)
+        public void Depart(Operation mission)=>Depart(mission,false);
+        public void Depart(Operation mission,bool raidWorks,int traveler=-1)
         {
-            if(State!=Phase.Ready || World==null || !World.Plan(mission,Plan) || !SaveWorld())return;
+            if(State!=Phase.Ready || World==null || !World.Plan(mission,Plan,traveler) || !SaveWorld())return;
             Archive(0);
+            Plan.raidWorks=raidWorks && mission==Operation.Meet && Plan.goal==Goal.Hold;
             operation=mission;OnExpedition=true;
             Begin(false);
         }
@@ -59,12 +61,15 @@ namespace Briarwatch
                 Report=Dummy?"Practice complete":$"{Count(Company.Guard)} allies standing    /    {Wounded} nonlethal defeats";
                 return;
             }
+            DeserterLosses(!won);
             var losses=Losses();
             // A lord who was struck down is taken. One who rode away has an even chance.
             var enemy=units.Find(u=>u.Lord>=0 && u.Lord==World.foe);
             bool caught=!enemy || !enemy.Alive || !enemy.Routed || Kills%2==0;
             World.subdued=Subdued.Copy();
+            string cargo=World.ResolveCart(Plan,won,Field.LoadsLeft);
             World.Finish(operation,won,operation==Operation.Bout?won?Plan.waves+1:Wave-1:Kills,Wounded,losses,!Player.Alive,caught:caught);
+            if(cargo!=null)World.message+="   /   "+cargo;
             Report=SaveWorld()?World.message:SaveProblem;
         }
 
@@ -75,7 +80,14 @@ namespace Briarwatch
             foreach(var unit in units)
             {
                 if(unit.Team!=Company.Guard || unit==Player || unit.Alive || unit.Summoned) continue;
-                if(unit.Champion>=0) World.Injured(unit.Champion);
+                if(unit.Service is {sworn:true} companion){companion.returns=World.day+3;continue;}
+                if(unit.Service!=null)unit.Service.fell=true;
+                if(unit.ReliefFor>=0 && unit.Lord<0)
+                {
+                    var lord=World.lords[unit.ReliefFor];
+                    lord.men=Mathf.Max(0,lord.men-1);
+                }
+                else if(unit.Champion>=0) World.Injured(unit.Champion);
                 else if(unit.Lord>=0) World.Wounded(unit.Lord);
                 else losses[(int)unit.Division-1]++;
             }
@@ -152,8 +164,10 @@ namespace Briarwatch
 
         void CompanyPage(RectTransform r)
         {
-            Write(r,-42,$"{(World.afield?0:World.Site.stock)} volunteers    /    {World.Wages} crowns and {World.Rations} food daily    /    {World.drill} training points    /    Fit {World.ReadyCount}    /    Wounded {World.wounded.Count}"+
-                (World.wounded.Count>0?$"    /    Next return on day {World.NextReturn}":""),16,Accent);
+            Label(r,Top,-171,-34,757,50,15,Accent).text=$"{(World.afield?0:World.Site.stock)} volunteers    /    {World.Wages} crowns and {World.Rations} food daily    /    {World.drill} training points    /    Fit {World.ReadyCount}    /    Wounded {World.wounded.Count}"+
+                (World.wounded.Count>0?$"    /    Next return on day {World.NextReturn}":"");
+            if(!battle.InTown)Slim(Button(r,"Field book",Top,286,-34,154,()=>RollPage(0)),40);
+            if(!battle.InTown)Slim(Button(r,"Ambitions",Top,462,-34,184,AmbitionPage,World.ambition!=Ambition.None),40);
             for(int i=0;i<4;i++)
             {
                 int n=i;
@@ -268,6 +282,7 @@ namespace Briarwatch
             Write(p,-72,$"{Marches.PeopleName(Marches.Origin(site))}   /   {Marches.MoodOf(World.loyal[site])}   /   Loyalty {World.loyal[site]}, heading for {World.Devotion(site)}",15,World.loyal[site]<Marches.Restless?Accent:Quiet);
             Write(p,-49,$"{holder}   /   Prosperity {place.prosperity} of {World.Wealth(site)}   /   Defenders {place.troops} of {World.Quarters(site)}{(World.posted[site].Total>0?$"   /   Your soldiers {World.posted[site].Total}":"")}",16,Quiet);
             if(!World.Rules(site)){Wrap(p,-190,"Only a ruler or the holder of a fief gives orders here. Win land in battle or become marshal.",18,Cream,620,80);return;}
+            Slim(Button(p,"Militia",Top,262,-22,164,()=>MilitiaPage(site),World.Serving(site)!=null),34);
             int n=0;
             foreach(var w in new[]{Works.Market,Works.Granary,Works.Barracks,Works.Walls})
             {
@@ -439,6 +454,7 @@ namespace Briarwatch
             for(int i=0;i<rows.Count;i++) Draw(i,Mathf.Min(50,246f/Mathf.Max(1,rows.Count-1)));
             Write(left,-388,World.Ruler?"Lords remember what you decide without them.":rover?"Lords of any house may offer a contract. Meet them on the road or in their halls.":"A marshal sets laws and taxes.",14,Quiet,26);
             Write(right,-30,"NEWS",18,Accent);
+            Slim(Button(right,"Sow discord",Top,169,-28,188,DiscordPage,World.Plotting),35);
             for(int i=0;i<World.news.Count;i++) Wrap(right,-72-i*41,World.news[i],15,Cream,524,38);
             if(World.news.Count==0) Write(right,-80,"No news has reached you yet.",16,Quiet);
         }

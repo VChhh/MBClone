@@ -185,7 +185,9 @@ namespace Briarwatch
             {
                 if(!w.Sees(t.At)) continue;
                 int id=t.id;
-                Pin("folk"+id,t.At,t.trader?16:13,t.trader?"D6BF72":"C9BE9A",()=>Direct(()=>World.Hail(id)),t.trader?"Traders":"Villagers");
+                bool risk=t.trader && t.load>0 && w.Ally(t.house) && w.Threat(t)!=null;
+                var cart=Pin("folk"+id,t.At,t.trader?16:13,risk?"F18847":t.trader?"D6BF72":"C9BE9A",()=>Direct(()=>World.Hail(id)),t.trader?"Traders":"Villagers");
+                if(risk)Tag(cart,"Raiders nearby",12,Accent,-23);
             }
             foreach(var p in w.parties)
             {
@@ -197,8 +199,8 @@ namespace Briarwatch
             {
                 int band=i;
                 if(!w.Sees(w.bands[i].At)) continue;
-                var pin=Pin("band"+i,w.bands[i].At,24,"A63A2E",()=>Direct(()=>World.Hunt(band)),"Raiders");
-                Tag(pin,w.bands[i].men.ToString(),13,Cream,0,30);
+                var pin=Pin("band"+i,w.bands[i].At,24,"A63A2E",()=>Direct(()=>World.Hunt(band)),w.bands[i].Deserters?"Deserters":"Raiders");
+                Tag(pin,w.bands[i].Deserters?"Deserters   "+w.bands[i].men:w.bands[i].men.ToString(),13,Cream,0,w.bands[i].Deserters?148:30);
             }
             for(int i=0;i<w.lords.Length;i++)
             {
@@ -298,13 +300,26 @@ namespace Briarwatch
             (string,Action,bool) Send(Operation op,int foes)=>("Send the company   /   "+w.Outlook(foes),Do(()=>w.Send(op)),false);
             string country=w.LandHere;
             Write(side,-30,w.afield?country:w.Site.name,28);
-            Write(side,-64,w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Defenders(w.here)} men"+(w.fief[w.here]?"   /   Your fief":"")+(!w.afield && w.Burned(w.here)?"   /   Burned":"")+(!w.afield && w.SiegeOf(w.here)!=null?"   /   Besieged":""),16,Quiet);
+            Write(side,-64,w.afield && !w.concealed && w.ApproachHint!=null?w.ApproachHint:w.afield?$"Near {w.Site.name}   /   {w.Site.owner} {w.Site.type}":$"{w.Site.owner} {w.Site.type}   /   {w.Defenders(w.here)} men"+(w.fief[w.here]?"   /   Your fief":"")+(!w.afield && w.Burned(w.here)?"   /   Burned":"")+(!w.afield && w.SiegeOf(w.here)!=null?"   /   Besieged":""),16,Quiet);
             if(w.vigor<100 && (w.ambush>0 || w.sortie || w.foe>=0)) Write(side,-404,$"You fight at {w.vigor}% health until tomorrow.",15,Accent);
+            if(w.concealed)
+            {
+                if(w.Opportunity)
+                {
+                    Write(side,-122,w.foe>=0?w.Foe.name+"   /   "+w.Host(w.foe)+" men":w.ambush+" raiders",18,Accent);
+                    Write(side,-164,"They have not seen you.",16);
+                    Row(-222,("Spring the ambush",Go(Operation.Waylay),true));
+                    Write(side,-276,"You have to lead this one yourself.",15,Quiet);
+                }
+                Row(-334,("Let them go",Do(w.PassBy),false));
+                return;
+            }
             if(w.ambush>0)
             {
-                Wrap(side,-124,w.duty>=0?$"{w.ambush} of them hold {Marches.Marks[w.duty].name}.":w.hunted?$"{w.ambush} raiders stand at bay.":$"{w.ambush} raiders attack your wagons on the road.",18,Cream,340,56);
+                Wrap(side,-124,w.Runaways!=null?$"Deserters   /   {w.ambush} former soldiers":w.duty>=0?$"{w.ambush} of them hold {Marches.Marks[w.duty].name}.":w.hunted?$"{w.ambush} raiders stand at bay.":$"{w.ambush} raiders attack your wagons on the road.",18,Cream,340,56);
                 Row(-190,("Fight",Go(Operation.Ambush),true),("Fight from a camp   /   1 timber",Fortify(Operation.Ambush),false));
-                Row(-246,Send(Operation.Ambush,w.ambush));
+                if(w.CanPlace(Operation.Ambush))Row(-246,Send(Operation.Ambush,w.ambush),("Set stakes",()=>StakePage(Operation.Ambush),false));
+                else Row(-246,Send(Operation.Ambush,w.ambush));
                 if(w.hunted) Row(-302,("Let them go",Do(w.LetGo),false));
                 else
                 {
@@ -330,9 +345,23 @@ namespace Briarwatch
                 int others=0;
                 foreach(int _ in w.HostOf(w.foe)) others++;
                 Wrap(side,-124,who+(walls?$"is before the walls with {men} men.":w.Fray!=null?$"leads the other side with {men} men.":$"bars the road with {men} men.")+(others>1?$" {others-1} more banners ride with them.":""),18,Cream,340,70);
-                if(walls) Row(-190,("Hold the walls",Go(Operation.Meet),true),("Sally out",Go(Operation.Sally),false));
-                else {Row(-190,("Fight",Go(Operation.Meet),true),("Fight from a camp   /   1 timber",Fortify(Operation.Meet),false));Row(-246,Send(Operation.Meet,men));}
-                Row(-302,("Pay "+w.Toll+" crowns",Do(w.PayToll),false));
+                if(w.CalledOut)
+                {
+                    Write(side,-188,w.Rematch?"Your rival demands a rematch!":"The lord challenges you!",18,Accent);
+                    Row(-246,("Accept the duel",()=>ChallengePage(true),true));
+                    Row(-302,("Refuse   /   -3 morale",Do(w.Decline),false));
+                    return;
+                }
+                if(walls)
+                {
+                    Row(-190,("Hold the walls",Go(Operation.Meet),true),("Sally out",Go(Operation.Sally),false));
+                    Row(-246,("Raid engines then defend",()=>battle.Depart(Operation.Meet,true),false));
+                }
+                else {Row(-190,("Fight",Go(Operation.Meet),true),("Fight from a camp   /   1 timber",Fortify(Operation.Meet),false));
+                    if(w.CanPlace(Operation.Meet))Row(-246,Send(Operation.Meet,men),("Set stakes",()=>StakePage(Operation.Meet),false));
+                    else Row(-246,Send(Operation.Meet,men));}
+                if(w.MayChallenge)Row(-302,("Pay "+w.Toll+" crowns",Do(w.PayToll),false),("Challenge",()=>ChallengePage(false),false));
+                else Row(-302,("Pay "+w.Toll+" crowns",Do(w.PayToll),false));
                 if(!w.cornered) Row(-358,($"Slip away   /   {w.SlipChance}%",Do(w.Slip),false));
                 return;
             }
@@ -396,6 +425,7 @@ namespace Briarwatch
             {
                 Write(side,-92,present==""?$"Sight {w.Sight:0}   /   Pace {w.Pace*Marches.Ease(Marches.LandAt(w.Spot)):0}":"Here:"+present,15);
                 Row(-140,("March to "+w.Site.name,Do(()=>w.MarchTo(w.here)),true));
+                if(w.CoverForAmbush)Row(enemy>=0 || w.freed.Total>0 || siege!=null?-358:-248,("Lie in wait   /   "+w.Exposure+"% risk",Do(w.LieInWait),false));
                 Row(-194,("Camp for a day",Do(w.Rest),false),(Until,Do(w.Linger),false));
                 if(enemy>=0) Row(-248,(siege!=null && siege.attacker==w.lords[enemy].house && w.Ally(w.Site.owner)?"Break the siege of "+w.Site.name:"Attack "+w.lords[enemy].name,Go(Operation.Meet),true));
                 if(w.freed.Total>0) Row(enemy>=0?-302:-248,($"Take in the freed   /   {w.freed.Total}",Do(w.TakeIn),true));
@@ -411,6 +441,7 @@ namespace Briarwatch
                 else if(w.Fortified) Row(-188,(w.Site.type==SiteType.Keep?"Storm the keep":"Storm the town",Go(Operation.Claim),false),("Lay siege",Do(w.Encamp),false));
                 else Row(-188,("Claim territory",Go(Operation.Claim),false),("Raid village",Go(Operation.Raid),false),("Make demands",DemandPage,false));
                 var work=new List<(string,Action,bool)>();
+                if(w.CanPlace(Operation.Guard))work.Add(("Set stakes",()=>StakePage(Operation.Guard),false));
                 if(w.Job(Errand.Lair)!=null) work.Add(("Clear the camp",Go(Operation.Lair),true));
                 if(w.Job(Errand.Rescue)!=null) work.Add(("Free the prisoner",Go(Operation.Rescue),true));
                 if(w.Job(Errand.Fugitive)!=null) work.Add(("Arrest the fugitive",Go(Operation.Manhunt),true));
@@ -419,10 +450,17 @@ namespace Briarwatch
                 if(work.Count>0) Row(-242,work.ToArray());
                 Row(work.Count>0?-296:-242,("Rest",Do(w.Rest),false),(Until,Do(w.Linger),false),("Visit",()=>{battle.Visit();if(!battle.Playing)WorldPage();},false));
             }
+            if(w.afield && w.CoverForAmbush)return;
             Write(side,-336,"*  Quest    +  Merchant    12  Men    ?  Old news",13,Quiet);
             Wrap(side,-378,w.Rallying ?? w.StoryGoal,15,Accent,360,60);
             void Fight(Operation op)
             {
+                int local=op==Operation.Meet && w.foe<0?w.EnemyHere():-1;
+                if(local>=0)
+                {
+                    w.Confront(local,false);w.cornered=false;
+                    if(w.MayChallenge){battle.SaveWorld();WorldPage();return;}
+                }
                 battle.Depart(op);
                 if(!battle.Playing) WorldPage();
             }
@@ -430,24 +468,41 @@ namespace Briarwatch
 
         // Short explanations of the campaign, one topic at a time.
         static readonly (string title,string text)[] topics={
-            ("The map","Click a settlement, a banner or open ground to march there. Roads are quick; woods, hills, marshes and rivers are slow. Large companies and full wagons are slower still.\n\nYou only see what is near, and less at night or in fog. Faded banners are old news. Ask in a tavern to learn more, or send a messenger."),
+            ("The map","Click a settlement, a banner or open ground to march there. Roads are quick; woods, hills, marshes and rivers are slow. Large companies and full wagons are slower still.\n\nYou only see what is near, and less at night or in fog. Faded banners are old news. Ask in a tavern to learn more, or send a messenger.\n\nYour last approach decides who starts near a bridge, woods or high ground. Check the map before contact."),
             ("Time and seasons","A battle happens at the hour on the map. Wait until night to storm in the dark, or until morning to see whom you fight.\n\nA season lasts fourteen days. Spring brings rain, and autumn brings fog and cheap food. In winter the roads are slow, food is dear, and nights in the open wear the company down."),
-            ("The company","Soldiers cost wages and food every day. The page about morale and money shows what lifts their spirits, what wears them down, and how long your crowns last.\n\nVictories, a varied table, leadership and a good name help. Hunger, late pay and long sieges do harm. When morale is very low, soldiers leave.\n\nWounded soldiers keep their rank and draw pay. Check the Company page for their return day.\n\nRenown, Leadership, fiefs and rank let you hire more soldiers."),
+            ("The company","Soldiers cost wages and food every day. The page about morale and money shows what lifts their spirits, what wears them down, and how long your crowns last.\n\nVictories, a varied table, leadership and a good name help. Hunger, late pay and long sieges do harm. When morale is very low, soldiers leave.\n\nWounded soldiers keep their rank and draw pay. Check the Company page for their return day.\n\nRenown, Leadership, fiefs and rank let you hire more soldiers. Open Ambitions on the Company page to choose a goal. Only new deeds count."),
             ("Prisoners","Blunt weapons take enemies alive. A broker in a friendly town pays more for trained soldiers. Some prisoners join you for a few crowns, but the company does not like it.\n\nPrisoners eat, slow you down and slip away at night. A large company can guard more of them.\n\nWhen you beat an enemy who holds prisoners, some of them may want to join you."),
             ("Companions","Twelve people can travel with you. Four wait in their homes; the others move from town to town. Give each an office on the Companions page: a surgeon, a scout, a quartermaster and an engineer help the whole company.\n\nOn the Formation page a companion can lead a division and train it. In battle, select the division and hand over command.\n\nThey have opinions of your deeds and of each other. Talk to whoever is unhappy before they leave."),
-            ("In battle","A kick or a shield bash opens a raised guard, and leaves you open for a moment. Raise your shield first to bash.\n\nSplit a division to give half of it its own orders. Split the detachment to send it back.\n\nYou can break off a losing battle and keep your survivors, unless an enemy is close."),
-            ("On the field","You can jump, and crouch to be a smaller target. Crouching behind stakes protects you best. Any horse that has lost its rider will carry you.\n\nFloat lifts the captain over walls and enemies while the mana lasts. Arrows still reach you up there.\n\nWith a load of timber you can fight from a camp. Soldiers behind the stakes take a third of the damage, and galloping horses are hurt.\n\nHand over command when you want to fight without giving orders."),
-            ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nYou can always hunt a few near a settlement. You can also send the company alone. That costs more soldiers and earns less renown."),
+            ("In battle","A kick or a shield bash opens a raised guard, and leaves you open for a moment. Raise your shield first to bash.\n\nSplit a division to give half of it its own orders. Split the detachment to send it back.\n\nChoose equipment groups in Formation. Aim One pass at a division to charge and regroup. Order Volley fire twice to prepare and release.\n\nFour riders charging a flank together can shake a division already fighting. Brace pikes to stop them.\n\nChallenge a lord once before an open battle. Winning earns honor and renown. Refusing a challenge costs morale.\n\nYou can break off a losing battle and keep your survivors, unless an enemy is close."),
+            ("On the field","You can jump, and crouch to be a smaller target. Crouching behind stakes protects you best. Any horse that has lost its rider will carry you.\n\nFloat lifts the captain over walls and enemies while the mana lasts. Arrows still reach you up there.\n\nWith a load of timber you can fight from a camp. Soldiers behind the stakes take a third of the damage, and galloping horses are hurt.\n\nHand over command when you want to fight without giving orders. When attacked, spend one timber to set three rows of stakes. Move them before you fight. They hurt horses on both sides and give no cover."),
+            ("Raiders","Bands roam the country. A strong band attacks a small company, and a weak one runs from a large one.\n\nIn woods or hills, lie in wait for up to a day. Scouting, fog and darkness hide you. Soldiers and spare horses make you easier to spot. Lead the ambush yourself or let them pass.\n\nHail hostile traders to intercept them or help friendly traders marked Raiders nearby. Stay within five paces of wagons to protect their loads."),
             ("Growing stronger","Battles give experience, training points and loot. Levels give talents for the Captain page, and skills open perks there. Training points turn recruits into veterans and elites on the Company page.\n\nFour companions wait in the settlements. Talk to them on the People page once they travel with you."),
             ("Lords and wars","Lords gather men, take land and capture each other without you. Sometimes a house gathers all its lords for one campaign.\n\nHelp lords, bring gifts and carry their letters. Friends will march with you, and may one day follow you.\n\nA house that trusts you may sign a trade pact or an alliance. Breaking either costs you renown and the trust of everyone.\n\nPeace has a price. A ruler can offer or demand a sum, a daily tribute, land and captured lords."),
             ("Battles on the map","Lords who meet fight for half a day or longer. Click the crossed swords to ride there, and join a side before it is decided. You can help one side against your enemies.\n\nTowns and keeps hold out for days. Attack the besiegers from outside and the garrison comes out to help you. When friends besiege a place, they have built engines already.\n\nAll friendly lords nearby fight beside you. Up to a hundred stand on each side, and the rest follow later."),
             ("Leading lords","A marshal or a ruler can call the lords on the Council page. They come for a friend or a famous name, ride with you, march on a settlement or hold one. After twelve days they go home.\n\nAnother marshal of your house may call you. Come, and you are paid for it.\n\nLords have friends and rivals. When two of them quarrel over land, take a side or make peace between them, or they will fight.\n\nUnder your own banner you can give land to a companion on the Holdings page. A lord raises an army, but no longer serves in your company."),
-            ("Taking land","Villages fall to a battle in the streets. Towns and keeps have walls: bring timber for a ram or a siege tower, or starve the garrison first.\n\nA mangonel in your camp wears down the old stretch of wall every day, until it falls. You can also bribe a guard, poison the well or undermine the wall. Fire, stones and blades destroy engines. The last defenders of a keep fight in its great hall.\n\nWith enough renown, land you take becomes your fief and pays you."),
-            ("Conquest and revolt","After taking a settlement you can spare, plunder or burn it. People who hate their ruler revolt when the garrison is small. Soldiers, bread, a governor and low taxes keep them quiet.\n\nRecruits belong to the people of their home, and fight as those people do.\n\nMercenary captains wait in towns. From day 15 you may also meet somebody with a claim to a throne."),
+            ("Taking land","Villages fall to a battle in the streets. Towns and keeps have walls: bring timber for a ram or a siege tower, or starve the garrison first.\n\nA mangonel in your camp wears down the old stretch of wall every day, until it falls. You can also bribe a guard, poison the well or undermine the wall. Fire, stones and blades destroy engines. The last defenders of a keep fight in its great hall. In a town, a large garrison falls back to the street.\n\nWith enough renown, land you take becomes your fief and pays you.\n\nRaid engines before defending. Use beside an engine to sabotage it and at the gate to return. Use at the top of a ladder to push or at its foot to raise."),
+            ("Conquest and revolt","After taking a settlement you can spare, plunder or burn it. People who hate their ruler revolt when the garrison is small. Soldiers, bread, a governor and low taxes keep them quiet.\n\nRecruits belong to the people of their home, and fight as those people do.\n\nCall militia at your fief from Holdings. Marshals and rulers can do this anywhere on their side. Mercenary captains wait in towns. From day 15 you may also meet somebody with a claim to a throne."),
             ("Honor and the crown","Mercy, kept promises and finished errands bring honor. Raids, poison and broken truces cost it. Kind and proud lords care about it.\n\nWhoever rules under their own banner needs a right to rule. Take great keeps, win lords, hold feasts, and send companions to speak for you. Until then lords stay away and peace costs more.\n\nA house without land has fifteen days to win some back. Then it ends, and its lords go elsewhere."),
-            ("Ranks and oaths","A marshal sets laws and taxes for the whole house. Several laws can stand at once, and each has a price. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nThe council votes on war, pacts, laws and land. Open Envoys and votes on the Council page. Lords vote by nature, and friends lean your way.\n\nEvery house has its own story. Ask its people."),
+            ("Ranks and oaths","A marshal sets laws and taxes for the whole house. Several laws can stand at once, and each has a price. You can also swear to another house, or raise your own banner. Both cost you everything the old oath gave you.\n\nThe council votes on war, pacts, laws and land. Open Envoys and votes on the Council page. Lords vote by nature, and friends lean your way.\n\nOn the Council page, sow discord between rivals, stir up a conquered settlement or break a truce between two other houses. Scouting and trade help.\n\nEvery house has its own story. Ask its people."),
             ("Money and crime","Buy goods where they are local and sell them elsewhere. The price book keeps your last quotes. Towns offer banking and smithing orders.\n\nThieves are caught sooner or later. Once a house wants a hundred crowns from you, its gates stay shut until you pay.\n\nA strong company can demand food or soldiers from a foreign village without burning it. Spare horses make foot soldiers faster.")
         };
+        void ChallengePage(bool invited)
+        {
+            var w=World;
+            Overlay=true;
+            var p=Page("Challenge",Middle,0,0,846,492);
+            Write(p,-50,w.Foe.name+"   /   "+Marches.NatureOf(w.foe),30);
+            Write(p,-111,invited?"The lord challenges you!":"Chance of acceptance   /   "+w.Acceptance+"%",20,Accent);
+            Wrap(p,-218,"Fight on foot with melee weapons. Stay between the lines. After 45 seconds the healthier leader wins. The loser is hurt and the losing side starts with less courage.",20,Cream,728,148);
+            Write(p,-317,invited?"The battle follows the duel.":"The battle follows even if the lord refuses.",18,Quiet);
+            Button(p,"Back",Top,-182,-408,292,WorldPage);
+            Button(p,"Lead the duel",Top,167,-408,334,()=>
+            {
+                w.challenge=true;battle.Depart(Operation.Meet);w.challenge=false;
+                if(!battle.Playing)WorldPage();
+            },true);
+        }
+
         void HelpPage(int topic)
         {
             var r=Page("Guide",Middle,0,0,1000,600);
@@ -460,7 +515,14 @@ namespace Briarwatch
             }
             var box=Box(r,Top,130,-290,660,400,"1A3540");
             Write(box,-36,topics[topic].title,24,Accent);
-            Wrap(box,-210,topics[topic].text,19,Cream,590,280);
+            var copy=Wrap(box,-223,topics[topic].text,19,Cream,612,310);
+            if(!Words.On)
+            {
+                copy.resizeTextMaxSize=copy.resizeTextForBestFit?copy.resizeTextMaxSize:copy.fontSize;
+                copy.resizeTextMinSize=14;
+                copy.resizeTextForBestFit=true;
+                copy.verticalOverflow=VerticalWrapMode.Truncate;
+            }
             if(World.unguided || World.Guide!=null)
                 Slim(Button(r,World.unguided?"Show the first steps":"Hide the first steps",Top,-130,-548,300,()=>{World.unguided=!World.unguided;battle.SaveWorld();HelpPage(topic);}),48);
             Slim(Button(r,"Encyclopedia",Top,-385,-548,190,()=>Almanac()),48);

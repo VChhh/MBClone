@@ -122,15 +122,15 @@ namespace Briarwatch
             return -1;
         }
         // Nobody spoke up in time.
-        void Brawled(int a,int b)
+        void Brawled(int a,int b,bool abroad=false)
         {
-            quarrelA=quarrelB=0;
+            if(!abroad)quarrelA=quarrelB=0;
             Strain(a,b,-15);
             if(Sever(a,b)) return;
             // They fought it out between their own men.
             int loser=Fortune(1930,2)==0?a:b;
             lords[loser].men=Mathf.Max(3,lords[loser].men/2);
-            Tell($"{lords[a].name} and {lords[b].name} came to blows over {places[quarrelOver].name}. {lords[loser].name} lost half the men.");
+            if(!abroad)Tell($"{lords[a].name} and {lords[b].name} came to blows over {places[quarrelOver].name}. {lords[loser].name} lost half the men.");
         }
         // When two of them cannot share a house any longer, the one with less to lose leaves it.
         bool Sever(int a,int b)

@@ -9,7 +9,7 @@ You wrote version 1 and most of version 2 of this game. Claude took over on 2026
 ## Before you touch anything
 
 1. **Work in this folder, on the branch `briarwatch-v2`.** Your old working copy, `Documents/ChatGPT/MBClone` under the user's home folder, lacks later fixes. Do not continue there or copy files from it.
-2. **Everything is committed on this branch, but nothing has been pushed.** `origin/main` is still the first commit, so a fresh clone or a cloud task will not contain the game. A local worktree must start from `briarwatch-v2`, not from `main`.
+2. **Use `briarwatch-v2` for the game.** The original handover predated the request to publish this branch. On a new clone, check the remote branches and switch to `briarwatch-v2` before working. The default branch still contains the initial setup.
 3. Run `git status` before you start. Any uncommitted changes you find were made after this page and may belong to the user or another agent.
 4. Read [AGENTS.md](../../AGENTS.md), STATUS.md and the [memory index](memory/INDEX.md), then claim your area in STATUS.md. Claude has no claim, and nothing of Claude's is running.
 

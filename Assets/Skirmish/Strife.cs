@@ -277,7 +277,7 @@ namespace Briarwatch
             if(!Hostile(against)){bounty[(int)against]+=60;Slight(against,6);}
             foreach(var o in strifes) o.sided=0;
             s.sided=attackers?1:2;
-            foe=lead;cornered=false;
+            Confront(lead,false);cornered=false;
             message=$"You ride to the aid of House {(attackers?s.attacker:s.defender)}.";
             return true;
         }

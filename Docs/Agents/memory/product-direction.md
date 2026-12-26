@@ -30,6 +30,10 @@ On 2026-12-24 the user chose all ten gaps of the fourth review: cavalry, shields
 
 On 2026-12-25 the user chose all ten gaps of the fifth review (time and seasons, morale, prisoners, the end of a house, honor, siege schemes, lords among themselves, laws, peace terms, smaller things). They then asked for good features from other similar games, beyond the three references.
 
+On 2026-12-25 the user set a rule for those suggestions: all of them must fit a battle like those in *Mount & Blade*. Soldiers mix in a melee and are often hit from behind by chance, so do not suggest rules made for the closed units of strategy games, such as less courage for each blow from behind. Before suggesting a feature from another game, say how it would play in a third-person battle with loose divisions.
+
+The user then gave Codex eight ideas that fit: ambushes, a last fight in a town's street, a shock from cavalry charges into the side or back of a division, stakes, militia, sowing discord, challenges before a battle, and ambitions of the company. Dropped: less courage for each blow from behind, soldiers who tire, commanding from above, supply lines, and a stronghold of one's own.
+
 **Codex's order of work**
 
 1. Directional combat, armor, mounts and a duel.
@@ -38,3 +42,5 @@ On 2026-12-25 the user chose all ten gaps of the fifth review (time and seasons,
 4. Test, compare with the three games again, and repeat.
 
 Codex also chose to use only original names, places, art and data, and to keep quick battles separate from campaign saves.
+
+Codex implemented these eight choices on 2026-12-25. [Eight additions](eight-additions.md) links the rules, tests and save fields. A single rear hit never triggers the new morale effect. The company still fights under the same captain.

@@ -21,6 +21,7 @@ namespace Briarwatch
 
         void Medal(bool won,int rounds)
         {
+            ScoreTown(rounds);
             var event_=Event;
             int stake=Mathf.Min(wager,crowns);
             wager=0;
@@ -65,6 +66,7 @@ namespace Briarwatch
             float far=riders?12:7;
             var rival=Spawn(Company.Raider,riders?Role.Cavalry:Role.Infantry,0,Player.Position.z>Field.Center.z?-far:far,kit);
             rival.Train(Plan.arena?20+round*35:65);
+            NameContender(rival);
             rival.ManualGuard=true;
             Physics.SyncTransforms();
         }
@@ -95,6 +97,7 @@ namespace Briarwatch
             float x=(place-1.5f)*2.4f,z=half*(role==Role.Archer?9.5f:7.5f);
             var unit=Spawn(team,role,x,z,null,tier);
             unit.Teleport(ClearSpawn(Field.Point(x,z)),half>0?180:0);
+            if(team==Company.Raider && place==0)NameContender(unit);
             unit.Slot=place;
         }
     }
@@ -109,6 +112,11 @@ namespace Briarwatch
             {
                 int rank=i;
                 yard.Add(($"Practice bout   /   {new[]{"A guardsman","A sergeant","The champion of the yard"}[i]}   /   {Marches.SparPay(i)} crowns",()=>{w.sparring=rank;battle.LeaveTown();battle.Depart(Operation.Spar);}));
+            }
+            if(w.CanEnterFinal)yard.Insert(0,("Enter the final",()=>{battle.LeaveTown();battle.Depart(Operation.Final);}));
+            if(!w.Tournament && w.CanEnterFinal)
+            {
+                Desk("The lists","One final each season. The champion wins 240 crowns and 12 renown.",yard.ToArray());return;
             }
             if(!w.Tournament){Desk("The lists","No tournament today. The town holds one on most days, and you must wait four days after entering one."+(w.Yard?" The practice yard is open.":""),yard.ToArray());return;}
             if(w.wager>w.crowns) w.wager=0;

@@ -15,7 +15,7 @@ namespace Briarwatch
                 if(group!=Group.All && o!=Orders(group)) continue;
                 // A charge has no ranks to turn, so it stops where it is.
                 if(o.Order is Order.Charge or Order.Retreat){o.Order=Order.Hold;o.Point=Field.Clamp(Whereabouts(o));}
-                o.Priority=Group.All;
+                o.CancelSpecial();o.Priority=Group.All;
                 o.Led=false;
                 o.Forward=forward;
                 o.Watch=true;
@@ -79,7 +79,7 @@ namespace Briarwatch
         void Advise(Stance next)
         {
             Advice=next;adviceTime=0;
-            foreach(var o in troopOrders){o.Priority=Group.All;o.HoldFire=o.OnFoot=o.Watch=false;}
+            foreach(var o in troopOrders){o.CancelSpecial();o.Priority=Group.All;o.HoldFire=o.OnFoot=o.Watch=false;}
         }
 
         // The lieutenant shoots while it pays, walks up in line, then charges. Beaten soldiers close ranks once.

@@ -247,11 +247,18 @@ namespace Briarwatch
                 {
                     ManTheCamp();
                     Deploy(Company.Guard, Plan.friends);
+                    DeployVeterans();
                     DeployHeroes();
                     Deploy(Company.Raider, Garrison());
                     DeployLords();
+                    ReserveStreet();
+                    FormDetails();
                     reserves=Plan.waves;
-                    StandReady();
+                    if(UnderOrders)ReceiveOrders();
+                    else if(Plan.waylay) SpringTrap();
+                    else StandReady();
+                    if(Plan.raidWorks && Plan.goal==Goal.Hold)BeginRaid();
+                    else StartChallenge();
                 }
             }
             Physics.SyncTransforms();
@@ -360,13 +367,15 @@ namespace Briarwatch
         public void Simulate(float dt)
         {
             if (!Playing || dt <= 0) return;
+            if(Challenging){ChallengeStep(dt);return;}
             Elapsed += dt;
             HitMarker = Mathf.Max(0,HitMarker-dt);
             SpellDelay = Mathf.Max(0,SpellDelay-dt);
             if(!Player.Floating) Mana = Mathf.Min(100, Mana + dt*((Player.Gear.Has(Perk.Wellspring)?9:6)+(Player.Gear.weapon.Has(Trait.Channels) && !Player.Bow?3:0)));
             spared = Mathf.Max(0,spared-dt);
             if (InTown) { SimulateVisit(dt); return; }
-            UpdateSiege(dt);
+            RecoverStandards(dt);
+            if(Raiding)RaidStep();else UpdateSiege(dt);
             if(Leaderless) {Watch(dt);if(Finished) return;Direct(dt);}
             else {UpdateCommand(dt);Hover(dt);DrivePlayer(dt);}
             if(Learning) Teach(dt);
@@ -384,10 +393,12 @@ namespace Briarwatch
                 if (unit.Alive || unit.Fall<1 || unit.Flash>0) unit.Pose(dt);
             }
             projectiles.Tick(dt);
+            if(Plan.caravan!=null)GuardCargo(dt);
             Field.Thaw(dt);
             UpdateRites(dt);
             Conjure(dt);
             ResolveBattle(dt);
+            if(Withdrawing && CanBreakOff && AtRear && !Pressed)BreakOff();
         }
 
         void OnApplicationFocus(bool focused)

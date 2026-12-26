@@ -22,6 +22,7 @@ namespace Briarwatch
             float reach=unit.Bashing?1.75f:1.95f,best=reach*reach;
             foreach(var other in units)
             {
+                if(Challenging && other!=Player && other!=rival)continue;
                 if(other==unit || !other.Present || other.Mounted || other.Climbing || other.Perched || other.Team==unit.Team) continue;
                 var d=Vector3.ProjectOnPlane(other.Position-unit.Position,Vector3.up);
                 if(d.sqrMagnitude>best || Mathf.Abs(other.Position.y-unit.Position.y)>1 || Vector3.Dot(d.normalized,unit.transform.forward)<.55f) continue;

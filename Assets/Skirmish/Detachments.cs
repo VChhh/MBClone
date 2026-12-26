@@ -13,6 +13,50 @@ namespace Briarwatch
             return n;
         }
 
+        // Read the actual issue after rank upgrades. Neither a captain nor a new
+        // soldier is created by assigning this formation.
+        void FormDetails()
+        {
+            if(!Plan.deploy || !Field.Open || Plan.waylay)return;
+            bool moved=false;
+            foreach(var setup in Plan.formation)
+            {
+                if(setup.detail==DetailBy.None)continue;
+                Group detail=setup.group==Group.Foot?Group.Vanguard:Group.Reserve;
+                var picked=units.FindAll(u=>u.Present && u.Team==Company.Guard && u!=Player &&
+                    u.Title==null && u.Division==setup.group && Matches(u,setup.detail));
+                if(picked.Count==0)continue;
+                var d=Orders(detail);
+                var source=Orders(setup.group);
+                d.Shape=source.Shape;d.Order=source.Order;
+                d.Point=Field.Clamp(source.Point+Vector3.right*(setup.lane==Lane.Right?-8:8));
+                for(int i=0;i<picked.Count;i++)
+                {
+                    var u=picked[i];
+                    u.Detail=detail;
+                    var at=ClearSpawn(Field.Clamp(d.Point+d.Offset(i,picked.Count)));
+                    u.Teleport(at,0);
+                    if(u.Ride!=null)u.Ride.Root.position=u.Position;
+                }
+                moved=true;
+            }
+            if(moved)Number();
+        }
+
+        static bool Matches(Fighter u,DetailBy by)
+        {
+            if(by==DetailBy.Heavy)return u.Mounted && !u.Loaded && u.Gear.mail is Mail.Chain or Mail.Plate;
+            if(by==DetailBy.MountedBows)return u.Mounted && u.Loaded && !Weaponry.Of(u.Gear.ranged).thrown;
+            if(by==DetailBy.Shields)return u.ShieldUp;
+            if(u.Primary.Has(Trait.Braces))return true;
+            for(int i=1;i<FieldKit.Slots;i++)
+            {
+                var item=u.Gear.field[i];
+                if(item>=Carry.Sword && FieldKit.Melee(item).Has(Trait.Braces))return true;
+            }
+            return false;
+        }
+
         // Splits a division, or sends a detachment back to the divisions it came from.
         public void Split(Group group)
         {
@@ -21,6 +65,7 @@ namespace Briarwatch
             {
                 foreach(var u in units) if(u.Detail==group && u.Team==Company.Guard) u.Detail=Group.All;
                 Number();
+                Orders(group).CancelSpecial();
                 Selected=Group.All;
                 Announce(group+"   /   Rejoined");
                 return;
@@ -38,6 +83,8 @@ namespace Briarwatch
                 take=!take;
             }
             var from=Orders(group);var to=Orders(free);
+            to.CancelSpecial();
+            to.Weapons=from.Weapons;
             to.Order=from.Order;to.Shape=from.Shape;to.Gap=from.Gap;to.Point=from.Point;to.Forward=from.Forward;
             to.HoldFire=from.HoldFire;to.OnFoot=from.OnFoot;to.Priority=from.Priority;
             Number();

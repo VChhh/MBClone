@@ -12,6 +12,22 @@ namespace Briarwatch
     {
         public float x, y, tx, ty;
         public int men, calm;
+        public List<Soldier> deserters=new();
+        public bool Deserters=>deserters is {Count:>0};
+        public void Reduce(int left)
+        {
+            if(Deserters)
+            {
+                left=Mathf.Clamp(left,1,deserters.Count);
+                while(deserters.Count>left)
+                {
+                    var s=deserters.Find(v=>v.fell) ?? deserters[^1];
+                    deserters.Remove(s);
+                }
+                foreach(var s in deserters)s.fell=false;
+            }
+            men=left;
+        }
         public Vector2 At { get=>new(x,y); set{x=value.x;y=value.y;} }
     }
 
@@ -37,6 +53,7 @@ namespace Briarwatch
         // afield it uses the nearest one for weather, news and work.
         public bool afield;
         public float x, y, hour=Morning;
+        public float marchX,marchY;
         const float Morning=8;
         public List<Band> bands=new();
         // The band behind an ambush, or -1 for raiders who came out of nowhere.
@@ -74,9 +91,9 @@ namespace Briarwatch
             for(int i=0;i<Roads.GetLength(0);i++) best=Mathf.Min(best,Off(p,Map[Roads[i,0]],Map[Roads[i,1]]));
             return best;
         }
-        public static Land LandAt(Vector2 p)
+        public static Land LandAt(Vector2 p)=>FromRoad(p)<9?Land.Road:UnderlyingLand(p);
+        static Land UnderlyingLand(Vector2 p)
         {
-            if(FromRoad(p)<9) return Land.Road;
             float rough=Mathf.PerlinNoise(p.x*.018f+40,p.y*.018f+40);
             if(p.x<-586+rough*42 || p.y<South || p.y>North || p.x>East) return Land.Deep;
             if(new Vector2((p.x-30)/56,(p.y-88)/34).magnitude<.8f+rough*.4f) return Land.Deep;
@@ -181,7 +198,7 @@ namespace Briarwatch
         public void Pursue(int lord)
         {
             if((uint)lord>=lords.Length || lords[lord].held>0 || !Sees(lords[lord].At)){message="You have lost sight of them.";return;}
-            if(!afield && Beside(lord)){if(Enemy(lord)){foe=lord;cornered=false;message="You caught up with "+lords[lord].name+".";} else greet=LordBase+lord;return;}
+            if(!afield && Beside(lord)){if(Enemy(lord)){Confront(lord,false);cornered=false;message="You caught up with "+lords[lord].name+".";} else greet=LordBase+lord;return;}
             if(Leave(lords[lord].At)){toLord=lord;message=(Enemy(lord)?"Hunting ":"Riding to meet ")+lords[lord].name+".";}
         }
         public void Hunt(int band)
@@ -252,6 +269,11 @@ namespace Briarwatch
             {
                 float ease=Ease(LandAt(at)),far=Vector2.Distance(at,route[0]);
                 float go=Mathf.Min(far,Mathf.Min(left*ease,6));
+                if(go>.001f)
+                {
+                    var heading=(route[0]-at).normalized;
+                    marchX=heading.x;marchY=heading.y;
+                }
                 at=Vector2.MoveTowards(at,route[0],go);
                 left-=go/ease;
                 if(far-go<.5f) route.RemoveAt(0);
@@ -300,9 +322,9 @@ namespace Briarwatch
         }
 
         // Time passes for everyone on the map.
-        void Pass(float hours)
+        void Pass(float hours,bool hidden=false)
         {
-            Roam(hours);
+            Roam(hours,hidden);
             Watch();
             hour+=hours;
             Rage();
@@ -312,7 +334,7 @@ namespace Briarwatch
                 Advance();
                 if(afield && !Barred && ambush==0) Road();
             }
-            if(afield && !Barred) Meet();
+            if(afield && !Barred && !hidden) Meet();
         }
 
         // Interruptions by contact. A band or lord only attacks a company it can hope to beat.
@@ -325,12 +347,12 @@ namespace Briarwatch
                 if(i==toLord)
                 {
                     Stop();
-                    if(Enemy(i)){foe=i;cornered=false;message="You caught up with "+l.name+".";}
+                    if(Enemy(i)){Confront(i,false);cornered=false;message="You caught up with "+l.name+".";}
                     else {greet=LordBase+i;message="You met "+l.name+" on the road.";}
                     return;
                 }
                 if(day<quietUntil || !Enemy(i) || !Dares(i,Host(i))) continue;
-                foe=i;cornered=false;message=l.name+" of House "+l.house+" has found you.";
+                Confront(i,true);cornered=false;message=l.name+" of House "+l.house+" has found you.";
                 return;
             }
             var folk=toFolk>=0?Folk(toFolk):null;
@@ -353,7 +375,7 @@ namespace Briarwatch
         // Raiders dare more in the dark.
         bool Bold(Band b)=>day>=quietUntil && b.calm<=day && b.men*(Dark?5:4)>=Size*3*(Warded(b.At)?2:1);
 
-        void Roam(float hours)
+        void Roam(float hours,bool hidden=false)
         {
             float rest=Mathf.Max(1,(24-hour)*.7f);
             for(int i=0;i<lords.Length;i++)
@@ -362,7 +384,7 @@ namespace Briarwatch
                 if(l.held>0) continue;
                 if(l.follow>0){l.At=Spot+new Vector2(14+i*3,-12);continue;}
                 float gap=(l.At-Spot).magnitude;
-                bool hunts=afield && FightOf(i)==null && day>=quietUntil && gap<85 && Enemy(i) && Dares(i,Force(i));
+                bool hunts=afield && !hidden && FightOf(i)==null && day>=quietUntil && gap<(l.Rivalry?145:85) && Enemy(i) && Dares(i,Force(i));
                 var goal=hunts?Spot:Post(i);
                 float speed=hunts?15*Ease(LandAt(l.At)):Vector2.Distance(l.At,goal)/rest;
                 l.At=Vector2.MoveTowards(l.At,goal,speed*hours);
@@ -374,7 +396,7 @@ namespace Briarwatch
                 var gap=b.At-Spot;
                 float speed=14.5f-b.men*.08f;
                 var goal=new Vector2(b.tx,b.ty);
-                if(afield && gap.sqrMagnitude<80*80)
+                if(afield && !hidden && gap.sqrMagnitude<80*80)
                 {
                     if(Bold(b)) goal=Spot;
                     // Loot makes bad running gear, so a determined company catches up.
@@ -414,8 +436,8 @@ namespace Briarwatch
         {
             for(int i=bands.Count-1;i>=0;i--)
             {
-                if(i==raid) continue;
-                if(day%4==0 && bands[i].men<60) bands[i].men++;
+                if(i==raid || bands[i].Deserters && day<bands[i].calm) continue;
+                if(!bands[i].Deserters && day%4==0 && bands[i].men<60) bands[i].men++;
                 foreach(var l in lords)
                     if(l.held==0 && l.men>bands[i].men && (l.At-bands[i].At).sqrMagnitude<30*30)
                     {
@@ -467,12 +489,20 @@ namespace Briarwatch
         bool Charted()
         {
             bands??=new();
+            foreach(var b in bands)
+                if(b!=null && b.Deserters)
+                {
+                    if(b.deserters.Count>BattlePlan.Most || b.deserters.Exists(s=>s==null || (uint)s.kind>=4 || (uint)s.tier>2 || s.arms==null))return false;
+                    b.men=b.deserters.Count;
+                }
             bands.RemoveAll(b=>b==null || b.men<1 || float.IsNaN(b.x+b.y+b.tx+b.ty));
             if(float.IsNaN(x+y+hour)) return false;
             hour=Mathf.Clamp(hour,0,23.9f);
             if(raid>=bands.Count) raid=-1;
             // Saves from before the open map hold no positions.
             if(Array.TrueForAll(lords,l=>l.x==0 && l.y==0)) Settle();
+            if(foe<0)attacked=answered=false;
+            RestoreWatch();RestoreMilitia();RestoreDiscord();
             return true;
         }
         public Marches(){Settle();Acquaint();}

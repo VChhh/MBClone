@@ -30,7 +30,7 @@ namespace Briarwatch
         public bool CycleWeapon;
         // Jump and Crouch are single presses. Rising and Sinking last as long as the key is down.
         public bool Jump, Crouch, Rising, Sinking, View, Face, Lead;
-        public bool Held, Dodge, Kick, Split, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, FireOrder, RideOrder;
+        public bool Held, Dodge, Kick, Split, CycleArt, GroupNext, Formation, Spacing, Focus, Tactics, Loose, PassOrder, Salvo, FireOrder, RideOrder;
         public int Command=-1;
         public bool Touch = Application.isMobilePlatform;
         // Pad: the last look or move came from a gamepad. Commanding: its left shoulder is held.
@@ -116,6 +116,7 @@ namespace Briarwatch
             }
             foreach(var (id,label,key,press) in new (string,string,string,Action)[]{
                 ("Cohort","Next division","g",()=>GroupNext=true),("Ranks","Division shape","v",()=>Formation=true),
+                ("RideThrough","Charge and regroup","f7",()=>PassOrder=true),("Salvo","Volley fire","f8",()=>Salvo=true),
                 ("Gap","Division spacing","b",()=>Spacing=true),("Volley","Fire control","h",()=>FireOrder=true),
                 ("Saddle","Riders dismount","j",()=>RideOrder=true),("Point","Hold where aimed","z",()=>Focus=true),("Split","Split or rejoin","n",()=>Split=true)})
             {
@@ -182,7 +183,7 @@ namespace Briarwatch
         {
             var bind=binds.Find(b=>b.Id==id);
             if(Touch && !Pad)
-                return id switch {"Attack"=>"Strike","Ranged"=>"Weapon","Spell"=>"Fire","Guard"=>"Guard / Aim","Map"=>"Orders, then Map",_=>id};
+                return id switch {"Attack"=>"Strike","Ranged"=>"Weapon","Spell"=>"Fire","Guard"=>"Guard / Aim","Map"=>"Orders, then Map","RideThrough"=>"One pass","Salvo"=>"Volley fire",_=>id};
             return Pad && bind.Pad!=null?bind.Pad:bind.Name;
         }
 
@@ -245,7 +246,7 @@ namespace Briarwatch
             Pointer = Vector2.zero;
             Command=-1;
             Jump=Crouch=View=Face=Lead=false;
-            CycleWeapon=Dodge=Kick=Split=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=FireOrder=RideOrder=false;
+            CycleWeapon=Dodge=Kick=Split=CycleArt=GroupNext=Formation=Spacing=Focus=Tactics=Loose=PassOrder=Salvo=FireOrder=RideOrder=false;
             Attack = Mount = Order = Sword = Bow = Fire = Heavy = Start = Pause = Restart = Train = Back = false;
         }
 

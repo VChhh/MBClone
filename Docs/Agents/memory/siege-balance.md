@@ -1,7 +1,7 @@
 ---
 type: gotcha
-updated: 2026-12-24
-by: claude
+updated: 2026-12-25
+by: codex
 ---
 
 # Measure siege changes with SiegeProbe, because small rules decide the result
@@ -25,8 +25,14 @@ The ballista made sieges clearly harder: 21 against 18 was won 10 times in 10 wi
 
 The great hall, stones and the old wall (2026-12-24) made both sides of an even siege slightly easier for the player: 7 wins of 7 instead of 5 when attacking, and 6 instead of 4 when defending. Seven battles each cannot rule out chance.
 
-People waiting outside the hall are `Away`: alive, but not `Present`. Any rule that asks whether a side is beaten must add `Waiting(team)`. Forgetting them once left a siege running forever with nobody left to fight.
+The older probes healed an idle captain every frame, even when nobody else could fight. This can keep a lost battle open forever. Standard probes now stop healing the last captain. Use `-healAlone` to compare historical figures or `-timeoutProbe` to watch damage during the final 15 seconds, then turn healing off. For a slow gate, check whether everyone outside has the `Cover` order without a clear shot. See [Playtesting.md](../../Playtesting.md).
+
+People waiting outside the street or hall are `Away`: alive, but not `Present`. Any rule that asks whether a side is beaten must add `Waiting(team)`. Forgetting them once left a siege running forever with nobody left to fight.
 
 A siege without engines is meant to need about twice the garrison's numbers. That is why engines and starving the garrison are worth the time.
 
 `Skirmish.Stormers` says which side attacks the wall: the player's in `Goal.Siege`, the enemy in `Goal.Hold`. Siege code must use it instead of assuming `Company.Guard`.
+
+During the mounted raid, extra guards and the resting garrison also use `Away`. The raid stores only fighters who were present when it began. Restoring everyone would spend the town's street reserve before the courtyard fight. Keep engine health on the existing objects and defer normal victory checks until the raid ends. Disabling the assault commander for the raid also prevents the full army from withdrawing because only five guards were visible. See [EngineRaid.cs](../../../Assets/Skirmish/EngineRaid.cs).
+
+The stairs and a ladder top share a use key. Keep the ordinary leave-wall interaction near the stairs. Test `KeepsAreDefendedFromTheWall` alongside `LadderPushDropsClimbersAndCrewRaisesIt` and `AttackersCanRaiseAndClimbAgain`.

@@ -613,6 +613,10 @@ namespace Briarwatch.Tests
                 File.WriteAllText(file,old);
                 var w=Chronicle.Read(file);
                 Assert.AreEqual(777,w.crowns);
+                Assert.False(w.attacked || w.concealed || w.answered);Assert.Zero(w.hidOn);
+                Assert.Zero(w.MilitiaCount);Assert.AreEqual(Marches.Sites,w.musterAgain.Length);
+                Assert.False(w.Plotting);Assert.Zero(w.intrigueAfter);
+                Assert.AreEqual(Ambition.None,w.ambition);Assert.Zero(w.goalsDone);Assert.AreEqual(3,w.Offers().Count);
                 Assert.AreEqual(House.Tide,w.side);
                 Assert.AreEqual(18,w.lords.Length);
                 Assert.AreEqual(-1,w.foe);

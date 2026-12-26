@@ -21,6 +21,12 @@ namespace Briarwatch
         // Soldiers of other houses this lord drags along in chains, and whether the lord has left the country for good.
         public int bound, bid;
         public bool gone;
+        public int beatenByYou,beatYou,chains,mercy,humiliated,capturedYou,grudge,rematchDay;
+        public bool Rivalry=>grudge>=3;
+        public bool Remembers=>beatenByYou+beatYou+chains+mercy+humiliated+capturedYou+grudge>0;
+
+        public void Grudge(int amount)=>grudge=Mathf.Clamp(grudge+amount,0,10);
+        public void Freed(){mercy++;Grudge(-5);}
         public Vector2 At { get=>new(x,y); set{x=value.x;y=value.y;} }
         public Lord(string name,House house,int at,int men){this.name=name;this.house=house;this.at=at;this.men=men;}
     }
@@ -213,7 +219,7 @@ namespace Briarwatch
             {
                 int enemy=EnemyHere();
                 // A lord avoids a company that clearly outnumbers him, except when defending or besieging.
-                if(enemy>=0 && Dares(enemy,Host(enemy))){foe=enemy;cornered=false;message=lords[enemy].name+" of House "+lords[enemy].house+" has found you.";}
+                if(enemy>=0 && Dares(enemy,Host(enemy))){Confront(enemy,true);cornered=false;message=lords[enemy].name+" of House "+lords[enemy].house+" has found you.";}
             }
         }
 
@@ -329,12 +335,12 @@ namespace Briarwatch
         public void Ransomed()
         {
             if(prisoner<0) return;
-            var l=lords[prisoner];crowns+=140;l.favor-=5;l.held=5;prisoner=-1;message=l.name+"'s family paid 140 crowns.";
+            var l=lords[prisoner];crowns+=140;l.Grudge(1);l.favor-=5;l.held=5;prisoner=-1;message=l.name+"'s family paid 140 crowns.";
         }
         public void Released()
         {
             if(prisoner<0) return;
-            var l=lords[prisoner];l.favor+=20;l.held=2;Echo(prisoner,8);prisoner=-1;renown+=3;Honor(3);Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,5);message=l.name+" will remember this.   +20 favor, +3 renown";
+            var l=lords[prisoner];l.Freed();l.favor+=20;l.held=2;Echo(prisoner,8);prisoner=-1;renown+=3;Honor(3);Opinion(Nature.Kind,2);Feel(Act.Mercy,6);Regard(l.house,5);message=l.name+" will remember this.   +20 favor, +3 renown";
         }
 
         // Lords of one's own side who are present lend their men.
@@ -360,6 +366,12 @@ namespace Briarwatch
                 if(heroes[p.hero].rest<=0) plan.heroes.Add((p.hero,heroes[p.hero]));
             }
             foreach(var c in companies) if(c.hired==1) Join(c.men);
+            foreach(var roll in militia)
+            {
+                int before=room;
+                Join(roll.men);
+                for(int i=room;i<before;i++)plan.volunteers.Add(Origin(roll.site));
+            }
             // Half the garrison joins when the settlement itself is attacked, and all of one's own soldiers there.
             if(defending && !afield) Join(posted[here]);
             garrison=defending && !afield?Mathf.Min(room,Site.troops/2):relieving?Mathf.Min(room,Site.troops/3):0;
@@ -497,7 +509,8 @@ namespace Briarwatch
             bool ally=Ally(l.house), leader=(marshal || side==House.Free && !unsworn) && !Allied(l.house);
             int friend=FriendAt(id),gift=GiftWorth(id);
             s.Line=id==spouse?"The hall is too quiet when you are away.":
-                Greeting(id,ally);
+                l.Rivalry?"There is still a debt between us. Let our next meeting settle it.":
+                l.mercy>0?"I remember the day you set me free.":Greeting(id,ally);
             Mediate(id,s);
             if(ally && l.follow==0)
                 s.Add(l.favor>=friend || leader || id==spouse?"Ride with me for six days.":$"Ride with me.   (needs {friend} favor)",()=>

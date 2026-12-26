@@ -268,6 +268,7 @@ namespace Briarwatch
             if(c.giver>=LordBase){lords[c.giver-LordBase].favor+=10;lords[c.giver-LordBase].deeds++;}
             else {Favor(c.giver,10);if(honor<40) Honor(1);}
             message=$"A pleasure doing business. (+{c.reward} crowns, +35 XP)";
+            CheckGoal();
         }
 
         void Fought()

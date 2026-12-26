@@ -40,7 +40,7 @@ namespace Briarwatch
         public int Yield(int site)
         {
             var p=places[site];
-            if(p.owner!=side || Burned(site)) return 0;
+            if(p.owner!=side || Burned(site) || Serving(site)!=null) return 0;
             int n=p.prosperity*(tax+(fief[site]?2:0))+(Built(site,Works.Granary)?3:0)+(governor[site]>=0?2+heroes[governor[site]].level/3:0);
             n=Crop(site,n);
             if(grant[site]>=0) n/=2;
@@ -65,6 +65,7 @@ namespace Briarwatch
             bool kept=p.owner==to;
             p.owner=to;p.troops=men;
             if(kept) return;
+            militia.RemoveAll(m=>m.site==site);
             if(posted[site].Total>0){Tell($"Your garrison of {posted[site].Total} in {p.name} is lost.");posted[site]=new Roster(0,0);}
             fief[site]=false;grant[site]=-1;rising[site]=0;
             loyal[site]=Foreign(site)?40:75;
@@ -192,7 +193,7 @@ namespace Briarwatch
 
         public int Takings(int site)
         {
-            if(shops[site]==0 || Hostile(places[site].owner) || Producing(site)) return 0;
+            if(Serving(site)!=null || shops[site]==0 || Hostile(places[site].owner) || Producing(site)) return 0;
             bool suited=(Shop)shops[site]==(site switch {0 or 18=>Shop.Weavery,4 or 15=>Shop.Smithy,_=>Shop.Winery});
             return 6+places[site].prosperity+(suited?4:0);
         }

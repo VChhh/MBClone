@@ -76,31 +76,40 @@ namespace Briarwatch
         public Art art;
         public Hour hour;
         public Weather weather;
+        [NonSerialized] public Band runaways;
         // Set by the campaign for one battle.
         [NonSerialized] public System.Collections.Generic.List<(int id,Hero hero)> heroes=new();
         // Lords who take the field in person.
         [NonSerialized] public System.Collections.Generic.List<(int id,string name,bool foe)> lords=new();
         [NonSerialized] public int prowess;
+        [NonSerialized] public System.Collections.Generic.List<House> volunteers=new();
         // Enemies and allies who do not fit on the field at first.
         [NonSerialized] public Roster relief, support;
         [NonSerialized] public bool arena;
         // How good the rival in the practice yard is.
         [NonSerialized] public int yard;
         // The allied side starts behind its own wagons and stakes.
-        [NonSerialized] public bool camp;
+        [NonSerialized] public bool camp,waylay,singleCombat,refused;
+        [NonSerialized] public Lane[] rows;
+        [NonSerialized] public bool flankShock=true;
         [NonSerialized] public Lists lists;
         [NonSerialized] public Season season=Season.Summer;
         // Somebody inside has left the small gate open.
         [NonSerialized] public bool door;
+        public bool raidWorks;
         [NonSerialized] public float harm=1, gate=1;
         [NonSerialized] public Engines engines=Engines.All;
         // The defenders' engine on the gatehouse, and whether houses stand behind the wall.
         [NonSerialized] public bool ballista=true, town;
         // How much of the old stretch of wall still stands, and whether there is a hall to fight for behind it.
         [NonSerialized] public float wall=1;
-        [NonSerialized] public bool hall=true;
+        [NonSerialized] public bool hall=true,street=true;
         // Which piece of country the battle is fought over. The same place always looks the same.
         [NonSerialized] public int ground;
+        [NonSerialized] public int vantage;
+        [NonSerialized] public int relievingLord=-1;
+        [NonSerialized] public Traveler caravan;
+        [NonSerialized] public Band robbers;
         // How many of each people march on the player's side, for each kind of soldier: house * 4 + kind.
         [NonSerialized] public int[] mix;
         // Color of soldiers who fight under the player's own banner.

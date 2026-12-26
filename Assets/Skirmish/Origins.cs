@@ -45,6 +45,7 @@ namespace Briarwatch
                 case Past.Scholar: gear.focus+=2; break;
                 default: renown+=10;gear.riding++; break;
             }
+            RollCall();
         }
         static string Clean(string name)
         {

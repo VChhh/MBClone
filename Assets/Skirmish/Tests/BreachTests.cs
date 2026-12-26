@@ -199,6 +199,23 @@ namespace Briarwatch.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLastArchersCanOpenTheGateFromEitherSide()
+        {
+            foreach(var goal in new[]{Goal.Siege,Goal.Hold})
+            {
+                if(goal==Goal.Hold)yield return Reload();
+                var bows=new Roster(0,4,0,1);
+                var defenders=new Roster(8,0);
+                Siege(goal,goal==Goal.Siege?bows:defenders,goal==Goal.Hold?bows:defenders,
+                    p=>{p.engines=Engines.None;p.hall=false;p.town=true;});
+                Freeze(u=>u.Team!=game.Stormers);
+                game.HitGate(game.Field.GateHP-12);
+                for(int i=0;i<1200 && game.Field.Closed;i++)Tick(1);
+                Assert.False(game.Field.Closed,goal+" "+game.Mission);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SiegesWithoutAHallEndInTheCourtyard()
         {
             Siege(Goal.Siege,new Roster(12,0),new Roster(8,0),p=>p.hall=false);

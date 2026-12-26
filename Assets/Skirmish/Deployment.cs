@@ -4,6 +4,7 @@ using static Briarwatch.Models;
 
 namespace Briarwatch
 {
+    public enum DetailBy { None, Shields, Braces, Heavy, MountedBows }
     public enum Lane { Centre, Left, Right }
     public enum Officer { None, Protector, Striker, Rider, Marksman, Adept }
     [Serializable]
@@ -20,6 +21,19 @@ namespace Briarwatch
     {
         public Group group;
         public Lane lane;
+        public DetailBy detail;
+        public void CycleDetail()
+        {
+            detail=group switch {
+                Group.Foot=>detail==DetailBy.None?DetailBy.Shields:detail==DetailBy.Shields?DetailBy.Braces:DetailBy.None,
+                Group.Riders=>detail==DetailBy.None?DetailBy.Heavy:detail==DetailBy.Heavy?DetailBy.MountedBows:DetailBy.None,
+                _=>DetailBy.None
+            };
+        }
+        public string DetailName=>detail switch {
+            DetailBy.Shields=>"Shield infantry",DetailBy.Braces=>"Pikemen",DetailBy.Heavy=>"Heavy cavalry",
+            DetailBy.MountedBows=>"Horse archers",_=>"Keep together"
+        };
         public Officer captain;
         // The companion who leads the division, plus one. Only campaigns know companions.
         public int leader;
@@ -57,6 +71,8 @@ namespace Briarwatch
         public void Check(Group expected)
         {
             group=expected;
+            if(!(group==Group.Foot && detail is DetailBy.Shields or DetailBy.Braces ||
+                 group==Group.Riders && detail is DetailBy.Heavy or DetailBy.MountedBows))detail=DetailBy.None;
             if(!field.Valid)field=default;
             if(!veteran.Valid)veteran=default;
             if(!elite.Valid)elite=default;
@@ -96,12 +112,12 @@ namespace Briarwatch
             Write(panel,-45,"ORDER OF MARCH",30);
             Write(panel,-88,campaign?"A companion can lead each division and train it. Troops use standard kit and equipment types you own.":
                 "Choose a starting sector, shape and order for each division. Select a captain to train that group.",17,Quiet);
-            string[] heading={"Division","Sector","Shape","Order","Captain","Melee","Armor","Ranged"};
+            string[] heading={"Division","Sector","Shape","Order","Captain","Melee","Armor","Detach / Bow"};
             for(int c=0;c<8;c++) Label(panel,Top,-493+c*141,-148,132,32,15,Accent).text=heading[c];
             for(int i=0;i<4;i++)
             {
                 int row=i;
-                float y=-206-i*82;
+                float y=-202-i*79;
                 var group=list[i];
                 Label(panel,Top,-493,y,130,54,17,Cream).text=group.group+"   "+roster[i];
                 void Select(int x,string name,Action change)
@@ -123,8 +139,10 @@ namespace Briarwatch
                 Select(5,group.weapon.ToString(),()=>group.weapon=Gear(group.weapon,0));
                 Select(6,group.armor.ToString(),()=>group.armor=Gear(group.armor,2));
                 if(group.group==Group.Bows) Select(7,group.missile.ToString(),()=>group.missile=Gear(group.missile,1));
-                else Label(panel,Top,494,y,132,40,16,Quiet).text=group.group==Group.Mystics?"Spells":"-";
+                else if(group.group is Group.Foot or Group.Riders)Select(7,group.DetailName,group.CycleDetail);
+                else Label(panel,Top,494,y,132,40,16,Quiet).text="Spells";
             }
+            Write(panel,-484,"Open field only. Selected foot form the Vanguard and riders the Reserve. Cycle divisions to command them.",15,Accent);
             Write(panel,-514,"Protector   +15 health      /      Striker   +4 melee damage      /      Rider   +2 mounted speed",16,Quiet);
             Write(panel,-542,"Marksman   +3 damage of shots      /      Adept   +6 damage of spells",16,Quiet);
             Button(panel,"Reset ranks",Top,-352,-602,245,()=>{CompanySetup.Standard().CopyTo(list,0);Again();});

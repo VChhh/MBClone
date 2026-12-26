@@ -67,6 +67,11 @@ namespace Briarwatch
         public readonly int[] Felled=new int[5];
         void Credit(Fighter attacker)
         {
+            if(attacker.Service is {} veteran)
+            {
+                veteran.kills++;
+                if(veteran.Known)attacker.Title=veteran.Name;
+            }
             if(attacker.Team==Company.Guard) Felled[attacker==Player?0:(int)attacker.Division]++;
         }
 

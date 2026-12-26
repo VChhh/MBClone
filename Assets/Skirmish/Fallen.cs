@@ -55,7 +55,7 @@ namespace Briarwatch
             if(Leaderless) return true;
             Leaderless=true;fellAt=Elapsed;
             CastTime=0;cues.Stop();
-            foreach(var o in troopOrders){o.Order=Order.Charge;o.Priority=Group.All;o.HoldFire=false;}
+            foreach(var o in troopOrders){o.CancelSpecial();o.Order=Order.Charge;o.Priority=Group.All;o.HoldFire=false;}
             Tactical=false;
             Announce("You are down. The company fights on");
             NextWatched();

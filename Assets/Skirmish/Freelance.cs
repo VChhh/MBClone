@@ -78,7 +78,7 @@ namespace Briarwatch
         void Waylay(int lord)
         {
             bounty[(int)lords[lord].house]+=100;lords[lord].favor-=25;Feel(Act.Crime,8);Honor(-5);
-            foe=lord;cornered=true;
+            Confront(lord,false);cornered=true;
             message=lords[lord].name+" draws a sword. House "+lords[lord].house+" will want you for this.";
         }
 

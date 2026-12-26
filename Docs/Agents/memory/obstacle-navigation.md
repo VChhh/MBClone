@@ -1,7 +1,7 @@
 ---
 type: constraint
-updated: 2026-12-24
-by: claude
+updated: 2026-12-25
+by: codex
 ---
 
 # New obstacles must go through Battlefield.Prepare, or soldiers will not avoid them
@@ -13,3 +13,5 @@ Soldiers route around only what is in the `walls` list in `Fortifications.cs`. I
 Ask `Field.Closed` whether people can walk in, not `GateHP`: a breach opens the wall while the gate still stands.
 
 The great hall is a room 60 m above the field. `EnterHall` replaces the walls, and `Bake` then uses the height of its floor.
+
+A town street uses the same floor lift. Its `streetFight` flag affects height sampling, navigation and gate checks. Keep `indoors` false so that weather, the camera and spells have open sky. Use `InLastStand` for rules shared by the street and hall, including waiting reserves, wall interactions and victory. `ReserveStreet` steps deployed defenders out without changing the roster. Do not spawn replacements when they come back in.
